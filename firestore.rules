@@ -521,14 +521,19 @@ service cloud.firestore {
             && isAdmin())
         // Office settings (offices, notes, hours): also people with "Manage office settings" (Nov 17 2026)
         || (key in ['app_office_rooms', 'app_office_cfg'] && officePermHas('manage'))
-        // New permissions: Manage on the key's area (pay / comp / checklist need whose data = all)
-        || (kvArea(key) != '' && !(key in ['app_comp_data', 'app_comp_checklist']) && pvLv(kvArea(key)) >= 2)
-        || (key in ['app_comp_data', 'app_comp_checklist'] && pvAll(kvArea(key), 2))
+        // New permissions: Manage on the key's area.
+        // PRACTICE-WIDE BLOBS need whose data = all. A single kv doc cannot be scoped per person, and the
+        // Everyone template grants Manage · own on 'ip' (your own intake profile) and 'mtg' (your own meeting
+        // time) — pvLv() ignores scope, so without pvAll() every clinician could rewrite the practice's
+        // clinical-profile question set, group list and recurring-meeting list. (Will, Nov 26 2026.)
+        || (kvArea(key) != '' && !(key in ['app_comp_data', 'app_comp_checklist', 'app_ip_config', 'app_groups', 'app_mtg_recurring']) && pvLv(kvArea(key)) >= 2)
+        || (key in ['app_comp_data', 'app_comp_checklist', 'app_ip_config', 'app_groups', 'app_mtg_recurring'] && pvAll(kvArea(key), 2))
         // Report Center can save its office history / KPI rebuilds
         || (key.matches('app_office_hist_.*') && pvLv('rc') >= 2)
         || (key == 'app_practice_stats' && pvLv('rc') >= 2)
-        // Clinical profile questions (Control Panel): Manage on Clinical Profile for Intake (kvArea) or on Intake Client
-        || (key == 'app_ip_config' && pvLv('birds') >= 2);
+        // Clinical profile questions (Control Panel): Manage on Clinical Profile for Intake (kvArea, above) or on
+        // Intake Client — whose data = all for the same reason, it is one practice-wide doc.
+        || (key == 'app_ip_config' && pvAll('birds', 2));
     }
   }
 }
