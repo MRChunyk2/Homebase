@@ -1227,3 +1227,132 @@ for it (Valant rows, manual groups, or meeting time), so these tabs work before 
   "Partly out of date" table under Profiles to update (`ifNewRevHtml`).
 - **Intake Client**: search covers every list incl. preferred client types (`ifConcernKind` → "pref", boost only); new
   "Browse every profile item" expander under Needs help with (`ifBrowseHtml`, `ifBrowseTog`); "Who" choices follow the ages list.
+
+## Announcements page as a blog + read marks (Nov 30 2026, c88 — option A)
+- **Announcements page** (`renderAnnouncements` → `annPaint`, state `ANN`): one-column blog feed with date stamps, type tag,
+  NEW (unread and ≤ `NEWS_NEW_DAYS`=14 days), 📌 Pinned, link and attachments, and **Mark as read / ✓ Read** per post.
+  Tabs **Latest** (published in the last `NEWS_LATEST_DAYS`=60 days; pinned posts stay until their take-down date) and
+  **🗄 Archive** (older or past `until`, grouped by month). Filters: keyword (title, body, type, author, file names), From/To date,
+  type, Unread only, Clear. "Mark all as read". `annOpen(id)` opens the page scrolled to one post.
+  The take-down date no longer hides a post — it moves it to the Archive. Scheduled (future-dated) posts stay hidden.
+- **My Homebase card** renamed "Latest Practice News and Updates" → **📣 Announcements** + "N unread" pill + the page's subtitle;
+  rows show an unread dot, type, Mark as read; clicking a row opens that post (`homeNewsHtml`, `homeLoadNews`, `newsRepaint`).
+- **Read marks**: Firestore `newsReads/{staffId}` = `{sid, ids:{postId:ISO}, at}` (`window.newsReadStore` mine/set/all;
+  `NREAD`, `newsReadLoad`, `newsMark`, `newsMarkAll`). Rules: own doc read/write; Admins and News Manage (`pvLv('news')>=2`) read all.
+- **Control Panel → News & announcements**: each live/archived post shows **📖 X of Y read** (active staff) → `newsReadsShow` lists
+  who has / hasn't read it. Status "Expired" is now "Archived".
+- **Post types** are editable there (🏷 Post types: rename, reorder, add, delete → kv `app_news_types` {items:[{id,l}]}, kvArea `news`).
+  Ids stay fixed, so renaming keeps posts; deleting leaves posts untyped. Defaults: Good News Monday, Practice update, Benefits & HR,
+  Training & CEU, Events. The post editor has a Type select (`n.type`).
+- Preview: `newsReadStore` is an in-memory mock in the preview tail; sample posts carry types plus archived/scheduled examples.
+- Tooling note: the cloud container was reset; the preview is now patched alongside index.html (same replacements) from the last
+  preview, and the sweep (`flows.js` + fixtures) is kept in `/mnt/user-data/outputs/tools/`.
+
+## Pop-ups keep what you typed (Nov 30 2026, c89)
+- Known issue: one click on the dim backdrop closed any pop-up (news post, handbook/sign-off document, event…) and lost the typing.
+- Fix is global (IIFE just above `hbmModal`): capture-phase `input`/`change` listeners mark the pop-up's box `data-hb-dirty`
+  once anything is typed/changed (search boxes excluded); a capture-phase `click` on a backdrop (`.modal-overlay` or a full-screen
+  fixed overlay) whose box is dirty is swallowed — the box shakes and a toast says to use Save or Cancel. Untouched pop-ups still
+  close on an outside click. Cancel / × / Save work as before. New pop-ups get this automatically.
+
+## Clinical How-To Manual = video / tutorial / file library (Nov 30 2026, c90)
+- Handbook & Manuals → 🧭 Clinical How-To Manual (`LIB_CAT='chowto'`) now renders `htRender`/`htPaint` instead of "Coming soon".
+  No signatures. Staff: search (title, description, category, site, file name), category chips with counts, ⭐ New-hire essentials
+  filter, cards grouped by category (▶ video for YouTube/Vimeo/Loom/Wistia or video files, 🔗 link, 📄 file), NEW for 14 days.
+  Click opens the link in a new tab, or the file via `fileStore.url`.
+- Managers (`htCan` = `polSA()` — Manage on Documents & sign-offs): + Add a link or file (`htEdit`/`htSave`: title, link or file
+  upload ≤20 MB, category or "＋ New category…", description, ⭐ New-hire essential), ✏ Edit & arrange (Edit, ↑↓ order within
+  a category, Delete), 🏷 Categories (`htCats`: rename / reorder / add / delete; ids fixed so renames keep items; deleted → "Other").
+- Data: kv `app_howto` = `{items:[{id,title,desc,kind,url,file:{path,name,size,type},cat,starter,order,at,by,updatedAt}], cats:[{id,l}]}`
+  (kvArea `hbm`). Files in Storage `refLibrary/ht_…/` (existing rule: Admin/Super Admin role uploads, everyone reads).
+- Any older policy-style docs filed under How-To still show at the bottom under "Documents".
+
+## Wording: Notifications + Announcements (Nov 30 2026, c91)
+- "Practice notifications" is now **Notifications** everywhere people see it (Control Panel section + heading, buttons, empty state,
+  edit/delete dialogs, the "Notification" line in Needs your attention, the permission area name/descriptions, the tour).
+- "News & announcements" / "Latest Practice News…" is now **Announcements** (Control Panel section + heading, "Manage announcements →",
+  permission area, Manage Homebase content description). Internal keys are unchanged (`alerts`, `news`, `pnot`, kv `app_news`, `app_practice_alerts`).
+
+## Employee record edit = layout B · Roles & job titles in Control Panel · Org Chart (Nov 30 2026, c92)
+- **Edit form** (`buildRosterEditForm`, roster edit only): same fields, ids, options and save logic as before — only the layout changed.
+  Three tabs (`efbTab`: 👤 Contact & personal · 💼 Job & capacity · 🏥 License & credentialing) with missing counts; each section is a
+  card with a bold teal-edged header and label-beside-field rows (Job and Credentialing use two columns; Capacity is full width so
+  "📈 Change…" and the capacity history fit). "Find a field" (`efbFind`) jumps to the tab and highlights; "Missing only"
+  (`efbMissOnly`) hides filled rows/cards. Leave / return / offboarding blocks still appear under Status (capEfSync), Title is
+  still the job-title list (jobTitleOptions) and Roles the role checkboxes. Non-clinical: the License tab + Capacity card are hidden
+  until "Show clinical fields". Job card header links to the role/title lists.
+- **Control Panel → People & access → 🏷 Roles & job titles** (`HBM.sec='rt'`, `rtHtml`): the existing roles/titles editor (add,
+  rename, delete, moves people) now has its own section (old roles: hbmCanRoles; new: Manage on Roles & permissions or Super Admin).
+  Roles Homebase logic depends on (RT_LOCKED) stay locked.
+- **Org Chart** (nav My Homebase → 🌳 Org Chart, page `org`, `orgRender`; no data stored, built from STAFF): opens on your team
+  (`orgSelDefault`), chips add teams / Leadership & operations / Everyone (others collapsed). Tree: Advance Psychotherapy (Senior
+  leadership bubbles) → Clinical teams → site → CTM/CPM → clinical supervisors → supervisees (Supervisor field; Reports To as fallback)
+  · Business operations → departments by title keywords (`orgDept`). Collapsible nodes, leaf groups >3 as bubble clusters, Expand
+  all / Collapse, zoom, drag to pan, Find a person (`orgFocus`), contact card (`orgCardHtml`: pronouns, title, team, supervisor,
+  reports to, supervises, APP email, Google Voice). SLT detection: `orgIsSLT` (Senior Leadership role or exec titles).
+- **My Homebase → Your Site & Emergency**: "Your team · N people" avatar stack under the team leads + clickable team pill → `orgOpenMine()`.
+- Preview: extra sample leadership / operations staff and supervisees in `__mkSample`.
+
+## Employee File view + "Update my information" in the same layout B (Nov 30 2026, c93)
+- **Demographic & Employment tab** (`pfDemoHtml`): two sub-tabs (`pfbTabs`/`pfbTab`, scoped to `.pfb`): 👤 Contact & personal (Contact,
+  Personal, Emergency contact cards) · 💼 Job & capacity (Job two-column, Capacity full width). Cards via `pfbCard` reuse the edit form's
+  `.efb-card/.efb-ch` look; rows are the same `pfF`/`pfM` rows (label beside value, "Missing" in red for admins) with missing counts on
+  the card and tab. Same fields and privacy rules as before (DOB/address/emergency only for self + HR).
+- **Credentialing tab**: License + Credentialing & payers cards (same fields as the old list; values now escaped); empty → a short note.
+- **Update my information** (`selfEditOpen`): the same SELF_FIELDS in three cards (Personal · Personal contact · Emergency contact)
+  with labels beside the fields; ids/data-k unchanged, so `selfEditSave` is untouched.
+
+## HR Dashboard in Workforce Analysis · home address in parts · tighter Employee File (Nov 30 2026, c94)
+- **Workforce Analysis** (Insights & Reports) now ends with a **People calendar** card = everything on the HR Dashboard: birthdays and APP
+  anniversaries (this month + next, click a name → Employee File) and Raise eligibility (6 months ahead; Comp view / Super Admins only, same
+  rule). `renderHrDashboard` was split: `hrDashHtml()` returns the content and is used by both (the HR Dashboard page is unchanged).
+- **Home address in parts**: new private fields `Address Street`, `Address Unit`, `Address City`, `Address State` (2 letters, upper case),
+  `Address Zip` (added to PRIVATE_FIELDS → staffPrivate, same as Address). `Address` is still saved as the one-line version (`addrApply` /
+  `addrCompose`) so Paychex/onboarding/anything else reading it keeps working. Records that only have the old one-line Address are split on
+  the fly (`addrParse`, handles "street, apt, city, ST zip", "… City ST zip", "Unit/Apt/#" inside the street) until someone saves them.
+  Admin edit form (`addrInputsHtml(p,'ef-addr','data-key',…)`, applied in saveEdit after the field loop), Update my information
+  (SELF_FIELDS type 'addr', `se-addr-*` with data-k, composed in selfEditSave) and the view (`addrViewHtml`: two compact rows with captions).
+- **More compact**: smaller row padding / inputs / card headers in the edit form and the view; the Contact & personal tab flows its cards
+  in two columns (CSS columns) so there are no empty gaps; emergency email is a normal row.
+
+## Employee File = Option A side menu, view + edit (Dec 1 2026, c95)
+- **View** (`renderRosterTabs`): the record tabs and the Contact & personal / Job & capacity sub-tabs are replaced by ONE menu down the left
+  (`.pfa-lay/.pfa-nav/.pfa-i`): **Profile** (👤 Contact & personal · 💼 Job & capacity · 🪪 Credentialing [clinicians]) · **Records**
+  (🎓 Training & CEU · 📂 Non-Private Docs) · **Restricted** (💵 Comp & Benes · 🔒 Private Docs) — each item only when the viewer could see
+  that tab before (same permission checks). Missing counts on the two profile items; section title above the content (`.pfa-h`).
+  `switchRosterTab('demo:p'|'demo:j'|k)`; `window.PF_SUB` = which half of `pfDemoHtml` shows (its own tab bar is hidden; supervisee panel
+  and applicant data show under Job & capacity). Falls back to the old tab bar if anything throws.
+- **Edit form** (`buildRosterEditForm`): the three section tabs are now the same left menu ("Edit record"; `.efa-lay/.efa-nav`), Find a field /
+  Missing only above it; `efbTab`, `efbFind`, `efbMissOnly` unchanged.
+- flows.js (tools copy): the Employee File flow now reads the menu items (`.pfa-nav .pfa-i .t`).
+
+## Intake Client → Client Intake (Dec 1 2026, c96)
+- Every user-facing "Intake Client" now reads **Client Intake** (nav item, page title, rail heading, help text, permission area name,
+  Control Panel notes). Page id `intake-finder`, code `if*`/`ifb*` and permission key `birds` unchanged.
+- Mockup for Openings by team (needs vs asking, status/leave flags): Claude outputs/openings-by-team-options.html (A clear columns · B lanes) — not built yet.
+
+## Format options: Hybrid or Virtual Only (Dec 1 2026, c97)
+- `CONFIG_DEFAULTS.formatOpts` = ['', 'Hybrid', 'Virtual Only']; `cfgApply` drops 'In-Person Only' from any saved app_config list.
+  A record that still says In-Person Only keeps showing that value in its dropdown (nothing changed silently) until someone picks another.
+- Offer letter "Work Format" no longer offers In-Person Only; applicant → staff conversion and the offer map an old "In-Person Only"
+  preference to Hybrid. public/apply.html: "In person only" removed from Preferred Work Format.
+- Mockup: Claude outputs/openings-by-team-A-versions.html (A1 Difference column · A2 split by availability with coverage meter) — not built yet.
+
+## c98 — Client Intake → Openings by team redesign (Dec 1)
+- `ifTeamsTab(rows)` rebuilt. New helpers (all try/catch): `ifCalc(r)` per clinician, `ifSum(list)`, `ifPctCls`, `ifTeamPick(team)`, `ifmCss()`; consts `IF_WK=13` (90 days), `IF_WHY` (reason colours).
+- Per clinician: need = Capacity Dashboard catch-up hrs/week (IF_ATT via `ifAtt`) rounded UP; requested = spots when status 'open', else 0.
+  SHORT = Σ max(0,need−req), EXTRA = Σ max(0,req−need) (per clinician, so EXTRA − SHORT = requested − needed).
+  Won't be met (unmet) = nt (not taking / no profile / on leave now / Off Boarding while behind → all need) + few (need−req) + hrs (spots that can't be booked because open hrs < spots). NEED COVERED % = (need − unmet)/need.
+  Traffic light: green req ≥ need (or need 0); amber ≥ 50%; red under 50% or on leave/leaving while behind.
+- Layout: red headline (hrs/week + ×13 over 90 days, split by reason) → team matrix (Entire practice + each team; row click sets IF.team via `ifTeamPick`) → per-team tables (dot, name, flags, Status pill, Needs, Requested, Difference, Open hrs, Updated), red rows first. Clinicians not taking and on track are in the collapsed "Not taking, on track" list.
+- Status pill: On leave until X (`staffLeaveNow`), Leaving · last day (Off Boarding + Term Date), New hire · ramping (`isRamping`); flag "Leave starts X" if a leave starts within 30 days.
+
+## c99 — Openings by team: simple totals (Dec 1)
+- User feedback: the per-clinician Short/Extra/"need covered %"/"won't be met by reason" math was confusing (a +10 Diff showed 46% covered). Replaced the headline + team matrix in `ifTeamsTab` with plain team totals:
+  Diff = hrs requested − hrs needed; Need = ✓ Met when requested ≥ needed, else Not met; Hrs not met = max(0, needed − requested) per row, ×13 (`IF_WK`) for 90 days.
+  Headline: Met (with +extra) or hrs/week not met + 90 days; "Teams not met" list; red/yellow/green clinician counts. Matrix last column = clinician light counts.
+- Per-clinician lights/team tables (`ifCalc`) unchanged. `ifSum`/`IF_WHY` remain but are no longer used by the matrix.
+
+## c100 — Openings by team: expandable teams · My Team → people's Capacity Dashboards (Dec 1)
+- Openings by team: headline right side is now just "By team — Under · N teams X hrs/wk short / Over · N teams Y hrs/wk extra / Net = over − under" (team totals, so it always adds up to the practice Diff). Matrix lost the Clinicians column; rows expand/collapse (`IF_TOPEN`, `ifTeamOpen(k)`, '*' = all) to show that team's clinician table (`teamTable(k,xs)` inside `ifTeamsTab`). No clinician detail shows until a team is opened.
+- My Team: every clinician on the page is clickable for everyone who can see My Team (`canCap=true`; the page is already scoped by `clScope`). `CL_MGR_IDS` = ids on the page; `clGoToCap(id)` sets `CAP_FROM_TEAM`; `renderCapacity` lets a pvSolo('cap') viewer open that person (`capMgrView`) with "← Back to My Team" (`clBackToTeam`). Pay Period Snapshot button hidden in that manager view for solo-cap viewers (no pay data).

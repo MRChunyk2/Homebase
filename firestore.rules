@@ -456,6 +456,13 @@ service cloud.firestore {
     // Read: the author and admins always; vis 'all' = everyone who sees that dashboard (incl. the clinician);
     // vis 'lead' = leaders & admins only (never the clinician). Delete: the author or admins. No edits.
     function capLead(sid) { return isAdmin() || pvFor('cap', 1, sid) || isOldSupervisor(); }
+    // Announcements read marks (Nov 30 2026): one doc per person, newsReads/{staffId} = {sid, ids:{postId:ISO}, at}.
+    // Each person reads/writes only their own; News & announcements Manage (and Admins) read everyone's for read counts.
+    match /newsReads/{sid} {
+      allow read: if isAdmin() || pvLv('news') >= 2 || (isDomain() && sid == myStaffId());
+      allow create, update: if isDomain() && sid == myStaffId() && request.resource.data.sid == myStaffId()
+        && request.resource.data.keys().hasOnly(['sid', 'ids', 'at']) && request.resource.data.ids is map;
+    }
     match /capNotes/{nid} {
       // (written so the app's two queries are provable: leaders query sid == X; the clinician queries sid == me AND vis == 'all')
       allow read: if isDomain() && (isAdmin()
@@ -501,7 +508,7 @@ service cloud.firestore {
            'app_rc_facmap': 'rc', 'app_code_guide': 'ppu', 'app_practice_stats': 'ppu', 'app_team_stats': 'ppu',
            'app_recruit': 'rec', 'app_comp_checklist': 'npd', 'app_comp_data': 'comp',
            'app_groups': 'mtg', 'app_mtg_recurring': 'mtg', 'app_clinical_goal': 'rc',
-           'app_ip_config': 'ip'}.get(key, '');
+           'app_ip_config': 'ip', 'app_news_types': 'news', 'app_howto': 'hbm'}.get(key, '');
     }
     match /kv/{key} {
       // app_payroll_detail_YYYY = later capacity years' Payroll Processing breakdown (same tier as 2026's)

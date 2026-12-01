@@ -272,6 +272,25 @@ tr.rw-new td{background:#fafafa}
 .edit-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
 .ef{display:flex;flex-direction:column;gap:3px}
 .bn-t{width:100%;border-collapse:collapse;font-size:12.5px}.bn-t th{text-align:right;font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:#6b7280;padding:6px 8px;border-bottom:1px solid #e5e7eb}.bn-t td{text-align:right;padding:6px 8px;border-bottom:1px solid #f1f2f4;vertical-align:top}.bn-t .l{text-align:left}.bn-t .muted{color:#6b7280}
+#m-edit-grid.efb{display:block}.efb-tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 10px}
+#efb-q{border:1px solid #d4dbe6;border-radius:9px;padding:7px 11px;font:inherit;font-size:13px;width:240px;max-width:100%}.efb-chk{display:inline-flex;gap:6px;align-items:center;font-size:12.5px;color:#374151;cursor:pointer}
+.efb-mp{background:#fee2e2;color:#b91c1c;font-size:11.5px;font-weight:800;border-radius:999px;padding:2px 9px;white-space:nowrap}.efb-ok{background:#dcfce7;color:#166534;font-size:11.5px;font-weight:800;border-radius:999px;padding:2px 9px;white-space:nowrap}
+.efb-note-bar{font-size:12px;color:#475569;background:#f8fafc;border:1px solid #e2e8f0;border-radius:9px;padding:8px 12px;margin-bottom:10px}.efb-note-bar a{color:#122B67;font-weight:700}
+.efb-tabs{display:flex;gap:4px;border-bottom:2px solid #e5e7eb;margin-bottom:14px;flex-wrap:wrap}
+.efb-tab{border:0;background:none;padding:11px 15px;font:inherit;font-weight:800;font-size:14px;color:#6b7280;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px;display:inline-flex;gap:7px;align-items:center}
+.efb-tab:hover{color:#122B67}.efb-tab.on{color:#122B67;border-bottom-color:#F2A54B}
+.efb-body{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}@media (max-width:900px){.efb-body{grid-template-columns:1fr}}
+.efb-card{border:1px solid #e5e7eb;border-radius:12px;background:#fff;min-width:0}.efb-card>.efb-ch{border-radius:11px 11px 0 0}.efb-card.wide{grid-column:1/-1}
+.efb-ch{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:7px 12px;border-bottom:1px solid #e5e7eb;background:#f2f5fb;font-weight:800;color:#122B67;font-size:15px;border-left:5px solid #18A9B6}
+.efb-hn{margin-left:auto;font-size:11.5px;font-weight:600;color:#6b7280}
+.efb-rows{padding:4px 12px 6px}#m-edit-grid .efb-ctl>input,#m-edit-grid .efb-ctl>select{padding:4px 8px;font-size:13px}.efb-rows.two{display:grid;grid-template-columns:1fr 1fr;gap:0 22px}@media (max-width:900px){.efb-rows.two{grid-template-columns:1fr}}
+#m-edit-grid .efb-row{display:grid;grid-template-columns:38% minmax(0,1fr);gap:8px;align-items:center;padding:3px 0;border-bottom:1px dashed #eef0f4;min-width:0}
+#m-edit-grid .efb-row.full{grid-template-columns:1fr;grid-column:1/-1;gap:5px}
+#m-edit-grid .efb-row label{font-size:12.5px;font-weight:700;color:#374151;text-transform:none;letter-spacing:0}
+#m-edit-grid .efb-row.miss label{color:#b91c1c}.efb-dot{color:#b91c1c;font-size:10px}
+.efb-ctl{min-width:0}.efb-ctl>input,.efb-ctl>select,.efb-ctl>textarea{width:100%;box-sizing:border-box}
+#m-edit-grid .efb-row.hit{background:#fff6e8;box-shadow:0 0 0 3px rgba(242,165,75,.45);border-radius:8px}
+#m-edit-grid.efb-missonly .efb-row:not(.miss){display:none!important}#m-edit-grid.efb-missonly .efb-card:not(:has(.efb-row.miss)){display:none!important}
 .ef.full{grid-column:1/-1}.ef-h{border:1px solid #e5e7eb;border-radius:8px;margin-top:8px}#m-edit-grid .ef label{font-size:12px;font-weight:600;color:#4b5563;text-transform:none;letter-spacing:0}
 .ef label{font-size:10px;font-weight:700;color:#999;text-transform:uppercase;letter-spacing:.05em}
 .ef input,.ef select,.ef textarea{padding:6px 9px;border:1px solid #ddd;border-radius:7px;font-size:12.5px;font-family:inherit;background:#fff}
@@ -583,6 +602,25 @@ em.a{background:#18A9B6}em.t{background:#F2A54B}.hcal-grid .day.sel em.a{backgro
 .hbm-content{min-width:0}.hbm-layout.hbm-wide{grid-template-columns:minmax(0,1fr);gap:12px}.hbm-wide .hbm-nav{position:static;flex-direction:row;flex-wrap:wrap;gap:2px 4px;padding:6px 8px}.hbm-wide .hbm-ng{display:contents}.hbm-wide .hbm-ngh,.hbm-wide .hbm-navnote{display:none}.hbm-wide .hbm-nl{width:auto;padding:5px 10px;font-size:12.5px;border-left:0}
 @media (max-width:900px){.hbm-layout{grid-template-columns:1fr}.hbm-nav{position:static;flex-direction:row;flex-wrap:wrap}.hbm-ng{flex-direction:row;flex-wrap:wrap;border:0;padding:0}.hbm-ngh{display:none}.hbm-nl{width:auto}.hbm-navnote{display:none}}
 .pa{margin:6px 0 10px}
+.pfb-rows{display:block}.pfb-rows.two{display:grid;grid-template-columns:1fr 1fr;column-gap:8px}@media (max-width:900px){.pfb-rows.two{grid-template-columns:1fr}}
+.pfb-rows .pa-r{grid-template-columns:38% minmax(0,1fr);padding:5px 12px;border-bottom:1px dashed #eef0f4;align-items:center}.pfb-rows .pa-l{font-weight:700;color:#374151;font-size:12.5px}.pfb-rows .pa-v{font-size:13.5px}
+.pfb-rows .pa-r.wide{grid-template-columns:1fr;gap:3px}.pfb .efb-body{grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:12px}.pfb .efb-ch{padding:7px 12px;font-size:14px}
+.addr-v{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px 12px}.addr-street{grid-column:span 4}.addr-unit{grid-column:span 2}.addr-city{grid-column:span 3}.addr-state{grid-column:span 1}.addr-zip{grid-column:span 2}.addr-c small{white-space:nowrap}.addr-c{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
+.addr-c small{font-size:10px;font-weight:700;color:#9ca3af;text-transform:uppercase;letter-spacing:.04em}.addr-c i{color:#cbd5e1;font-style:normal;font-weight:400}
+@media (max-width:640px){.addr-v>.addr-c{grid-column:span 3}}
+/* Option A side menu (Dec 1 2026) — Employee File view + edit form */
+.pfa-lay,.efa-lay{display:grid;grid-template-columns:220px minmax(0,1fr);gap:18px;align-items:start}
+@media (max-width:820px){.pfa-lay,.efa-lay{grid-template-columns:1fr}.pfa-nav,.efa-nav{position:static!important;flex-direction:row!important;flex-wrap:wrap}.pfa-g{display:none}}
+.pfa-nav,#m-edit-grid .efa-nav{position:sticky;top:8px;display:flex;flex-direction:column;gap:2px;background:#fbfcfe;border:1px solid #e5e7eb;border-radius:12px;padding:8px;border-bottom:1px solid #e5e7eb;margin:0}
+.pfa-g{font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#9ca3af;margin:10px 8px 4px}.pfa-g:first-child{margin-top:4px}
+.pfa-i,#m-edit-grid .efa-nav .efb-tab{display:flex;gap:9px;align-items:center;width:100%;border:0;background:none;text-align:left;padding:8px 10px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;color:#374151;font-size:13.5px;margin:0;border-bottom:0}
+.pfa-i:hover,#m-edit-grid .efa-nav .efb-tab:hover{background:#eef2f8}.pfa-i.on,#m-edit-grid .efa-nav .efb-tab.on{background:#122B67;color:#fff}
+.pfa-i .t{flex:1;min-width:0}.pfa-c{margin-left:auto;font-size:11px;font-weight:800;background:#eef0f4;color:#475569;border-radius:999px;padding:1px 7px}.pfa-c.mp{background:#fee2e2;color:#b91c1c}.pfa-i.on .pfa-c{background:#fff}
+#m-edit-grid .efa-nav .efb-tab .efb-mp,#m-edit-grid .efa-nav .efb-tab .efb-ok{margin-left:auto}#m-edit-grid .efa-nav .efb-tab.on .efb-mp,#m-edit-grid .efa-nav .efb-tab.on .efb-ok{background:#fff}
+.pfa-main,.efa-main{min-width:0}.pfa-h{margin:2px 0 12px;font-size:18px;color:#122B67}
+#m-edit-grid [data-efbpanel="p"],.pfb [data-pfbpanel="p"]{display:block;columns:2 340px;column-gap:12px}
+#m-edit-grid [data-efbpanel="p"]>.efb-card,.pfb [data-pfbpanel="p"]>.efb-card{display:block;break-inside:avoid;margin:0 0 12px}.pfb-rows .pa-r.miss .pa-l{color:#b91c1c}
+.pfb .efb-card{overflow:hidden}
 .pa-sec{background:#fff;border:1px solid #e5e7eb;border-radius:12px;margin-bottom:12px;overflow:hidden}
 .pa-h{display:flex;align-items:center;gap:10px;background:#f8fafc;border-bottom:1px solid #e5e7eb;padding:9px 16px;font-size:12px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:#122B67}
 .pa-hn{margin-left:auto;font-size:11px;font-weight:600;letter-spacing:0;text-transform:none;color:#9ca3af}
@@ -845,6 +883,7 @@ h1,h2,h3,.page-title,.nav-sec-label,.hs-h,.ip-name{font-family:var(--font-head)}
     <div class="nav-sec"><div class="nav-sec-label">My Homebase</div>
       <button class="nav-item" id="nav-home" data-page="home" onclick="showPage('home',this)"><span class="nav-icon">🏠</span>My Homebase</button>
       <button class="nav-item" id="nav-clin-leadership" data-page="clin-leadership" onclick="showPage('clin-leadership',this)"><span class="nav-icon">👥</span>My Team</button>
+      <button class="nav-item" id="nav-org" data-page="org" onclick="showPage('org',this)"><span class="nav-icon">🌳</span>Org Chart</button>
       <button class="nav-item" id="nav-intake-profile" data-page="intake-profile" onclick="showPage('intake-profile',this)"><span class="nav-icon">🗂</span>Clinical Profile for Intake</button>
       <button class="nav-item" id="nav-offices" data-page="offices" onclick="showPage('offices',this)"><span class="nav-icon">🚪</span>Office Bookings<span class="nav-badge nav-badge-red" id="offices-badge" style="display:none"></span></button>
       <button class="nav-item" id="nav-clin-policies" data-page="clin-policies" onclick="showPage('clin-policies',this)"><span class="nav-icon">📘</span>Handbook &amp; Manuals</button>
@@ -880,7 +919,7 @@ h1,h2,h3,.page-title,.nav-sec-label,.hs-h,.ip-name{font-family:var(--font-head)}
       <button class="nav-item" id="nav-team-dashboard" data-page="team-dashboard" onclick="showPage('team-dashboard',this)"><span class="nav-icon">📊</span>Leadership Dashboard</button>
       <button class="nav-item" id="nav-ppu" data-page="ppu" onclick="showPage('ppu',this)"><span class="nav-icon">💵</span>Payroll Processing</button>
       <button class="nav-item" id="nav-coderules" data-page="coderules" onclick="showPage('coderules',this)" style="display:none"><span class="nav-icon">⚙️</span>Payroll Settings</button>
-      <button class="nav-item" id="nav-intake-finder" data-page="intake-finder" onclick="showPage('intake-finder',this)"><span class="nav-icon">🔎</span>Intake Client</button>
+      <button class="nav-item" id="nav-intake-finder" data-page="intake-finder" onclick="showPage('intake-finder',this)"><span class="nav-icon">🔎</span>Client Intake</button>
       <button class="nav-item" id="nav-report-center" data-page="report-center" onclick="showPage('report-center',this)"><span class="nav-icon">📑</span>Insights & Reports</button>
     </div>
     <div style="margin-top:auto;padding:10px 9px 16px">
@@ -1133,6 +1172,7 @@ h1,h2,h3,.page-title,.nav-sec-label,.hs-h,.ip-name{font-family:var(--font-head)}
 
   <!-- EMERGENCY & SAFETY (Nov 22 2026): numbers + panic buttons + safety policy + crisis guide in one page -->
   <div class="page" id="page-safety" style="overflow-y:auto;background:#f5f6f8"><div id="safety-page"></div></div>
+  <div class="page" id="page-org" style="overflow-y:auto;background:#f5f6f8"><div id="org-page"></div></div>
 
   <!-- PLACEHOLDER PAGES -->
   <div class="page" id="page-home" style="overflow-y:auto;background:#e9edf4">
@@ -1141,10 +1181,10 @@ h1,h2,h3,.page-title,.nav-sec-label,.hs-h,.ip-name{font-family:var(--font-head)}
   <div class="page" id="page-announcements" style="overflow-y:auto;background:#f9fafb">
     <div style="background:linear-gradient(135deg,#122b67 0%,#2a4a8f 100%);padding:20px 28px;position:sticky;top:0;z-index:10">
       <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.12em;color:rgba(255,255,255,.5);margin-bottom:4px">Main</div>
-      <div style="font-size:26px;font-weight:800;color:#fff;letter-spacing:-.01em">📢 Announcements</div>
+      <div style="font-size:26px;font-weight:800;color:#fff;letter-spacing:-.01em">📣 Announcements</div>
       <div style="font-size:13px;color:rgba(255,255,255,.6);margin-top:3px">Good News Mondays and practice-wide updates</div>
     </div>
-    <div style="max-width:760px;margin:0 auto;padding:20px" id="ann-body">
+    <div style="max-width:920px;margin:0 auto;padding:20px" id="ann-body">
       <!-- Announcements rendered by JS -->
     </div>
   </div>
@@ -1311,7 +1351,6 @@ h1,h2,h3,.page-title,.nav-sec-label,.hs-h,.ip-name{font-family:var(--font-head)}
             <option value="">— select —</option>
             <option>Hybrid (In-Person + Telehealth)</option>
             <option>Fully Remote (Telehealth Only)</option>
-            <option>In-Person Only</option>
           </select>
         </div>
         <div class="offer-field"><label>Supervisor *</label>
@@ -1796,7 +1835,7 @@ const CONFIG_DEFAULTS = {
   capacityOpts: ['','SAL','FULL','PART','FRAC'],
   // Friendly names for the capacity tier codes. Records store the CODE.
   capacityTierLabels: {SAL:'Salary', FULL:'Full Time', PART:'Part Time', FRAC:'Fractional'},
-  formatOpts: ['','Hybrid','Virtual Only','In-Person Only'],
+  formatOpts: ['','Hybrid','Virtual Only'],   // Dec 1 2026: therapists are Hybrid or Virtual Only (In-Person Only retired)
   primaryProgramOpts: ['','AMH Outpatient','HAD Outpatient','NOHO Outpatient','RSTI Outpatient','SOWK Outpatient','Groups'],
   programOpts: ['','AMH Outpatient','HAD Outpatient','NOHO Outpatient','RSTI Outpatient','SOWK Outpatient','Groups','Groups, NOHO Outpatient'],
   serviceTypeOpts: ['','Service Provider','Service Provider, Clinical Supervisor','Service Provider, Clinical Supervisor, Program Manager','Service Provider, Clinical Supervisor, Senior Leadership','Service Provider, Temp Supervisor'],
@@ -1989,6 +2028,7 @@ function cfgApply(stored){
   });
   // Social Media Specialist is a TITLE, not a role (Nov 2026) — its role is Marketing.
   if(Array.isArray(next.roleOpts)) next.roleOpts=next.roleOpts.filter(o=>o!=='Social Media Specialist');
+  if(Array.isArray(next.formatOpts)) next.formatOpts=next.formatOpts.filter(o=>o!=='In-Person Only');   // retired Dec 1 2026
   next.meetingTypes=cfgClone(CONFIG_DEFAULTS.meetingTypes);   // meeting types are set in code (Nov 2026)
   // Department allocation was removed (Nov 2026): never require it, even if a saved list still does.
   if(Array.isArray(next.requiredProfileFields)) next.requiredProfileFields=next.requiredProfileFields.filter(f=>f&&f.key!=='Department');
@@ -2221,7 +2261,10 @@ function clRates(a,ppsOrPeople){
   return {ontime:pct(a.onTime,a.sessions), late:a.hasLate===false?null:(a.late24||0), latePct:a.hasLate===false?null:pct(a.late24||0,a.signed), days:a.signed?Math.round(a.daysSum*10/a.signed)/10:null, unsignedPct:pct(a.unsigned,a.sessions),
     noshow:pct(a.noShows,a.sessions+a.noShows), ew:pct(a.eveWknd,a.sessions), hrs:ppsOrPeople?Math.round(a.clin/ppsOrPeople/10)/10:null};
 }
-function clGoToCap(id){ try{ showPage('capacity',document.getElementById('nav-capacity')); capOpenDetail(id); }catch(e){} }
+// Dec 1: supervisors / CTMs / PMs / SLT open any of their My Team people's Capacity Dashboards (CL_MGR_IDS = everyone on their My Team page).
+var CL_MGR_IDS={}, CAP_FROM_TEAM=null;
+function clGoToCap(id){ try{ CAP_FROM_TEAM=id; showPage('capacity',document.getElementById('nav-capacity')); capOpenDetail(id); }catch(e){ console.error('clGoToCap',e); } }
+function clBackToTeam(){ try{ CAP_FROM_TEAM=null; capDetailId=null; showPage('clin-leadership',document.getElementById('nav-clin-leadership')); }catch(e){ console.error('clBackToTeam',e); } }
 function renderClinLeadership(){
   const body=document.getElementById('clin-leadership-body'); if(!body) return;
   try{
@@ -2273,7 +2316,8 @@ function renderClinLeadership(){
     const avg=clinR.length?Math.round(clinR.reduce(function(a,r){ return a+r.c.attainPct; },0)/clinR.length):null;
     const tPace=clinR.length?Math.round(clinR.filter(function(r){ return r.c.attainPct>=100; }).length*1000/clinR.length)/10:null;
     const n=function(f){ return R.filter(f).length; };
-    const canCap=(pvOn()?pvWide('cap'):currentRole()!=='therapist');
+    // Everyone on this page is the viewer's own people (clScope), so their dashboards can always be opened from here.
+    const canCap=true; try{ CL_MGR_IDS={}; R.forEach(function(r){ if(r.clin) CL_MGR_IDS[r.id]=1; }); }catch(e){}
     const card='background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:12px 16px;margin-bottom:14px';
     const sevCol=function(v){ return v>=3?'#b91c1c':v===2?'#b45309':'#475569'; };
     const tile=function(l,v,sub,col){ return '<div style="flex:1;min-width:150px;background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:11px 13px"><div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:#8a8f9e">'+l+'</div><div style="font-size:22px;font-weight:800;color:'+(col||'#122B67')+';font-family:Montserrat,sans-serif">'+v+'</div><div style="font-size:11.5px;color:#6b7280">'+(sub||'')+'</div></div>'; };
@@ -2450,6 +2494,58 @@ function pfM(p,label,key,display,opt){
 function pfCard(title,inner,note){ return inner?'<section class="pa-sec"><div class="pa-h">'+title+(note?'<span class="pa-hn">'+note+'</span>':'')+'</div><div class="pa-rows">'+inner+'</div></section>':''; }
 function pfLink(kind,v){ v=String(v||'').trim(); if(!v) return ''; const e=hesc(v); return kind==='mail'?'<a href="mailto:'+e+'">'+e+'</a>':'<a href="tel:'+e.replace(/[^\d+]/g,'')+'">'+e+'</a>'; }
 function pfDob(v){ try{ if(!v) return ''; const d=capDateOf(String(v).match(/^\d{4}-/)?v:new Date(v)); return d&&!isNaN(d)?usDate(capISO(d)):hesc(v); }catch(e){ return hesc(v); } }
+// ── Home address in parts (Nov 30 2026) ──
+// Private fields 'Address Street' · 'Address Unit' · 'Address City' · 'Address State' · 'Address Zip' (staffPrivate, like 'Address').
+// 'Address' stays the one-line version (composed on every save) so everything that reads it keeps working. Records that only have
+// the old one-line Address are split on the fly (addrParse) until someone saves them.
+var ADDR_KEYS=[['street','Address Street','Street address'],['unit','Address Unit','Apt / suite'],['city','Address City','City'],['state','Address State','State'],['zip','Address Zip','ZIP']];
+function addrParse(a){
+  const o={street:'',unit:'',city:'',state:'',zip:''};
+  try{ a=String(a||'').replace(/\s+/g,' ').trim(); if(!a) return o;
+    let parts=a.split(',').map(function(x){ return x.trim(); }).filter(Boolean), last=parts[parts.length-1]||'', m;
+    if(parts.length>1&&(m=last.match(/^([A-Za-z]{2})\.?(?:\s+(\d{5}(?:-\d{4})?))?$/))){ o.state=m[1].toUpperCase(); o.zip=m[2]||''; parts.pop(); }
+    else if((m=last.match(/^(.*?)[\s,]+([A-Za-z]{2})\.?\s+(\d{5}(?:-\d{4})?)$/))){ o.state=m[2].toUpperCase(); o.zip=m[3]; if(m[1].trim()) parts[parts.length-1]=m[1].trim(); else parts.pop(); }
+    else if((m=last.match(/(\d{5}(?:-\d{4})?)$/))){ o.zip=m[1]; const rest=last.slice(0,-m[1].length).trim(); if(rest) parts[parts.length-1]=rest; else parts.pop(); }
+    if(parts.length>=2) o.city=parts.pop();
+    o.street=parts.shift()||''; o.unit=parts.join(', ');
+    if(!o.unit){ const u=o.street.match(/^(.*?)[\s,]+((?:apt|apartment|unit|suite|ste|#)\.?\s*\S+)$/i); if(u){ o.street=u[1]; o.unit=u[2]; } }
+  }catch(e){ console.error('addrParse',e); }
+  return o;
+}
+function addrParts(p){ try{ const has=ADDR_KEYS.some(function(k){ return String((p&&p[k[1]])||'').trim(); });
+  if(has){ const o={}; ADDR_KEYS.forEach(function(k){ o[k[0]]=String(p[k[1]]||'').trim(); }); return o; } return addrParse(p&&p['Address']); }catch(e){ return addrParse(''); } }
+function addrCompose(o){ const sz=[String(o.state||'').trim().toUpperCase(),String(o.zip||'').trim()].filter(Boolean).join(' ');
+  return [o.street,o.unit,o.city,sz].map(function(x){ return String(x||'').trim(); }).filter(Boolean).join(', '); }
+// Copy the parts into the record and rebuild the one-line Address. Returns true when the one-line Address changed.
+function addrApply(p){ try{ const o={}; ADDR_KEYS.forEach(function(k){ let v=String(p[k[1]]||'').trim(); if(k[0]==='state') v=v.toUpperCase(); if(v) p[k[1]]=v; else delete p[k[1]]; o[k[0]]=v; });
+  const was=String(p['Address']||''), now=addrCompose(o); if(now) p['Address']=now; else delete p['Address']; return was!==now; }catch(e){ console.error('addrApply',e); return false; } }
+var ADDR_STATES=['MA','CT','NY','VT','NH','RI','ME','NJ','PA'];
+function addrStateList(){ return '<datalist id="addr-states">'+ADDR_STATES.map(function(s){ return '<option value="'+s+'">'; }).join('')+'</datalist>'; }
+// Edit fields: idPrefix 'ef-addr' (admin) or 'se-addr' (self); attr = 'data-key' (admin) or 'data-k' (self)
+function addrInputsHtml(p,idPrefix,attr,missCss){
+  const o=addrParts(p), I='font:inherit;font-size:13px;padding:5px 8px;border:1px solid #d4dbe6;border-radius:7px;width:100%;box-sizing:border-box;background:#fff';
+  const cell=function(k,span,extra){ return '<label style="display:flex;flex-direction:column;gap:2px;grid-column:span '+span+';min-width:0;font-size:10.5px;font-weight:700;color:#6b7280;text-transform:uppercase;letter-spacing:.04em">'+k[2]
+    +'<input id="'+idPrefix+'-'+k[0]+'" '+attr+'="'+k[1]+'" value="'+hesc(o[k[0]]||'')+'" style="'+I+(k[0]==='street'&&missCss?';'+missCss:'')+'"'+(extra||'')+'></label>'; };
+  return '<div class="addr-g" style="display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px 8px">'
+    +cell(ADDR_KEYS[0],7,' autocomplete="address-line1" placeholder="e.g. 12 Main Street"')+cell(ADDR_KEYS[1],5,' autocomplete="address-line2" placeholder="e.g. Apt 2B"')
+    +cell(ADDR_KEYS[2],6,' autocomplete="address-level2"')+cell(ADDR_KEYS[3],3,' maxlength="2" list="addr-states" autocomplete="address-level1" style="text-transform:uppercase"')+cell(ADDR_KEYS[4],3,' maxlength="10" inputmode="numeric" autocomplete="postal-code"')
+    +'</div>'+addrStateList();
+}
+// View: one row, the parts side by side with small captions
+function addrViewHtml(p){ const o=addrParts(p); if(!ADDR_KEYS.some(function(k){ return o[k[0]]; })) return '';
+  return '<span class="addr-v">'+ADDR_KEYS.map(function(k){ return '<span class="addr-c addr-'+k[0]+'"><small>'+k[2]+'</small>'+(o[k[0]]?hesc(o[k[0]]):'<i>—</i>')+'</span>'; }).join('')+'</span>'; }
+// Employee File view, layout B (Nov 30 2026): tabs + cards with bold headers, label beside value — same look as the edit form.
+function pfbCard(ic,title,inner,note,wide,two){ if(!inner) return ''; const n=(inner.match(/class="pa-r[^"]*\bmiss\b/g)||[]).length;
+  return '<section class="efb-card'+(wide?' wide':'')+'"><div class="efb-ch"><span aria-hidden="true">'+ic+'</span>'+title+(n?'<span class="efb-mp">'+n+' missing</span>':'')+(note?'<span class="efb-hn">🔒 '+note+'</span>':'')+'</div>'
+    +'<div class="pfb-rows'+(two?' two':'')+'">'+inner+'</div></section>'; }
+function pfbTab(btn,k){ try{ const root=btn.closest('.pfb'); if(!root) return; root.querySelectorAll('[data-pfbtab]').forEach(function(b){ b.classList.toggle('on',b.dataset.pfbtab===k); b.setAttribute('aria-selected',b.dataset.pfbtab===k); });
+  root.querySelectorAll('[data-pfbpanel]').forEach(function(x){ x.style.display=x.dataset.pfbpanel===k?'':'none'; }); }catch(e){ console.error('pfbTab',e); } }
+function pfbTabs(tabs){ // tabs: [[key,label,html]]; empty panels are skipped
+  const t=tabs.filter(function(x){ return x[2]; }); if(!t.length) return '';
+  const cnt=function(h){ return (h.match(/class="pa-r[^"]*\bmiss\b/g)||[]).length; };
+  return '<div class="pfb">'+(t.length>1?'<div class="efb-tabs" role="tablist">'+t.map(function(x,i){ const n=cnt(x[2]);
+      return '<button type="button" role="tab" class="efb-tab'+(i===0?' on':'')+'" data-pfbtab="'+x[0]+'" onclick="pfbTab(this,\''+x[0]+'\')">'+x[1]+(n?' <span class="efb-mp">'+n+'</span>':'')+'</button>'; }).join('')+'</div>':'')
+    +t.map(function(x,i){ return '<div class="efb-body" data-pfbpanel="'+x[0]+'"'+(i?' style="display:none"':'')+'>'+x[2]+'</div>'; }).join('')+'</div>'; }
 function pfDemoHtml(p){
   try{
     const adm=pvA('privdet','view',p._id), self=p._id===window.AUTH_STAFF_ID, priv=adm||self;
@@ -2459,10 +2555,10 @@ function pfDemoHtml(p){
     let hire=''; try{ const h=capHireDate(p); if(h){ const y=(Date.now()-h.getTime())/864e5/365.25, yy=Math.floor(y), mm=Math.round((y-yy)*12);
       hire=hesc(usDate(capISO(h)))+' <span class="pa-sub">('+(yy?yy+' yr'+(yy===1?'':'s')+(mm?' '+mm+' mo':''):Math.max(0,mm)+' mo')+')</span>'; } }catch(e){}
     const personal=(priv?pfF('Legal name',hesc(p['Legal Name']||staffLegalName(p)||''),{keep:true}):'')+pfF('Preferred name',hesc(p['Preferred Name']||''),{keep:priv})
-      +pfF('Pronouns',hesc(staffPronouns(p)),{keep:priv})+(priv?pfF('Date of birth',pfDob(p['DOB']),{keep:true})+pfF('Home address',hesc(p['Address']||''),{keep:true,wide:true}):'');
+      +pfF('Pronouns',hesc(staffPronouns(p)),{keep:priv})+(priv?pfF('Date of birth',pfDob(p['DOB']),{keep:true})+pfF('Home address',addrViewHtml(p),{keep:true,wide:true}):'');
     const emerg=priv?pfF('Name',hesc(p['Emergency Contact Name']||''),{keep:true})+pfF('Relationship',hesc(p['Emergency Contact Relationship']||''),{keep:true})
       +pfF('Phone',pfLink('tel',p['Emergency Contact Phone']),{keep:true})+pfF('Alternate phone',pfLink('tel',p['Emergency Contact Alt Phone']),{keep:true})
-      +pfF('Email',pfLink('mail',p['Emergency Contact Email']),{keep:true,wide:true}):'';
+      +pfF('Email',pfLink('mail',p['Emergency Contact Email']),{keep:true}):'';
     const job=pfM(p,'Title','Title',hesc(staffTitleOf(p)||''))+pfF('Roles',hesc(displayRoleList(p)||''))
       +pfM(p,'Team','Team',teamHistLine(p))+pfM(p,'Clinical supervisor','Supervisor')+pfM(p,'Reports to','Reports To')
       +pfM(p,'Date of hire','Date of Hire',hire||hesc(p['Date of Hire']||''))
@@ -2477,8 +2573,9 @@ function pfDemoHtml(p){
         +pfF('Biweekly capacity',hesc(p['Biweekly Capacity']||''));
       const extra=capProfileRows(p); if(extra) cap+='<div class="pa-r wide pa-extra">'+extra+'</div>';
     }
-    return '<div class="pa">'+pfCard('Contact',contact)+pfCard('Personal',personal,priv?'Only you and HR see date of birth and address':'')
-      +pfCard('Emergency contact',emerg,priv?'Only you and HR see this':'')+pfCard('Job',job)+pfCard('Capacity',cap)+'</div>';
+    return '<div class="pa">'+pfbTabs([
+        ['p','👤 Contact & personal',pfbCard('✉️','Contact',contact)+pfbCard('🪪','Personal',personal,priv?'Only you and HR see date of birth and address':'')+pfbCard('🚑','Emergency contact',emerg,priv?'Only you and HR see this':'')],
+        ['j','💼 Job & capacity',pfbCard('💼','Job',job,'',true,true)+pfbCard('📈','Capacity',cap,'',true,false)]])+'</div>';
   }catch(e){ console.error(e); return '<div class="hs-none">Couldn’t show this profile.</div>'; }
 }
 function rowM(p,label,key,display){
@@ -2895,6 +2992,166 @@ async function homeLoadPolicyAlerts(){
 function polGoSign(pid){ try{ const p=(POL.list||[]).find(function(x){ return x.id===pid; }); const pg=polPageOf(p); LIB_CAT=pg==='howto'?'chowto':pg; POL.open=pid; POL.admin=false;
   showPage('clin-policies',document.getElementById('nav-clin-policies')); }catch(e){ console.error(e); } }
 
+// ── Clinical How-To Manual: video / tutorial / file library (Nov 30 2026) ──
+// Handbook & Manuals → 🧭 Clinical How-To Manual. No signatures — a place to warehouse links (YouTube, Loom, Vimeo,
+// Google Drive…) and files (PDF, Word, slides…) for new hires. kv app_howto = {items:[{id,title,desc,kind:'link'|'file',url,
+// file:{path,name,size,type},cat,starter,order,at,by,updatedAt}], cats:[{id,l}], updatedAt}. Files go to Storage refLibrary/ht_<id>/…
+// Managed right on the page by people with Manage on Documents & sign-offs (polSA); categories are editable (🏷 Categories).
+var HT={doc:null, q:'', cat:'', manage:false, file:null};
+var HT_DEFAULT_CATS=[{id:'start',l:'Getting started'},{id:'ehr',l:'EHR & documentation'},{id:'bill',l:'Billing & insurance'},{id:'tele',l:'Telehealth'},{id:'tools',l:'Clinical tools & assessments'}];
+var HT_NEW_DAYS=14;
+function htCan(){ try{ return polSA(); }catch(e){ return false; } }
+async function htLoad(){ try{ const r=await window.storage.get('app_howto'); const o=r&&r.value?JSON.parse(r.value):null; HT.doc={items:(o&&Array.isArray(o.items))?o.items:[], cats:(o&&Array.isArray(o.cats))?o.cats:HT_DEFAULT_CATS.slice()}; }
+  catch(e){ HT.doc=HT.doc||{items:[],cats:HT_DEFAULT_CATS.slice()}; } return HT.doc; }
+async function htSaveDoc(){ try{ await window.storage.set('app_howto',JSON.stringify({items:HT.doc.items,cats:HT.doc.cats,updatedAt:new Date().toISOString()})); return true; }catch(e){ console.error(e); return false; } }
+function htCatLab(id){ const c=((HT.doc&&HT.doc.cats)||[]).find(function(x){ return x.id===id; }); return c?c.l:'Other'; }
+function htSite(u){ try{ const h=new URL(u).hostname.replace(/^www\./,''); if(/youtu\.?be/.test(h)) return 'YouTube'; if(/vimeo/.test(h)) return 'Vimeo'; if(/loom\.com/.test(h)) return 'Loom';
+  if(/drive\.google|docs\.google/.test(h)) return 'Google Drive'; if(/sharepoint|onedrive/.test(h)) return 'OneDrive'; if(/wistia/.test(h)) return 'Wistia'; return h; }catch(e){ return 'Link'; } }
+function htIsVideo(it){ if(it.kind==='file') return /\.(mp4|mov|m4v|webm)$/i.test((it.file&&it.file.name)||''); return /youtu\.?be|vimeo|loom\.com|wistia/i.test(it.url||''); }
+function htIcon(it){ return htIsVideo(it)?'▶':it.kind==='file'?hcalAttIcon((it.file&&it.file.name)||''):'🔗'; }
+function htSorted(list){ return list.slice().sort(function(a,b){ return (+a.order||0)-(+b.order||0)||String(a.title||'').localeCompare(String(b.title||'')); }); }
+function htAgeDays(it){ try{ return Math.round((Date.now()-new Date(it.at).getTime())/864e5); }catch(e){ return 999; } }
+function htCss(){ return '<style>'
+  +'.ht-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}'
+  +'.ht-in{border:1px solid #d4dbe6;border-radius:8px;padding:8px 11px;font:inherit;font-size:13.5px;background:#fff;min-width:0;color:#1d2433}.ht-in:focus{outline:2px solid #18A9B6;outline-offset:0}'
+  +'.ht-chip{border:1px solid #d6dae3;background:#fff;border-radius:999px;padding:5px 12px;font:inherit;font-size:12.5px;font-weight:600;color:#374151;cursor:pointer}.ht-chip:hover{border-color:#9aa5bd}.ht-chip.on{background:#122B67;border-color:#122B67;color:#fff}.ht-chip em{font-style:normal;opacity:.7;margin-left:3px}'
+  +'.ht-sec{font-size:12px;font-weight:800;color:#6b7280;letter-spacing:.06em;text-transform:uppercase;margin:18px 0 8px;display:flex;align-items:center;gap:8px}.ht-sec:after{content:"";flex:1;height:1px;background:#e5e7eb}'
+  +'.ht-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px}'
+  +'.ht-card{display:flex;gap:12px;align-items:flex-start;background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:12px 14px;text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%;min-width:0}'
+  +'.ht-card:hover{border-color:#18A9B6;box-shadow:0 2px 10px rgba(18,43,103,.08)}.ht-card.star{border-left:4px solid #F2A54B}'
+  +'.ht-ic{flex:0 0 40px;height:40px;border-radius:10px;background:#eef8fa;color:#0b4f56;display:flex;align-items:center;justify-content:center;font-size:18px}.ht-ic.v{background:#122B67;color:#fff;font-size:15px}'
+  +'.ht-cm{min-width:0;flex:1}.ht-t{font-weight:800;color:#122B67;font-size:14px;line-height:1.3}.ht-d{font-size:12.5px;color:#4b5563;margin-top:3px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}'
+  +'.ht-m{font-size:11.5px;color:#6b7280;margin-top:5px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}'
+  +'.ht-new{background:#F2A54B;color:#4a2c00;font-size:10px;font-weight:800;border-radius:999px;padding:1px 6px}.ht-star{background:#fdf1e2;color:#8a5208;font-size:10.5px;font-weight:800;border-radius:999px;padding:1px 7px}'
+  +'.ht-adm{display:flex;gap:4px;margin-top:8px;flex-wrap:wrap}.ht-b{border:1px solid #d6dae3;background:#fff;border-radius:7px;font:inherit;font-size:11.5px;padding:3px 8px;cursor:pointer;color:#374151}.ht-b:disabled{opacity:.35;cursor:default}.ht-b.x{color:#b91c1c}'
+  +'.ht-empty{background:#fff;border:1px dashed #cbd5e1;border-radius:12px;padding:28px;text-align:center;color:#6b7280}'
+  +'</style>'; }
+async function htRender(body,tabs){
+  try{ body.innerHTML=tabs+'<div class="hs-none" style="padding:24px">Loading…</div>'; await htLoad(); htPaint(body,tabs); }
+  catch(e){ console.error('htRender',e); body.innerHTML=tabs+'<div class="ppu-card">⚠ Couldn’t load the How-To Manual.</div>'; }
+}
+function htPaint(body,tabs){
+  body=body||document.querySelector('.ht-root')&&document.querySelector('.ht-root').parentElement; if(!body) return;
+  if(tabs==null){ const t=body.querySelector(':scope > .hb-tabs'); tabs=t?t.outerHTML:''; }
+  const can=htCan(), D=HT.doc||{items:[],cats:[]}, q=HT.q.trim().toLowerCase();
+  const match=function(it){ if(HT.cat==='__star'&&!it.starter) return false; if(HT.cat&&HT.cat!=='__star'&&it.cat!==HT.cat) return false;
+    if(q&&String((it.title||'')+' '+(it.desc||'')+' '+htCatLab(it.cat)+' '+(it.url?htSite(it.url):'')+' '+((it.file&&it.file.name)||'')).toLowerCase().indexOf(q)<0) return false; return true; };
+  const shown=D.items.filter(match), nStar=D.items.filter(function(i){ return i.starter; }).length;
+  const cnt=function(id){ return D.items.filter(function(i){ return i.cat===id; }).length; };
+  const catIds=D.cats.map(function(c){ return c.id; }), orphan=D.items.filter(function(i){ return catIds.indexOf(i.cat)<0; });
+  const card=function(it,list){ const i=list.indexOf(it), v=htIsVideo(it), nw=htAgeDays(it)<=HT_NEW_DAYS;
+    return '<div style="min-width:0"><button class="ht-card'+(it.starter?' star':'')+'" onclick="htOpen(\''+hesc(it.id)+'\')" title="'+(it.kind==='file'?'Open the file':'Open the link in a new tab')+'">'
+      +'<span class="ht-ic'+(v?' v':'')+'" aria-hidden="true">'+htIcon(it)+'</span><span class="ht-cm"><span class="ht-t">'+hesc(it.title)+'</span>'
+      +(it.desc?'<span class="ht-d">'+hesc(it.desc)+'</span>':'')
+      +'<span class="ht-m">'+(nw?'<span class="ht-new">NEW</span>':'')+(it.starter?'<span class="ht-star">⭐ New-hire essential</span>':'')
+      +'<span>'+(it.kind==='file'?'File · '+hesc((it.file&&it.file.name)||''):(v?'Video · ':'Link · ')+hesc(htSite(it.url)))+'</span>'+(it.at?'<span>Added '+usDate(String(it.at).slice(0,10))+'</span>':'')+'</span></span>'
+      +'<span aria-hidden="true" style="color:#18A9B6;font-weight:800">↗</span></button>'
+      +(can&&HT.manage?'<div class="ht-adm"><button class="ht-b" onclick="htEdit(\''+hesc(it.id)+'\')">Edit</button><button class="ht-b" onclick="htMove(\''+hesc(it.id)+'\',-1)"'+(i<=0?' disabled':'')+' aria-label="Move up">↑</button><button class="ht-b" onclick="htMove(\''+hesc(it.id)+'\',1)"'+(i>=list.length-1?' disabled':'')+' aria-label="Move down">↓</button><button class="ht-b x" onclick="htDel(\''+hesc(it.id)+'\')">Delete</button></div>':'')+'</div>'; };
+  let list='';
+  const groups=D.cats.map(function(c){ return {l:c.l,items:htSorted(shown.filter(function(i){ return i.cat===c.id; }))}; });
+  if(orphan.length) groups.push({l:'Other',items:htSorted(shown.filter(function(i){ return catIds.indexOf(i.cat)<0; }))});
+  groups.forEach(function(g){ if(!g.items.length) return; list+='<div class="ht-sec">'+hesc(g.l)+' · '+g.items.length+'</div><div class="ht-grid">'+g.items.map(function(it){ return card(it,g.items); }).join('')+'</div>'; });
+  const head='<div class="pol-head"><div><div class="ou-eyebrow">Clinical How-To Manual</div><div class="ou-big" style="margin:2px 0 4px">Videos, tutorials &amp; how-to guides</div>'
+    +'<div class="muted" style="font-size:13px">Links and files for learning our systems and workflows — a good place for new hires to start. Nothing here needs a signature.</div></div>'
+    +(can?'<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" onclick="htEdit()">+ Add a link or file</button><button class="btn btn-secondary" onclick="htCats()">🏷 Categories</button>'
+      +'<button class="btn btn-secondary" onclick="HT.manage=!HT.manage;htPaint()">'+(HT.manage?'✓ Done arranging':'✏ Edit &amp; arrange')+'</button></div>':'')+'</div>';
+  const bar='<div class="ht-bar"><input id="ht-q" class="ht-in" type="search" style="flex:1 1 240px" placeholder="🔍 Search videos, links and files…" value="'+hesc(HT.q)+'" oninput="htQ(this.value)" aria-label="Search the How-To Manual"></div>'
+    +'<div class="ht-bar" style="margin-top:0"><button class="ht-chip'+(!HT.cat?' on':'')+'" onclick="htCat(\'\')">All<em>'+D.items.length+'</em></button>'
+    +(nStar?'<button class="ht-chip'+(HT.cat==='__star'?' on':'')+'" onclick="htCat(\'__star\')">⭐ New-hire essentials<em>'+nStar+'</em></button>':'')
+    +D.cats.filter(function(c){ return cnt(c.id)||can; }).map(function(c){ return '<button class="ht-chip'+(HT.cat===c.id?' on':'')+'" onclick="htCat(\''+hesc(c.id)+'\')">'+hesc(c.l)+'<em>'+cnt(c.id)+'</em></button>'; }).join('')+'</div>';
+  const empty=!D.items.length?'<div class="ht-empty">Nothing here yet.'+(can?' Use <b>+ Add a link or file</b> to start the library — YouTube, Loom, Google Drive links, PDFs and more.':' Check back soon.')+'</div>'
+    :'<div class="ht-empty">Nothing matches. Try other words or another category.</div>';
+  let legacy=''; try{ const me=polMeStaff(), L=(POL.list||[]).filter(function(p){ return polLive(p)&&polPageOf(p)==='howto'; }).sort(polOrd);
+    if(L.length) legacy='<div class="ht-sec">Documents · '+L.length+'</div><div class="pol-grid">'+L.map(function(p){ return polCard(p,me&&polAssigned(p,me)?polStatusFor(p,me,{}):{k:'na'}); }).join('')+'</div>'; }catch(e){}
+  body.innerHTML=tabs+polCss()+htCss()+'<div class="ht-root">'+head+bar+(list||(legacy?'':empty))+legacy+'</div>';
+}
+function htQ(v){ HT.q=v; htPaint(); const i=document.getElementById('ht-q'); if(i){ i.focus(); i.setSelectionRange(v.length,v.length); } }
+function htCat(c){ HT.cat=HT.cat===c&&c?'':c; htPaint(); }
+async function htOpen(id){
+  try{ const it=((HT.doc&&HT.doc.items)||[]).find(function(x){ return x.id===id; }); if(!it) return;
+    if(it.kind==='file'){ const w=window.open('','_blank'); const u=(it.file&&window.fileStore)?await window.fileStore.url(it.file.path):null;
+      if(!u){ if(w) w.close(); showToast('⚠ Could not open the file'); return; } if(w){ w.opener=null; w.location=u; } else window.open(u,'_blank','noopener'); }
+    else if(it.url) window.open(it.url,'_blank','noopener');
+  }catch(e){ console.error('htOpen',e); showToast('⚠ Could not open it'); } }
+function htEdit(id){
+  try{ if(!htCan()) return; const it=id?(HT.doc.items||[]).find(function(x){ return x.id===id; }):null;
+    const v=it||{title:'',desc:'',kind:'link',url:'',cat:(HT.cat&&HT.cat!=='__star'?HT.cat:((HT.doc.cats[0]||{}).id||'')),starter:false};
+    HT.file=null;
+    const F='width:100%;box-sizing:border-box;font:inherit;font-size:13.5px;padding:8px 10px;border:1px solid #d4dbe6;border-radius:8px;font-weight:400;color:#1d2433';
+    hbmModal(it?'Edit item':'Add a link or file','<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">'
+      +hbmL('Title *','<input id="ht-title" style="'+F+'" maxlength="120" value="'+hesc(v.title)+'" placeholder="e.g. How to write a progress note in Valant">',true)
+      +'<div style="grid-column:1/-1;display:flex;gap:16px;font-size:13px"><label style="display:flex;gap:6px;align-items:center"><input type="radio" name="ht-kind" value="link"'+(v.kind!=='file'?' checked':'')+' onchange="htKind(this.value)"> 🔗 Link (video, website, Google Drive…)</label>'
+        +'<label style="display:flex;gap:6px;align-items:center"><input type="radio" name="ht-kind" value="file"'+(v.kind==='file'?' checked':'')+' onchange="htKind(this.value)"> 📄 Upload a file</label></div>'
+      +'<div id="ht-linkbox" style="grid-column:1/-1;'+(v.kind==='file'?'display:none':'')+'">'+hbmL('Link *','<input id="ht-url" style="'+F+'" value="'+hesc(v.url||'')+'" placeholder="https://youtube.com/… or https://loom.com/…">',true)+'</div>'
+      +'<div id="ht-filebox" style="grid-column:1/-1;'+(v.kind!=='file'?'display:none':'')+'"><div style="font-size:12px;font-weight:700;color:#4b5563;margin-bottom:4px">File *</div>'
+        +'<div id="ht-fname" style="font-size:13px;color:#374151;margin-bottom:6px">'+(v.file?'📎 '+hesc(v.file.name)+' <span style="color:#9ca3af">(current)</span>':'No file chosen')+'</div>'
+        +'<label class="btn btn-secondary" style="font-size:12.5px;padding:6px 12px;cursor:pointer;display:inline-block">'+(v.file?'Replace file':'Choose a file')+'<input type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.png,.jpg,.jpeg,.gif,.webp,.txt,.mp4,.mov,.m4v,.webm" style="display:none" onchange="htPick(this)"></label>'
+        +'<div style="font-size:11.5px;color:#9ca3af;margin-top:4px">Up to 20 MB. For longer videos, upload them to YouTube (unlisted), Loom or Google Drive and add the link instead.</div></div>'
+      +hbmL('Category','<select id="ht-cat" style="'+F+'">'+HT.doc.cats.map(function(c){ return '<option value="'+hesc(c.id)+'"'+(v.cat===c.id?' selected':'')+'>'+hesc(c.l)+'</option>'; }).join('')+'<option value="__new">＋ New category…</option></select>')
+      +hbmL('New category name <span style="font-weight:500;color:#9ca3af">(if you picked “New category”)</span>','<input id="ht-newcat" style="'+F+'" maxlength="40" placeholder="e.g. Supervision">')
+      +hbmL('Short description','<textarea id="ht-desc" rows="3" maxlength="400" style="'+F+';resize:vertical" placeholder="What it covers and who it’s for">'+hesc(v.desc||'')+'</textarea>',true)
+      +'<label class="hbm-ck" style="grid-column:1/-1"><input type="checkbox" id="ht-star"'+(v.starter?' checked':'')+'> ⭐ New-hire essential (shows under “New-hire essentials”)</label></div>',
+      "htSave("+(it?"'"+hesc(it.id)+"'":'null')+")",it?'Save changes':'Add to the library');
+  }catch(e){ console.error('htEdit',e); } }
+function htKind(k){ const a=document.getElementById('ht-linkbox'), b=document.getElementById('ht-filebox'); if(a) a.style.display=k==='file'?'none':''; if(b) b.style.display=k==='file'?'':'none'; }
+function htPick(inp){ try{ const f=inp.files&&inp.files[0]; if(!f) return; if(f.size>20*1024*1024){ showToast('⚠ That file is over 20 MB — add it as a link instead'); inp.value=''; return; }
+  HT.file=f; const n=document.getElementById('ht-fname'); if(n) n.innerHTML='📎 '+hesc(f.name)+' <span style="color:#9ca3af">('+Math.max(1,Math.round(f.size/1024))+' KB)</span>'; }catch(e){ console.error(e); } }
+async function htSave(id){
+  try{ if(!htCan()) return; await htLoad();
+    const g=function(k){ const x=document.getElementById(k); return x?(x.type==='checkbox'?x.checked:String(x.value||'').trim()):''; };
+    const kindEl=document.querySelector('input[name="ht-kind"]:checked'), kind=kindEl?kindEl.value:'link';
+    const old=id?HT.doc.items.find(function(x){ return x.id===id; }):null;
+    const it={title:g('ht-title').slice(0,120), desc:g('ht-desc').slice(0,400), kind:kind, starter:!!g('ht-star')};
+    if(!it.title){ showToast('⚠ Add a title'); return; }
+    let cat=g('ht-cat');
+    if(cat==='__new'){ const l=g('ht-newcat').replace(/\s+/g,' ').slice(0,40); if(!l){ showToast('⚠ Type the new category’s name'); return; }
+      const ex=HT.doc.cats.find(function(c){ return c.l.toLowerCase()===l.toLowerCase(); }); if(ex) cat=ex.id; else { cat='c'+Date.now().toString(36); HT.doc.cats.push({id:cat,l:l}); } }
+    it.cat=cat;
+    const nid=id||('ht_'+Date.now().toString(36));
+    if(kind==='link'){ let u=g('ht-url'); if(!u){ showToast('⚠ Paste the link'); return; } if(!/^https?:\/\//i.test(u)) u='https://'+u;
+      try{ new URL(u); }catch(e){ showToast('⚠ That link doesn’t look right'); return; } it.url=u; it.file=null; }
+    else { if(HT.file){ showToast('Uploading '+HT.file.name+'…'); const path='refLibrary/'+nid+'/'+Date.now().toString(36)+'_'+fileSafeName(HT.file.name);
+        if(!(await fileUpload(path,HT.file))){ showToast('⚠ Could not upload the file — check your access'); return; }
+        it.file={path:path,name:HT.file.name,size:HT.file.size,type:HT.file.type||''}; if(old&&old.file&&old.file.path) fileRemove(old.file.path); }
+      else if(old&&old.file) it.file=old.file; else { showToast('⚠ Choose a file'); return; }
+      it.url=''; }
+    if(old&&old.kind==='file'&&kind==='link'&&old.file&&old.file.path) fileRemove(old.file.path);
+    const now=new Date().toISOString(), who=(typeof libWhoAmI==='function'?libWhoAmI():'')||'';
+    if(old) Object.assign(old,it,{updatedAt:now});
+    else { const same=HT.doc.items.filter(function(x){ return x.cat===cat; }); HT.doc.items.push(Object.assign({id:nid,at:now,by:who,order:same.length?Math.max.apply(null,same.map(function(x){ return +x.order||0; }))+1:0},it)); }
+    if(!(await htSaveDoc())){ showToast('⚠ Could not save — check your access'); return; }
+    HT.file=null; hbmClose(); showToast(old?'✓ Saved':'🧭 Added to the How-To Manual'); htPaint();
+  }catch(e){ console.error('htSave',e); showToast('⚠ Could not save'); } }
+async function htDel(id){ try{ if(!htCan()) return; const it=HT.doc.items.find(function(x){ return x.id===id; }); if(!it) return;
+  if(!confirm('Delete “'+it.title+'”? It disappears for everyone.')) return; await htLoad();
+  HT.doc.items=HT.doc.items.filter(function(x){ return x.id!==id; }); if(!(await htSaveDoc())){ showToast('⚠ Could not delete'); return; }
+  if(it.file&&it.file.path) fileRemove(it.file.path); showToast('Deleted'); htPaint(); }catch(e){ console.error(e); } }
+async function htMove(id,dir){ try{ if(!htCan()) return; const it=HT.doc.items.find(function(x){ return x.id===id; }); if(!it) return;
+  const list=htSorted(HT.doc.items.filter(function(x){ return x.cat===it.cat; })); list.forEach(function(x,i){ x.order=i; });
+  const i=list.indexOf(it), j=i+dir; if(j<0||j>=list.length) return; list[i].order=j; list[j].order=i; htPaint(); await htSaveDoc(); }catch(e){ console.error(e); } }
+// Categories (ids stay fixed, so renaming keeps the items)
+var HT_CDRAFT=null;
+function htCats(){ if(!htCan()) return; HT_CDRAFT=HT.doc.cats.map(function(c){ return {id:c.id,l:c.l}; }); htCatsModal(); }
+function htCatsModal(){
+  const used=function(id){ return HT.doc.items.filter(function(i){ return i.cat===id; }).length; };
+  const F='flex:1;font:inherit;font-size:13.5px;padding:7px 10px;border:1px solid #d4dbe6;border-radius:8px;min-width:0';
+  hbmModal('🏷 How-To categories','<div style="font-size:12.5px;color:#6b7280;margin-bottom:8px">Renaming keeps its items. Deleting a category moves its items to “Other” until you edit them.</div>'
+    +HT_CDRAFT.map(function(c,i){ const u=used(c.id); return '<div style="display:flex;gap:6px;align-items:center;padding:4px 0"><input style="'+F+'" maxlength="40" value="'+hesc(c.l)+'" aria-label="Category name" oninput="HT_CDRAFT['+i+'].l=this.value">'
+      +'<span style="font-size:11.5px;color:#6b7280;min-width:52px;text-align:right">'+u+' item'+(u===1?'':'s')+'</span>'
+      +'<button class="ht-b" onclick="htCMove('+i+',-1)"'+(i===0?' disabled':'')+' aria-label="Move up">↑</button><button class="ht-b" onclick="htCMove('+i+',1)"'+(i===HT_CDRAFT.length-1?' disabled':'')+' aria-label="Move down">↓</button>'
+      +'<button class="ht-b x" onclick="htCDel('+i+')">Delete</button></div>'; }).join('')
+    +'<button class="btn btn-secondary" style="font-size:12.5px;margin-top:8px" onclick="HT_CDRAFT.push({id:\'c\'+Date.now().toString(36),l:\'\'});htCatsModal()">+ Add a category</button>'+htCss(),"htCatsSave()",'Save categories');
+  setTimeout(function(){ const ins=document.querySelectorAll('#hbm-modal input'); const last=ins[ins.length-1]; if(last&&!last.value) last.focus(); },30);
+}
+function htCMove(i,d){ const j=i+d; if(j<0||j>=HT_CDRAFT.length) return; const t=HT_CDRAFT[i]; HT_CDRAFT[i]=HT_CDRAFT[j]; HT_CDRAFT[j]=t; htCatsModal(); }
+function htCDel(i){ const c=HT_CDRAFT[i]; if(!c) return; const u=HT.doc.items.filter(function(x){ return x.cat===c.id; }).length;
+  if(u&&!confirm('Delete “'+(c.l||'this category')+'”? Its '+u+' item'+(u===1?'':'s')+' will show under “Other”.')) return; HT_CDRAFT.splice(i,1); htCatsModal(); }
+async function htCatsSave(){
+  try{ const out=[], seen={}; for(let i=0;i<HT_CDRAFT.length;i++){ const l=String(HT_CDRAFT[i].l||'').replace(/\s+/g,' ').trim().slice(0,40); if(!l) continue;
+      if(seen[l.toLowerCase()]){ showToast('⚠ “'+l+'” is listed twice'); return; } seen[l.toLowerCase()]=1; out.push({id:HT_CDRAFT[i].id,l:l}); }
+    await htLoad(); HT.doc.cats=out; if(!(await htSaveDoc())){ showToast('⚠ Could not save — check your access'); return; }
+    HT_CDRAFT=null; hbmClose(); showToast('🏷 Categories saved'); if(HT.cat&&HT.cat!=='__star'&&!out.some(function(c){ return c.id===HT.cat; })) HT.cat=''; htPaint();
+  }catch(e){ console.error('htCatsSave',e); showToast('⚠ Could not save the categories'); } }
 // ── Page ──
 async function polRender(body,tabs){
   try{
@@ -2903,6 +3160,7 @@ async function polRender(body,tabs){
     let h=tabs+polCss();
     // an open document belongs to its own tab (Nov 20): if it isn't this tab's, show this tab's list instead
     try{ if(POL.open){ const op=(POL.list||[]).find(function(x){ return x.id===POL.open; }); const pg=op?polPageOf(op):null; if(op&&(pg==='howto'?'chowto':pg)!==LIB_CAT) POL.open=null; } }catch(e){}
+    if(LIB_CAT==='chowto'&&!POL.open){ await htRender(body,tabs); return; }
     if(POL.open){ h+=await polDocHtml(POL.open); body.innerHTML=h; polAfterRender(); return; }
     body.innerHTML=h+polListHtml(LIB_CAT==='hpol'?'hpol':LIB_CAT==='chowto'?'howto':'pol');
   }catch(e){ console.error(e); body.innerHTML=tabs+'<div class="ppu-card">⚠ Couldn’t load policies.</div>'; }
@@ -3375,7 +3633,7 @@ function polCss(){ return '<style>'
 var LIB_CATS=[
  {k:"hpol",   l:"Employee Handbook", icon:"📘", c:"#122B67", hint:"The handbook, HR documents and agreements."},
  {k:"pol",    l:"Clinical Policies Manual",          icon:"📕", c:"#122B67", hint:"Clinical policies to read and sign."},
- {k:"chowto", l:"Clinical How-To Manual", icon:"🧭", c:"#18A9B6", hint:"Step-by-step clinical guides — coming soon."},
+ {k:"chowto", l:"Clinical How-To Manual", icon:"🧭", c:"#18A9B6", hint:"Videos, tutorials, links and files for learning our systems — a starting point for new hires."},
  {k:"cmanual",l:"Clinical Policies Manual (old)",   icon:"📕", c:"#7f1d1d", hint:"APP’s clinical manual, chapter by chapter: standards for care, documentation, billing, supervision, safety, and continuity of care."},
  {k:"manual", l:"Handbook chapters",   icon:"📖", c:"#122b67", hint:"Policies and expectations for everyone at APP."},
  {k:"sop",    l:"Clinical SOPs",     icon:"🩺", c:"#1d7479", hint:"Step-by-step clinical operating procedures."},
@@ -4004,8 +4262,8 @@ function ipMarked(doc,v){ const out=[]; ["pop","dx"].forEach(function(g){ const 
 // deleted items drop their answers; added items show as NEW to each clinician until they review them (ipcNewFor).
 var IPC={doc:null, loaded:false, def:null, draft:null, sec:'ages', dirty:false, usage:null};
 var IPC_REN={}, IPC_RET={}, IPC_NEWSET={};
-var IPC_SECS=[['ages','🧩','Ages & client types','Clinical profile → Ages & Modalities. Also the “Who” choices in Intake Client.'],
-  ['prefTypes','📣','Preferred client types','New Client Request → “Client types you’d prefer right now”. Searchable in Intake Client.'],
+var IPC_SECS=[['ages','🧩','Ages & client types','Clinical profile → Ages & Modalities. Also the “Who” choices in Client Intake.'],
+  ['prefTypes','📣','Preferred client types','New Client Request → “Client types you’d prefer right now”. Searchable in Client Intake.'],
   ['mods','🛠','Modalities','Grouped. Clinicians mark “I use this” and “Hold certification or credentials”.'],
   ['cid','🤝','Client identities','Rated Affirming / Experienced / Specialty focus. These can’t be declined.'],
   ['circ','🧭','Life circumstances & special populations','Grouped. Rated Low / Moderate / High / Prefer not to treat.'],
@@ -4076,7 +4334,7 @@ function ipcApply(cfg){
     IP_RENAMED=Object.assign({},D.renamed,IPC_REN.cid,IPC_REN.circ,IPC_REN.dx);
     const live=ipcNames('cid').concat(ipcNames('circ'),ipcNames('dx'));
     IP_RETIRED=D.retired.concat(IPC_RET.cid,IPC_RET.circ,IPC_RET.dx).filter(function(n){ return live.indexOf(n)<0; });
-    // Intake Client "Who" choices follow the ages list; each keeps its preferred-type pairing
+    // Client Intake "Who" choices follow the ages list; each keeps its preferred-type pairing
     IF_CLIENTS=IP_AGES.map(function(a,i){ const d=D.clients.find(function(c){ return ipcRenIn(IPC_REN.ages,c.l)===a; });
       const pref=d?ipcRenIn(IPC_REN.prefTypes,d.pref):(IP_PREF_TYPES.indexOf(a)>=0?a:'');
       return {k:d?d.k:'a'+i+String(a).replace(/[^a-z0-9]/gi,'').slice(0,14), l:a, ages:[a], pref:pref}; });
@@ -4322,7 +4580,7 @@ function ipIdentHtml(ro){
       +(I.other?'<button class="ip-chip on"'+(ro?' disabled':'')+' title="Remove" onclick="IP_DOC.ident.other=\'\';renderIntakeProfile()">✓ '+hesc(I.other)+' ×</button>':'')
       +(ro?'':'<span style="display:inline-flex;gap:6px;align-items:center"><input id="ip-ident-add" class="ip-in" maxlength="60" style="width:220px" placeholder="e.g. a language you offer therapy in" onkeydown="if(event.key===\'Enter\'){event.preventDefault();ipIdentAdd();}"><button class="btn btn-secondary" style="font-size:12.5px" onclick="ipIdentAdd()">+ Add</button></span>')
     +'</div></div>'
-    +'<div class="ip-muted" style="font-size:12px;margin-top:6px">'+(on.length||I.other?'Intake sees this on your card in Intake Client.':'Nothing shared — that’s completely fine.')+'</div>'
+    +'<div class="ip-muted" style="font-size:12px;margin-top:6px">'+(on.length||I.other?'Intake sees this on your card in Client Intake.':'Nothing shared — that’s completely fine.')+'</div>'
     +(ro||!(on.length||I.other)?'':'<button class="btn btn-secondary" style="font-size:12.5px;margin-top:10px" onclick="IP_DOC.ident={list:[],other:\'\'};renderIntakeProfile()">Clear everything here</button>');
 }
 function ipMark(){ const d=ipDirty();
@@ -5108,7 +5366,7 @@ function ifRuns(slots){
 }
 
 async function renderIntakeFinder(){
-  // Intake Client (Nov 16): side tabs — Match a client · Openings by team · Openings calendar · Profiles to update.
+  // Client Intake (Nov 16): side tabs — Match a client · Openings by team · Openings calendar · Profiles to update.
   // One toolbar (team filter + attainment key) applies to every tab. Every clinician's name carries their capacity attainment (ifAtt).
   const body=document.getElementById("intake-finder-body"); if(!body) return;
   try{
@@ -5120,7 +5378,7 @@ async function renderIntakeFinder(){
     let nrev=[]; try{ nrev=rows.filter(function(r){ return r.p&&ipcNewFor(r.p).length; }); }catch(e){}
     const nUpd=stale.length+nrev.filter(function(r){ return !stale.some(function(x){ return x.r===r; }); }).length;
     const tabs=[["match","🎯","Match a client",""],["teams","🗺️","Openings by team",String(taking.length)],["cal","🗓️","Openings calendar",""],["stale","⚠️","Profiles to update",nUpd?String(nUpd):""]];
-    const rail='<nav class="ifb-rail" aria-label="Intake Client sections"><div class="ifb-rh">Intake Client</div>'+tabs.map(function(t){ const on=IF_TAB===t[0];
+    const rail='<nav class="ifb-rail" aria-label="Client Intake sections"><div class="ifb-rh">Client Intake</div>'+tabs.map(function(t){ const on=IF_TAB===t[0];
       return '<button class="ifb-tab'+(on?' on':'')+(t[0]==="stale"&&nUpd?' warn':'')+'" aria-current="'+on+'" onclick="ifTab(\''+t[0]+'\')"><span class="ic" aria-hidden="true">'+t[1]+'</span><span class="t">'+t[2]+'</span>'+(t[3]?'<em>'+hesc(t[3])+'</em>':'')+'</button>'; }).join("")
       +'<div class="ifb-rf"><button class="ifb-link" onclick="ifRefresh()">↻ Refresh profiles</button>'+(IF_LOADED_AT?'<span>Loaded '+IF_LOADED_AT.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})+'</span>':'')+'</div></nav>';
     const teams=ifTeamsAll();
@@ -5130,7 +5388,7 @@ async function renderIntakeFinder(){
       +'<div class="ifb-key" title="From each clinician’s Capacity Dashboard and their New Client Request"><b>Next to each name:</b> extra clinical hrs/week needed to get back on track (next 90 days) · spots requested.'
       +' <span class="ifb-spots" style="color:#0b4f56">✓ enough</span> <span class="ifb-spots" style="color:#b91c1c">⚠ not enough</span><span style="color:#9ca3af">(1 new client ≈ 1 hr/week)</span></div></div>';
     const T={match:['Match a client','Fill in what you know about the client. Clinicians who fit are ranked below, best fit first.'],
-      teams:['Openings by team','Who is taking new clients on each team, how many spots they want and the hours they have open.'],
+      teams:['Openings by team','Clinical hours each clinician needs to get back on track vs. the new-client hours they’re requesting (1 new client ≈ 1 hr/week). Red rows first.'],
       cal:['Openings calendar','How many clinicians taking new clients are open each hour. Click an hour to see who.'],
       stale:['Profiles to update','New Client Requests older than '+IP_STALE_DAYS+' days or never set up — their openings may be out of date.']}[IF_TAB]||['',''];
     let main='';
@@ -5139,7 +5397,7 @@ async function renderIntakeFinder(){
     else if(IF_TAB==="stale") main=ifStaleTab(stale)+ifNewRevHtml(nrev);
     else main=ifMatchTab(rows);
     body.innerHTML=ipCss()+ifCss()+ifbCss()+'<div class="ifb">'+rail+'<div class="ifb-main">'+bar+'<div class="ifb-title"><h2>'+T[0]+'</h2><p>'+T[1]+'</p></div>'+main+'</div></div>';
-  }catch(e){ console.error("renderIntakeFinder",e); body.innerHTML='<div class="ip-empty">Couldn’t load Intake Client.</div>'; }
+  }catch(e){ console.error("renderIntakeFinder",e); body.innerHTML='<div class="ip-empty">Couldn’t load Client Intake.</div>'; }
 }
 var IF_TAB="match", IF_ATT={}, IF_CALSEL="", IF_CALFMT="any";
 function ifTab(t){ IF_TAB=t; renderIntakeFinder(); }
@@ -5183,25 +5441,121 @@ function ifMatchTab(rows){
 function ifTidOpts(){ try{ return [].concat.apply([],IP_IDENTS.map(function(g){ return g[1]; })); }catch(e){ return []; } }
 
 // ── Openings by team ──
+// Dec 1 (c98): Openings by team — team matrix on top (needed vs requested clinical hours, SHORT / EXTRA, need covered,
+// hours that won't be met and why) + one table per team with a traffic light and status for every clinician.
+// 1 new weekly client ≈ 1 clinical hour a week. "Needed" = extra hrs/week to get back on track (Capacity Dashboard, next 90 days), rounded UP.
+var IF_WK=13; // next 90 days ≈ 13 weeks
+var IF_WHY={nt:['#7f1d1d','Not taking / on leave / leaving'],few:['#dc2626','Requesting fewer than needed'],hrs:['#f87171','Not enough open hours for their spots']};
+function ifCalc(r){
+  const s=r.s||{}, p=r.p, o={need:0,data:false,open:false,req:0,v:0,ip:0,st:'act',stTxt:'Active',flags:[],u:{nt:0,few:0,hrs:0}};
+  try{
+    try{ ifAtt(s); const a=IF_ATT[s._id]; if(a){ o.data=true; o.need=Math.max(0,Math.ceil((+a.need||0)-1e-9)); } }catch(e){}
+    o.open=!!(p&&p.status==='open'); o.req=o.open?(+p.openings||0):0;
+    if(p){ const h=ifHrs(p); o.v=h.v; o.ip=h.p; }
+    try{ const es=effectiveStatus(s), lv=staffLeaveNow(s), today=staffTodayISO();
+      if(lv||es==='On Leave'){ o.st='leave'; o.stTxt='On leave'+(lv&&lv.end?' until '+usDate(lv.end):''); }
+      else if(es==='Off Boarding'){ o.st='off'; o.stTxt='Leaving'+(s['Term Date']?' · last day '+usDate(s['Term Date']):''); }
+      else if(isRamping(s)){ o.st='ramp'; o.stTxt='New hire · ramping'; }
+      if(o.st!=='leave'){ const lim=capISO(new Date(Date.now()+30*864e5)); const up=(Array.isArray(s._leaves)?s._leaves:[]).filter(function(l){ return l&&l.start&&l.start>today&&l.start<=lim; }).sort(function(a,b){ return a.start<b.start?-1:1; })[0];
+        if(up) o.flags.push('Leave starts '+usDate(up.start)); }
+    }catch(e){}
+    const gone=o.st==='leave'||o.st==='off';
+    if(o.need>0){
+      if(!o.open||gone) o.u.nt=o.need;
+      else{ if(o.req<o.need) o.u.few=o.need-o.req; const want=Math.min(o.req,o.need), usable=Math.min(o.req,o.v+o.ip); if(usable<want) o.u.hrs=want-usable; }
+    }
+    o.unmet=o.u.nt+o.u.few+o.u.hrs; o.short=Math.max(0,o.need-o.req); o.extra=Math.max(0,o.req-o.need);
+    const eff=gone?0:o.req; o.light=o.need===0||eff>=o.need?'g':(eff/o.need>=0.5?'y':'r');
+    if(o.need>0&&!p) o.flags.unshift('No New Client Request set up while behind');
+    else if(o.need>0&&!o.open) o.flags.unshift('Not taking new clients while behind');
+    else if(o.need>0&&gone) o.flags.unshift((o.st==='leave'?'On leave':'Leaving')+' while behind — open spots can’t close the gap');
+    else if(o.u.few) o.flags.unshift('Requesting '+o.u.few+' fewer than needed');
+    if(o.u.hrs) o.flags.push('Only '+(o.v+o.ip)+'h open for '+o.req+' spots');
+  }catch(e){ console.error('ifCalc',e); }
+  return o;
+}
+function ifSum(list){
+  const t={n:list.length,tk:0,need:0,req:0,short:0,extra:0,u:{nt:0,few:0,hrs:0},ppl:0};
+  list.forEach(function(x){ const o=x.c; if(o.open) t.tk++; t.need+=o.need; t.req+=o.req; t.short+=o.short; t.extra+=o.extra; t.u.nt+=o.u.nt; t.u.few+=o.u.few; t.u.hrs+=o.u.hrs; if(o.unmet) t.ppl++; });
+  t.unmet=t.u.nt+t.u.few+t.u.hrs; t.pct=t.need?Math.round((t.need-t.unmet)/t.need*100):100; return t;
+}
+function ifPctCls(p){ return p>=100?'g':p>=75?'y':'r'; }
+var IF_TOPEN={};
+function ifTeamOpen(k){ try{ if(k==='*'){ const ks=ifTeamsAll().concat(['—']); const allOpen=ks.filter(function(x){ return (IF_DATA||[]).some(function(r){ return (String(r.s['Team']||'')||'—')===x; }); }).every(function(x){ return IF_TOPEN[x]; }); IF_TOPEN={}; if(!allOpen) ks.forEach(function(x){ IF_TOPEN[x]=1; }); } else { if(IF_TOPEN[k]) delete IF_TOPEN[k]; else IF_TOPEN[k]=1; } renderIntakeFinder(); }catch(e){ console.error('ifTeamOpen',e); } }
+function ifTeamPick(t){ try{ IF.team=t?[t]:[]; renderIntakeFinder(); }catch(e){ console.error('ifTeamPick',e); } }
+function ifmCss(){ return '<style>'
+ +'.ifm-hd{display:flex;gap:16px;justify-content:space-between;flex-wrap:wrap;background:#fff;border:1px solid #e5e7eb;border-left:5px solid #dc2626;border-radius:12px;padding:12px 16px;margin-bottom:12px}.ifm-hd.ok{border-left-color:#16a34a}'
+ +'.ifm-ey{font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#6b7280}.ifm-big{font-size:15px;margin:4px 0}.ifm-big b{font-size:26px}'
+ +'.ifm-why{display:flex;flex-direction:column;gap:5px;font-size:12.5px;min-width:280px}.ifm-why div{display:flex;align-items:center;gap:6px}.ifm-why b{margin-left:auto}.ifm-sw{width:10px;height:10px;border-radius:3px;display:inline-block;flex:none}'
+ +'.ifm-mx{background:#fff;border:1px solid #e5e7eb;border-radius:12px;overflow-x:auto;margin-bottom:14px}.ifm-mx table{width:100%;border-collapse:collapse;min-width:600px}.ifm-mx th{white-space:normal}.ifm-mx td:first-child{white-space:normal}'
+ +'.ifm-mx th,.ifm-tt th{font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:#6b7280;padding:8px 8px;background:#f8fafc;border-bottom:1px solid #e5e7eb;text-align:left;line-height:1.3;font-weight:800;white-space:nowrap}'
+ +'.ifm-mx td{padding:8px 7px;white-space:nowrap;border-bottom:1px solid #f1f3f7;font-size:13.5px}.ifm-mx tbody tr{cursor:pointer}.ifm-mx tbody tr:hover td{background:#f8fafc}.ifm-mx tr.prac td{background:#f2f7fb;font-weight:700}.ifm-mx tr.sel td{box-shadow:inset 0 0 0 9999px rgba(24,169,182,.08)}.ifm-mx tr.sel td:first-child{box-shadow:inset 3px 0 0 #18A9B6,inset 0 0 0 9999px rgba(24,169,182,.08)}'
+ +'.ifm .num{text-align:right;font-variant-numeric:tabular-nums}.ifm .g{color:#15803d}.ifm .r{color:#b91c1c}.ifm .y{color:#b45309}.ifm .z{color:#9ca3af}'
+ +'.ifm-pill{display:inline-block;font-size:12px;font-weight:800;border-radius:999px;padding:2px 9px;white-space:nowrap}.ifm-pill.g{background:#dcfce7}.ifm-pill.r{background:#fee2e2}.ifm-pill.y{background:#fef3e2}'
+ +'.ifm-ub{display:flex;flex-direction:column;align-items:flex-start;gap:3px}.ifm-ub .ifm-sm{display:block;line-height:1.2}.ifm-ubb{display:flex;height:12px;border-radius:4px;overflow:hidden}.ifm-ubb i{display:block}.ifm-sm{font-size:11.5px;color:#6b7280;font-weight:500}'
+ +'.ifm-lg{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:#6b7280;padding:8px 12px;border-top:1px solid #e5e7eb}'
+ +'.ifm-tt{width:100%;border-collapse:collapse;font-size:12.5px;min-width:540px}.ifm-tt th{white-space:normal}.ifb-th .ifm-k{display:inline-flex;align-items:center}.ifm-tt td{white-space:normal;padding:8px 8px;border-bottom:1px solid #f1f3f7;vertical-align:top}.ifm-tw{overflow-x:auto}'
+ +'.ifm-dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:0}.ifm-dot.g{background:#16a34a}.ifm-dot.y{background:#F2A54B}.ifm-dot.r{background:#dc2626}'
+ +'.ifm-tt .num{white-space:nowrap}.ifm-st{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:1px 8px;white-space:normal;background:#eef0f4;color:#374151}.ifm-st.leave,.ifm-st.off{background:#122B67;color:#fff}.ifm-st.ramp{background:#e6f6f8;color:#0b4f56}'
+ +'.ifm-cv{display:inline-block;width:12px;color:#6b7280}.ifm-mx tr.ifm-x{cursor:default}.ifm-mx tr.ifm-x>td{background:#f8fafc!important;padding:6px 10px 10px;white-space:normal;box-shadow:none!important}.ifm-in{margin:0}.ifm-why span{color:#374151}'
+ +'.ifm-fl{font-size:11.5px;color:#b91c1c;font-weight:600;margin-top:2px}.ifm-fl.n{color:#6b7280}'
+ +'</style>'; }
 function ifTeamsTab(rows){
-  const by={}; rows.forEach(function(r){ const t=String(r.s["Team"]||"")||"—"; (by[t]=by[t]||[]).push(r); });
-  const keys=Object.keys(by).sort(function(a,b){ return String(teamLabel(a)||a).localeCompare(String(teamLabel(b)||b)); });
-  if(!keys.length) return '<div class="ifb-empty">No clinicians on this team.</div>';
-  let tot={t:0,spots:0,v:0,p:0};
-  const cards=keys.map(function(k){
-    const rs=by[k], tk=rs.filter(function(r){ return r.p&&r.p.status==="open"; }).sort(function(a,b){ return (+(b.p.openings)||0)-(+(a.p.openings)||0)||String(a.s["Clinician"]).localeCompare(String(b.s["Clinician"])); });
-    const not=rs.filter(function(r){ return !(r.p&&r.p.status==="open"); });
-    let spots=0,v=0,ph=0; tk.forEach(function(r){ spots+=(+r.p.openings||0); const h=ifHrs(r.p); v+=h.v; ph+=h.p; });
-    tot.t+=tk.length; tot.spots+=spots; tot.v+=v; tot.p+=ph;
-    return '<section class="ifb-team"><div class="ifb-th"><b>'+hesc(teamLabel(k)||k)+'</b><span><i>'+tk.length+'/'+rs.length+' taking</i><i>'+spots+' spot'+(spots===1?'':'s')+'</i><i class="v">'+v+'h virtual</i><i class="p">'+ph+'h in person</i></span></div>'
-      +(tk.length?'<table class="ifb-t"><thead><tr><th class="l">Clinician · needs / spots</th><th>Spots</th><th>Virtual</th><th>In person</th><th class="l">Updated</th></tr></thead><tbody>'
-        +tk.map(function(r){ const h=ifHrs(r.p), ages=(r.p.ages||[]).map(function(a){ return String(a).replace(/\s*\(.*\)/,''); });
-          return '<tr><td class="l">'+ifName(r.s)+(ages.length?'<div class="ifb-sm" style="white-space:normal">Sees '+hesc(ages.slice(0,4).join(', ')+(ages.length>4?' +'+(ages.length-4):''))+'</div>':'')+'</td><td><b>'+hesc(r.p.openings||'—')+'</b></td><td>'+h.v+'h</td><td>'+h.p+'h</td><td class="l">'+ifAgeTag(r.p)+'</td></tr>'; }).join('')+'</tbody></table>'
-        :'<div class="ifb-sm" style="padding:6px 0">Nobody on this team is taking new clients.</div>')
-      +(not.length?'<details class="ifb-not"><summary>Not taking ('+not.length+')</summary>'+not.map(function(r){ return '<div>'+ifName(r.s)+' <span class="ifb-sm">'+(r.p?(r.p.status==="full"?'not taking':'not answered'):'no profile')+'</span></div>'; }).join('')+'</details>':'')
-      +'</section>';
-  }).join('');
-  return '<div class="ifb-kpis"><div><b>'+tot.t+'</b>taking new clients</div><div><b>'+tot.spots+'</b>spots wanted</div><div><b>'+tot.v+'</b>virtual hrs / week</div><div><b>'+tot.p+'</b>in-person hrs / week</div></div>'+cards;
+  try{
+    const all=(IF_DATA||[]).map(function(r){ return {r:r,c:ifCalc(r)}; }), byId={}; all.forEach(function(x){ byId[x.r.s._id]=x; });
+    const mine=rows.map(function(r){ return byId[r.s._id]||{r:r,c:ifCalc(r)}; });
+    if(!mine.length) return '<div class="ifb-empty">No clinicians on this team.</div>';
+    const tkey=function(x){ return String(x.r.s["Team"]||"")||"—"; }, tname=function(k){ return k==="—"?"No team":String(teamLabel(k)||k); };
+    const teams={}; all.forEach(function(x){ (teams[tkey(x)]=teams[tkey(x)]||[]).push(x); });
+    const tk=Object.keys(teams).sort(function(a,b){ return tname(a).localeCompare(tname(b)); });
+    const sel=IF.team.length===1?IF.team[0]:'', S=ifSum(mine), lab=IF.team.length?(IF.team.length===1?tname(sel):IF.team.length+' teams'):'entire practice';
+    const sg=function(n,neg){ return n?'<b class="'+(neg?'r':'g')+'">'+(neg?'−':'+')+n+'</b>':'<span class="z">0</span>'; };
+    // Team detail (Dec 1 rev 2): one clinician table per team, shown only when that team's row is expanded in the matrix.
+    const ord={r:0,y:1,g:2};
+    const teamTable=function(k,xs){ const s=ifSum(xs);
+      const show=xs.filter(function(x){ return x.c.open||x.c.need>0; }).sort(function(a,b){ return ord[a.c.light]-ord[b.c.light]||b.c.unmet-a.c.unmet||String(a.r.s["Clinician"]).localeCompare(String(b.r.s["Clinician"])); });
+      const not=xs.filter(function(x){ return !(x.c.open||x.c.need>0); });
+      const cnt={g:0,y:0,r:0}; show.forEach(function(x){ cnt[x.c.light]++; });
+      return '<section class="ifb-team ifm-in"><div class="ifb-th"><b>'+hesc(tname(k))+'</b><span><i>'+s.tk+'/'+s.n+' taking</i><i>needs '+s.need+' · requested '+s.req+'</i>'
+        +['r','y','g'].map(function(L){ return cnt[L]?'<i class="ifm-k" title="'+({r:'Under half of need',y:'50–99% of need',g:'Requesting enough'})[L]+'"><span class="ifm-dot '+L+'"></span>'+cnt[L]+'</i>':''; }).join('')+'</span></div>'
+        +(show.length?'<div class="ifm-tw"><table class="ifm-tt"><thead><tr><th>Clinician</th><th>Status</th><th class="num">Needs<br>hrs/wk</th><th class="num">Requested</th><th class="num">Difference</th><th class="num">Open hrs<br>virt · in-per</th><th>Updated</th></tr></thead><tbody>'
+          +show.map(function(x){ const c=x.c, p=x.r.p, d=c.req-c.need, ages=((p&&p.ages)||[]).map(function(a){ return String(a).replace(/\s*\(.*\)/,''); });
+            return '<tr><td><span class="ifm-dot '+c.light+'" title="'+(c.light==='g'?'Requesting enough':c.light==='y'?'Requesting 50–99% of what they need':'Requesting under half of what they need, or not able to take clients while behind')+'"></span><button class="if-cname" onclick="ipOpenFor(\''+x.r.s._id+'\')" title="Open their Clinical Profile">'+hesc(x.r.s["Clinician"]||"")+'</button>'
+              +(ages.length?'<div class="ifb-sm" style="white-space:normal">Sees '+hesc(ages.slice(0,4).join(', ')+(ages.length>4?' +'+(ages.length-4):''))+'</div>':'')
+              +c.flags.map(function(f,i){ return '<div class="ifm-fl'+(/^Leave starts|^Only/.test(f)&&c.light==='g'?' n':'')+'">⚠ '+hesc(f)+'</div>'; }).join('')+'</td>'
+              +'<td><span class="ifm-st '+c.st+'">'+hesc(c.stTxt)+'</span></td>'
+              +'<td class="num">'+(c.data?(c.need?'<b>'+c.need+'</b>':'<span class="g">on track</span>'):'<span class="z" title="No clinical hours on their Capacity Dashboard yet">no hours yet</span>')+'</td>'
+              +'<td class="num">'+(c.open?'<b>'+c.req+'</b>':'<span class="z">'+(p?(p.status==='full'?'not taking':'not answered'):'no profile')+'</span>')+'</td>'
+              +'<td class="num">'+(d>0?'<b class="g">+'+d+'</b>':d<0?'<b class="r">−'+(-d)+'</b>':'<span class="z">0</span>')+'</td>'
+              +'<td class="num">'+(p?c.v+'h · '+c.ip+'h':'—')+'</td><td>'+(p?ifAgeTag(p):'<span class="ifb-stale">not set up</span>')+'</td></tr>'; }).join('')+'</tbody></table></div>'
+          :'<div class="ifb-sm" style="padding:6px 0">Nobody on this team is taking new clients.</div>')
+        +(not.length?'<details class="ifb-not"><summary>Not taking, on track ('+not.length+')</summary>'+not.map(function(x){ const p=x.r.p; return '<div><button class="if-cname" onclick="ipOpenFor(\''+x.r.s._id+'\')">'+hesc(x.r.s["Clinician"]||"")+'</button> <span class="ifb-sm">'+(p?(p.status==="full"?'not taking':'not answered'):'no profile')+(x.c.st!=='act'?' · '+hesc(x.c.stTxt):'')+'</span></div>'; }).join('')+'</details>':'')
+        +'</section>';
+    };
+    // Headline + team matrix (Dec 1, rev): every row uses its own totals — Diff = requested − needed; Need is MET when requested ≥ needed,
+    // otherwise NOT MET by |Diff| hrs/week (×13 for the next 90 days). Per-clinician colours are in the team tables below.
+    const tot=function(a){ let n=0,q=0; const c={g:0,y:0,r:0}; let tkn=0; a.forEach(function(x){ n+=x.c.need; q+=x.c.req; if(x.c.open) tkn++; if(x.c.open||x.c.need>0) c[x.c.light]++; }); return {n:a.length,tk:tkn,need:n,req:q,diff:q-n,short:Math.max(0,n-q),c:c}; };
+    const T0=tot(mine), dTxt=function(d){ return d>0?'<b class="g">+'+d+'</b>':d<0?'<b class="r">−'+(-d)+'</b>':'<b class="z">0</b>'; };
+    const metPill=function(t){ return t.diff>=0?'<span class="ifm-pill g">✓ Met</span>':'<span class="ifm-pill r">Not met</span>'; };
+    const trs=[['',all]].concat(tk.map(function(k){ return [k,teams[k]]; }));
+    const UO={under:0,over:0,un:0,on:0}; tk.filter(function(k){ return !IF.team.length||IF.team.indexOf(k)>=0; }).forEach(function(k){ const t=tot(teams[k]); if(t.diff<0){ UO.under+=-t.diff; UO.un++; } else if(t.diff>0){ UO.over+=t.diff; UO.on++; } });
+    let h='<div class="ifm">'+ifmCss()+'<div class="ifm-hd'+(T0.diff>=0?' ok':'')+'"><div><div class="ifm-ey">Clinical hours needed vs. requested · '+hesc(lab)+'</div>'
+      +(T0.diff>=0?'<div class="ifm-big"><b class="g">✓ Met</b> <span class="ifm-sm">—</span> '+T0.req+' hrs/week requested for '+T0.need+' needed'+(T0.diff?' <span class="ifm-sm">('+'+'+T0.diff+' extra)</span>':'')+'</div>'
+        :'<div class="ifm-big"><b class="r">'+T0.short+'</b> hrs / week not met <span class="ifm-sm">→</span> <b class="r">'+(T0.short*IF_WK)+'</b> hrs <span class="ifm-sm">over the next 90 days</span></div>')
+      +'<div class="ifm-sm">'+T0.req+' hrs/week requested · '+T0.need+' hrs/week needed for attainment · 1 new client ≈ 1 clinical hour a week.</div></div>'
+      +'<div class="ifm-why"><div class="ifm-ey" style="margin-bottom:2px">By team</div>'
+        +'<div><span>Under · '+UO.un+' team'+(UO.un===1?'':'s')+'</span><b class="'+(UO.under?'r':'z')+'">'+(UO.under?UO.under+' hrs/wk short':'none')+'</b></div>'
+        +'<div><span>Over · '+UO.on+' team'+(UO.on===1?'':'s')+'</span><b class="'+(UO.over?'g':'z')+'">'+(UO.over?UO.over+' hrs/wk extra':'none')+'</b></div>'
+        +'<div class="ifm-sm" style="border-top:1px solid #eef0f4;padding-top:4px">Net '+(T0.diff>=0?'+':'−')+Math.abs(T0.diff)+' hrs/wk = '+UO.over+' over − '+UO.under+' under</div></div></div>';
+    h+='<div class="ifm-mx"><table><thead><tr><th>Team</th><th class="num">Clinicians<br>taking</th><th class="num">Hrs needed<br>for attain</th><th class="num">Hrs<br>requested</th><th class="num">Diff</th><th>Need</th><th class="num">Hrs not met<br>/ wk · 90 days</th></tr></thead><tbody>'
+      +trs.map(function(t,i){ const s=tot(t[1]), open=i?!!IF_TOPEN[t[0]]:tk.every(function(k){ return IF_TOPEN[k]; }), on=open;
+        return '<tr class="'+(i?'':'prac')+(on?' sel':'')+'" onclick="ifTeamOpen(\''+(i?hesc(t[0]):'*')+'\')" aria-expanded="'+open+'" title="'+(open?'Hide':'Show')+' '+(i?'this team’s':'every team’s')+' clinicians"><td><span class="ifm-cv">'+(open?'▾':'▸')+'</span> '+(i?'<b>'+hesc(tname(t[0]).replace(/ Team$/,''))+'</b>':'🏢 Entire practice')+'</td>'
+          +'<td class="num">'+s.tk+'/'+s.n+'</td><td class="num"><b>'+s.need+'</b></td><td class="num"><b>'+s.req+'</b></td><td class="num">'+dTxt(s.diff)+'</td><td>'+metPill(s)+'</td>'
+          +'<td class="num">'+(s.short?'<b class="r">'+s.short+'</b><span class="ifm-sm" style="display:block">'+(s.short*IF_WK)+' over 90 days</span>':'<span class="z">0</span>')+'</td>'
+          +'</tr>'+(i&&open?'<tr class="ifm-x"><td colspan="7">'+teamTable(t[0],t[1])+'</td></tr>':''); }).join('')
+      +'</tbody></table><div class="ifm-lg"><span><b>Diff</b> = hrs requested − hrs needed</span><span><b>Need</b>: <b class="g">✓ Met</b> when requested ≥ needed, otherwise <b class="r">Not met</b> by the difference</span><span><span class="ifm-dot r"></span>under half · <span class="ifm-dot y"></span>50–99% · <span class="ifm-dot g"></span>enough — each clinician’s request vs. their need</span><span>Click a team to see its clinicians (red / yellow / green)</span></div></div>';
+    return h+'</div>';
+  }catch(e){ console.error('ifTeamsTab',e); return '<div class="ifb-empty">Couldn’t build Openings by team.</div>'; }
 }
 
 // ── Openings calendar ──
@@ -5525,7 +5879,7 @@ function renderPlaceholder(id){
 // phone/email, emergency contact) save to staffPrivate (self + admins). Admins keep the full edit form.
 const SELF_FIELDS=[
   ['Legal Name','Legal name','text'],['Preferred Name','Preferred name (shown across Homebase)','text'],['Pronouns','Pronouns','pron'],
-  ['DOB','Date of birth','date'],['Address','Home address','text'],['Alternate Phone','Alternate phone','tel'],['Alternate Email','Alternate email','email'],
+  ['DOB','Date of birth','date'],['Address','Home address','addr'],['Alternate Phone','Alternate phone','tel'],['Alternate Email','Alternate email','email'],
   ['Emergency Contact Name','Emergency contact — name','text'],['Emergency Contact Relationship','Emergency contact — relationship','text'],['Emergency Contact Phone','Emergency contact — phone','tel'],['Emergency Contact Alt Phone','Emergency contact — alternate phone','tel'],['Emergency Contact Email','Emergency contact — email','email']];
 function selfEditAllowed(p){
   try{ const v=currentViewer(); if(!p||!((window.AUTH_STAFF_ID&&p._id===window.AUTH_STAFF_ID)||(v&&v._id===p._id))) return false;
@@ -5548,10 +5902,15 @@ function selfEditOpen(id){
     const val=function(k){ let v=p[k]; if(k==='Legal Name'&&!v) v=staffLegalName(p); if(k==='DOB'&&v){ const d=capDateOf(v); v=d&&!isNaN(d)?capISO(d):''; } return v==null?'':String(v); };
     const isSup=(STAFF||[]).some(function(o){ return o!==p&&[o['Supervisor'],o['Reports To']].some(function(x){ return String(x||'').trim().toLowerCase()===String(p['Clinician']||'').trim().toLowerCase(); }); });
     hbmModal('Update my information','<div style="font-size:12.5px;color:#4b5563;margin-bottom:10px">You can update your personal details here. Everything else on your record (title, team, capacity, pay…) is managed by HR.'+(isSup?' Because others list you as their supervisor, ask HR to change your preferred name.':'')+'</div>'
-      +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">'+SELF_FIELDS.map(function(f){ const dis=isSup&&f[0]==='Preferred Name';
-        return '<label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:#4b5563'+(f[0]==='Address'?';grid-column:1/-1':'')+'">'+f[1]
-          +'<input id="se-'+f[0].replace(/\W+/g,'')+'" data-k="'+hesc(f[0])+'" type="'+(f[2]==='pron'?'text':f[2])+'"'+(f[2]==='pron'?' list="se-pron"':'')+' style="'+F+(dis?';background:#f3f4f6':'')+'" value="'+hesc(val(f[0]))+'"'+(dis?' disabled':'')+'></label>'; }).join('')
-      +'</div><datalist id="se-pron"><option value="she/her"><option value="he/him"><option value="they/them"><option value="she/they"><option value="he/they"></datalist>'
+      +(function(){ // layout B (Nov 30 2026): the same fields, grouped into cards with bold headers and the label beside each field
+        const G=[['🪪','Personal',['Legal Name','Preferred Name','Pronouns','DOB','Address']],['✉️','Personal contact',['Alternate Phone','Alternate Email']],['🚑','Emergency contact',['Emergency Contact Name','Emergency Contact Relationship','Emergency Contact Phone','Emergency Contact Alt Phone','Emergency Contact Email']]];
+        return G.map(function(g){ return '<section class="efb-card" style="margin-bottom:12px;overflow:hidden"><div class="efb-ch"><span aria-hidden="true">'+g[0]+'</span>'+g[1]+'</div><div class="efb-rows" style="padding:6px 14px">'
+          +SELF_FIELDS.filter(function(f){ return g[2].indexOf(f[0])>=0; }).map(function(f){ const dis=isSup&&f[0]==='Preferred Name';
+            if(f[2]==='addr') return '<div class="efb-row" style="padding:6px 0;border-bottom:1px dashed #eef0f4"><div style="font-size:12.5px;font-weight:700;color:#374151;margin-bottom:4px">Home address</div>'+addrInputsHtml(p,'se-addr','data-k','')+'</div>';
+            return '<div class="efb-row" style="display:grid;grid-template-columns:40% minmax(0,1fr);gap:10px;align-items:center;padding:5px 0;border-bottom:1px dashed #eef0f4"><label for="se-'+f[0].replace(/\W+/g,'')+'" style="font-size:12.5px;font-weight:700;color:#374151">'+f[1].replace(/^Emergency contact — /,'').replace(/^(.)/,function(c){ return c.toUpperCase(); })+'</label>'
+              +'<input id="se-'+f[0].replace(/\W+/g,'')+'" data-k="'+hesc(f[0])+'" type="'+(f[2]==='pron'?'text':f[2])+'"'+(f[2]==='pron'?' list="se-pron"':'')+' style="'+F+(dis?';background:#f3f4f6':'')+'" value="'+hesc(val(f[0]))+'"'+(dis?' disabled':'')+'></div>'; }).join('')+'</div></section>'; }).join('');
+      })()
+      +'<datalist id="se-pron"><option value="she/her"><option value="he/him"><option value="they/them"><option value="she/they"><option value="he/they"></datalist>'
       +'<div style="font-size:11.5px;color:#9ca3af;margin-top:8px">Address, date of birth, alternate phone & email and emergency contact are private — only you and HR can see them.</div>',
       'selfEditSave(\''+id+'\')','Save my information');
   }catch(e){ console.error(e); }
@@ -5562,7 +5921,9 @@ async function selfEditSave(id){
     document.querySelectorAll('#hbm-modal [data-k]').forEach(function(el){ if(el.disabled) return; const k=el.getAttribute('data-k'); let v=String(el.value||'').trim();
       if(k==='DOB'&&v){ const m=v.split('-'); v=m[1]+'/'+m[2]+'/'+m[0]; }
       if((k==='Alternate Email'||k==='Emergency Contact Email')&&v&&!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) throw new Error('email');
+      if(k==='Address State') v=v.toUpperCase();
       if(String(p[k]||'')!==v){ if(v) p[k]=v; else delete p[k]; changed.push(k); } });
+    try{ if(document.getElementById('se-addr-street')&&addrApply(p)) changed.push('Address'); }catch(e){ console.error(e); }
     if(!String(p['Legal Name']||'').trim()){ Object.assign(p,JSON.parse(before)); showToast('⚠ Enter your legal name'); return; }
     if(!changed.length){ hbmClose(); showToast('Nothing changed'); return; }
     // display name follows preferred/legal name (no carrying to other records — only HR edits those)
@@ -8293,11 +8654,14 @@ function openRoster(id){
     + `<div id="m-supervisees">${supervisorPanelHtml(id)}</div>`
     ;
 
-  const credPanel =
-    sec('Credentialing')+row('License',p['License'])+row('License #',p['License #'])+row('Lic. Exp. Date',p['Lic Exp Date']||p['License Expiration'])+row('Credentialing Name',p['Credentialing Name'])+row('NPI',p['NPI'])+row('Cred. DOB',p['Credentialing DOB'])+row('Cred. Lic #',p['Credentialing License #'])+row('Lic. Eff.',p['Lic Eff Date'])+row('Lic. Exp.',p['Lic Exp Date'])+row('Cred. Start',p['Credentialing Start Date'])+
-    row('CAQH #',p["CAQH #'s"])+row('CAQH Username',p['CAQH Username'])+row('CAQH Password',p['CAQH Password'])+
-    row('PECOS Username',p['PECOS username'])+row('PECOS Password',p['PECOS password'])+
-    row('Medicare PTAN',p['Medicare PTAN'])+row('Medicare Eff.',p['Medicare Effective Date'])+row('Railroad PTAN',p['Railroad Medicare PTAN #'])+row('Railroad Eff.',p['Railroad Medicare Effective Date'])+row('PID/SL',p['PID/SL'])+row('PID/SL Eff.',p['PID/SL Effective Date'])+
+  // Credentialing tab: License + Credentialing & payers cards (layout B, Nov 30 2026) — same fields as before
+  const credPanel = (function(){ const v=function(k){ return hesc(p[k]||''); };
+      const lic=pfF('License type',v('License'))+pfF('License #',v('License #'))+pfF('Lic. eff. date',v('Lic Eff Date'))+pfF('Lic. exp. date',hesc(p['Lic Exp Date']||p['License Expiration']||''));
+      const cred=pfF('Credentialing name',v('Credentialing Name'))+pfF('NPI',v('NPI'))+pfF('Cred. DOB',v('Credentialing DOB'))+pfF('Cred. license #',v('Credentialing License #'))+pfF('Cred. start',v('Credentialing Start Date'))
+        +pfF('CAQH #',v("CAQH #'s"))+pfF('CAQH username',v('CAQH Username'))+pfF('CAQH password',v('CAQH Password'))+pfF('PECOS username',v('PECOS username'))+pfF('PECOS password',v('PECOS password'))
+        +pfF('Medicare PTAN',v('Medicare PTAN'))+pfF('Medicare eff.',v('Medicare Effective Date'))+pfF('Railroad PTAN',v('Railroad Medicare PTAN #'))+pfF('Railroad eff.',v('Railroad Medicare Effective Date'))+pfF('PID/SL',v('PID/SL'))+pfF('PID/SL eff.',v('PID/SL Effective Date'));
+      const body=pfbCard('📜','License',lic)+pfbCard('🏥','Credentialing & payers',cred,'',true,true);
+      return body?'<div class="pa pfb"><div class="efb-body">'+body+'</div></div>':'<div class="hs-none" style="padding:14px 0">No license or credentialing details yet.</div>'; })()+
     (p['_application']?applicationDataSection(p['_application']):'');
 
   const ceus = p['_ceus']||[];
@@ -8345,7 +8709,7 @@ function openRoster(id){
   // Files panel is built live in renderRosterTabs() so uploads reflect immediately.
   window._rosterPanels = {demo:demoPanel, cred:credPanel, ceu:ceuPanel, comp:compPanel};
   window._rosterStaffId = id;
-  rosterDetailTab = 'demo';
+  rosterDetailTab = 'demo'; window.PF_SUB='p';
   renderRosterTabs();
   const _hasCap = (function(){ try{ return capClinicians().some(x=>x._id===id); }catch(e){ return false; } })();
   document.getElementById('m-actions').innerHTML='';
@@ -8503,10 +8867,28 @@ function renderRosterTabs(){
   try{ if(s&&rosterDetailTab==='files') content+=sec('Signed documents')+'<div id="pf-signed" class="muted" style="font-size:12.5px">Loading…</div>'; }catch(e){}
   try{ if(s&&rosterDetailTab==='cred') content+=sec('Credentialing documents')+docsListHtml(s,'license');
     if(s&&rosterDetailTab==='comp'&&hbCan('see-comp')) content+=sec('Comp & pay documents')+docsListHtml(s,'comp'); }catch(e){}
-  if(nonClin && rosterDetailTab==='demo' && s && s['_application']){ try{ content+=applicationDataSection(s['_application']); }catch(e){} }
-  document.getElementById('m-body').innerHTML =
-    `<div class="tab-bar">${bar}</div>`+
-    `<div>${content}</div>`;
+  if(nonClin && rosterDetailTab==='demo' && s && s['_application']){ try{ content+='<div class="pfa-jonly">'+applicationDataSection(s['_application'])+'</div>'; }catch(e){} }
+  // Option A side menu (Dec 1 2026): one menu down the left — Profile · Records · Restricted — instead of tabs inside tabs.
+  try{
+    const sub=window.PF_SUB==='j'?'j':'p', dem=panels.demo||'';
+    const cut=dem.indexOf('data-pfbpanel="j"'), cnt=function(h){ return (String(h).match(/class="pa-r[^"]*\bmiss\b/g)||[]).length; };
+    const nP=cut>0?cnt(dem.slice(0,cut)):0, nJ=cut>0?cnt(dem.slice(cut)):0;
+    const has=function(k){ return TABS.some(function(t){ return t.k===k; }); };
+    const G=[['Profile',[['demo:p','👤','Contact & personal',nP],['demo:j','💼','Job & capacity',nJ]].concat(has('cred')?[['cred','🪪','Credentialing',0]]:[])],
+      ['Records',[['ceu','🎓','Training & CEU',0]].concat(has('files')?[['files','📂','Non-Private Docs',0,(s&&s['_files']||[]).length]]:[])],
+      ['Restricted',(has('comp')?[['comp','💵','Comp & Benes',0]]:[]).concat(has('priv')?[['priv','🔒','Private Docs',0]]:[])]];
+    const curK=rosterDetailTab==='demo'?'demo:'+sub:rosterDetailTab;
+    const nav='<nav class="pfa-nav" aria-label="Employee File sections">'+G.filter(function(g){ return g[1].length; }).map(function(g){ return '<div class="pfa-g">'+g[0]+'</div>'
+      +g[1].map(function(i){ const on=curK===i[0]; return '<button class="pfa-i'+(on?' on':'')+'" aria-current="'+on+'" onclick="switchRosterTab(\''+i[0]+'\')"><span aria-hidden="true">'+i[1]+'</span><span class="t">'+i[2]+'</span>'
+        +(i[3]?'<span class="pfa-c mp">'+i[3]+'</span>':i[4]?'<span class="pfa-c">'+i[4]+'</span>':'')+'</button>'; }).join(''); }).join('')+'</nav>';
+    const title=(G.flatMap?G.flatMap(function(g){ return g[1]; }):[].concat.apply([],G.map(function(g){ return g[1]; }))).find(function(i){ return i[0]===curK; });
+    document.getElementById('m-body').innerHTML='<div class="pfa-lay">'+nav+'<div class="pfa-main">'+(title?'<h2 class="pfa-h">'+title[2]+'</h2>':'')+content+'</div></div>';
+    if(rosterDetailTab==='demo'){ const b=document.getElementById('m-body');
+      b.querySelectorAll('.pfb>.efb-tabs').forEach(function(x){ x.style.display='none'; });
+      b.querySelectorAll('[data-pfbpanel]').forEach(function(x){ x.style.display=x.dataset.pfbpanel===sub?'':'none'; });
+      b.querySelectorAll('#m-supervisees,.pfa-jonly').forEach(function(x){ x.style.display=sub==='j'?'':'none'; }); }
+  }catch(e){ console.error('pfa menu',e);
+    document.getElementById('m-body').innerHTML=`<div class="tab-bar">${bar}</div><div>${content}</div>`; }
   if(rosterDetailTab==='files' && sid){ try{ loadProfileReviews(sid); }catch(e){} }
   if(rosterDetailTab==='priv' && sid){ try{ privDocsLoad(sid); }catch(e){} }
   if(rosterDetailTab==='files' && sid){ try{ pfLoadSigned(sid); }catch(e){} }
@@ -8516,7 +8898,7 @@ function renderRosterTabs(){
     try{ filterSupAdd(sid, ''); }catch(e){}
   }
 }
-function switchRosterTab(k){ rosterDetailTab = k; renderRosterTabs(); }
+function switchRosterTab(k){ k=String(k||'demo'); if(k.indexOf('demo:')===0){ window.PF_SUB=k.slice(5); k='demo'; } else if(k==='demo') window.PF_SUB='p'; rosterDetailTab = k; renderRosterTabs(); }
 
 // ── Private Docs (Employee File, Super Admins only — Nov 2026) ──
 // Sensitive HR records the employee must NOT see (investigations, discipline, medical/accommodation, legal, separation).
@@ -8932,7 +9314,7 @@ function buildRosterEditForm(p){
       {id:'ef-pref',     label:'Preferred name — shown across Homebase', html:inp('ef-pref','Preferred Name').replace('<input ','<input placeholder="Leave blank to use the legal name" '), key:'Preferred Name'},
       {id:'ef-pron',     label:'Pronouns',           html:inp('ef-pron','Pronouns').replace('<input ','<input list="pron-opts" placeholder="e.g. she/her" ')+'<datalist id="pron-opts"><option value="she/her"><option value="he/him"><option value="they/them"><option value="she/they"><option value="he/they"></datalist>', key:'Pronouns'},
       {id:'ef-dob',      label:'Date of birth',      html:inp('ef-dob','DOB'),               key:'DOB'},
-      {id:'ef-addr',     label:'Home address',            html:inp('ef-addr','Address'),          full:true, key:'Address'},
+      {id:'ef-addr',     label:'Home address',            html:addrInputsHtml(p,'ef-addr','data-key',REQ_MISS.has('Address')?'background:#fef2f2;border-color:#fca5a5':''), full:true, key:'Address'},
     ]},
     {label:'Emergency contact', note:'Only the employee and HR see this', fields:[
       {id:'ef-ecn',      label:'Name', html:inp('ef-ecn','Emergency Contact Name'), key:'Emergency Contact Name'},
@@ -8997,25 +9379,45 @@ function buildRosterEditForm(p){
 
   var out='';
   var allFields=[];
-  // Non-clinical admin staff: capacity, licensure and credentialing sections are hidden (kept in
-  // the form so nothing is lost; "Show clinical fields" reveals them, e.g. when someone becomes clinical).
+  // Non-clinical admin staff: capacity, licensure and credentialing are hidden (kept in the form so nothing is lost;
+  // "Show clinical fields" reveals them, e.g. when someone becomes clinical).
   var hideClin=false; try{ hideClin=!isClinicianRec(p); }catch(e){}
-  if(hideClin) out+='<div class="ef full" style="font-size:12px;color:#64748b;background:#f8fafc;border:1px solid #e2e8f0;border-radius:9px;padding:8px 12px" id="ef-clin-note">Non-clinical staff — capacity, licensure and credentialing fields are hidden. <a href="#" onclick="document.querySelectorAll(\'[data-clinsec]\').forEach(function(e){e.style.display=\'\';});this.parentNode.remove();return false;" style="color:#122B67;font-weight:700">Show clinical fields</a></div>';
-  sections.forEach(function(sec){
-    const cs=(sec.clinical&&hideClin)?' data-clinsec="1" style="display:none;margin-top:8px"':' style="margin-top:8px"';
-    out+='<div class="ef full"'+cs+'>'
-      +'<div class="pa-h ef-h">'+sec.label+((sec.note||sec.tab)?'<span class="pa-hn">'+(sec.tab?'On the '+sec.tab:sec.note)+'</span>':'')+'</div></div>';
-    sec.fields.forEach(function(f){
-      const hid=(sec.clinical&&hideClin&&!f.extra)?' data-clinsec="1" style="display:none"':'';
-      out+='<div class="ef'+(f.full?' full':'')+'"'+(f.extra?' id="'+f.id+'" style="display:none"':hid)+'>'
-        +(f.label?'<label>'+f.label+'</label>':'')
-        +f.html
-        +'</div>';
-      if(!f.extra) allFields.push({id:f.id,key:f.key});
+  // Layout B (Nov 30 2026): three tabs · compact cards with bold headers · label beside each field · Find a field · Missing only.
+  // Every field stays in the DOM (hidden tabs just aren't shown), so saveEdit reads the same ids as before.
+  var EFB_TABS=[['p','👤 Contact & personal',['Contact','Personal','Emergency contact']],['j','💼 Job & capacity',['Job','Capacity']],['c','🏥 License & credentialing',['Licensure','Credentialing']]];
+  var EFB_IC={'Contact':'✉️','Personal':'🪪','Emergency contact':'🚑','Job':'💼','Capacity':'📈','Licensure':'📜','Credentialing':'🏥'};
+  var secMiss=function(sec){ return sec.fields.filter(function(f){ return f.key&&!f.extra&&REQ_MISS.has(f.key); }).length; };
+  var tabSecs=function(t){ return sections.filter(function(s){ return t[2].indexOf(s.label)>=0; }); };
+  var totMiss=sections.reduce(function(a,s){ return a+secMiss(s); },0);
+  out+='<div class="efb-tools"><input type="search" id="efb-q" placeholder="🔍 Find a field (e.g. NPI)" aria-label="Find a field" oninput="efbFind(this.value)">'
+    +'<label class="efb-chk"><input type="checkbox" id="efb-miss" onchange="efbMissOnly(this.checked)"> Missing only</label>'
+    +(totMiss?'<span class="efb-mp">'+totMiss+' missing</span>':'<span class="efb-ok">✓ Nothing required is missing</span>')+'</div>';
+  if(hideClin) out+='<div id="ef-clin-note" class="efb-note-bar">Non-clinical staff — capacity, licensure and credentialing are hidden. <a href="#" onclick="document.querySelectorAll(\'#m-edit-grid [data-clinsec]\').forEach(function(e){e.style.display=\'\';});this.parentNode.remove();return false;">Show clinical fields</a></div>';
+  out+='<div class="efa-lay"><nav class="efb-tabs efa-nav" role="tablist" aria-label="Sections"><div class="pfa-g">Edit record</div>'+EFB_TABS.map(function(t,i){ const n=tabSecs(t).reduce(function(a,s){ return a+secMiss(s); },0), clin=t[0]==='c'&&hideClin;
+    return '<button type="button" role="tab" class="efb-tab'+(i===0?' on':'')+'" data-efbtab="'+t[0]+'"'+(clin?' data-clinsec="1" style="display:none"':'')+' onclick="efbTab(\''+t[0]+'\')">'+t[1]
+      +(n?' <span class="efb-mp">'+n+'</span>':' <span class="efb-ok">✓</span>')+'</button>'; }).join('')+'</nav><div class="efa-main">';
+  EFB_TABS.forEach(function(t,i){
+    out+='<div class="efb-body" data-efbpanel="'+t[0]+'"'+(i?' style="display:none"':'')+'>';
+    tabSecs(t).forEach(function(sec){
+      const clin=sec.clinical&&hideClin, two=sec.label==='Job'||sec.label==='Credentialing', wide=two||sec.label==='Capacity', n=secMiss(sec);
+      out+='<section class="efb-card'+(wide?' wide':'')+'"'+(clin?' data-clinsec="1" style="display:none"':'')+'>'
+        +'<div class="efb-ch"><span aria-hidden="true">'+(EFB_IC[sec.label]||'')+'</span>'+sec.label+(n?'<span class="efb-mp">'+n+' missing</span>':'')
+        +((sec.note||sec.tab)?'<span class="efb-hn">'+(sec.tab?'Shown on the '+sec.tab:'🔒 '+sec.note)+'</span>':'')
+        +(sec.label==='Job'&&(function(){ try{ return hbmSections().some(function(x){ return x[0]==='rt'; }); }catch(e){ return false; } })()?'<button type="button" class="efb-hn" style="border:0;background:none;cursor:pointer;color:#18A9B6;font:inherit;font-weight:700" onclick="if(confirm(\'Leave this record to edit the role and title lists? Unsaved changes here will be lost.\')){ try{ closeDetail(); }catch(e){} HBM.sec=\'rt\'; showPage(\'admin\',document.getElementById(\'nav-admin\')); }">🏷 Edit the role &amp; title lists →</button>':'')+'</div><div class="efb-rows'+(two?' two':'')+'">';
+      sec.fields.forEach(function(f){
+        const miss=!!(f.key&&!f.extra&&REQ_MISS.has(f.key));
+        out+='<div class="ef efb-row'+(f.full?' full':'')+(miss?' miss':'')+'"'+(f.extra?' id="'+f.id+'" style="display:none"':'')+' data-efblab="'+hesc(String(f.label||'').toLowerCase())+'">'
+          +(f.label?'<label>'+f.label+(miss?' <b class="efb-dot" title="Required — missing">●</b>':'')+'</label>':'')+'<div class="efb-ctl">'+f.html+'</div></div>';
+        if(!f.extra) allFields.push({id:f.id,key:f.key});
+      });
+      out+='</div></section>';
     });
+    out+='</div>';
   });
+  out+='</div></div>';
 
   var grid=document.getElementById('m-edit-grid');
+  grid.className='edit-grid efb';
   grid.innerHTML=out;
   grid.dataset.fields=JSON.stringify(allFields);
   try{
@@ -9028,6 +9430,21 @@ function buildRosterEditForm(p){
   }catch(e){ console.error(e); }
 }
 
+// ── Employee record edit form, layout B (Nov 30 2026): tabs · Find a field · Missing only ──
+function efbTab(k){ try{ document.querySelectorAll('#m-edit-grid [data-efbtab]').forEach(function(b){ b.classList.toggle('on',b.dataset.efbtab===k); b.setAttribute('aria-selected',b.dataset.efbtab===k); });
+  document.querySelectorAll('#m-edit-grid [data-efbpanel]').forEach(function(p){ p.style.display=p.dataset.efbpanel===k?'':'none'; }); }catch(e){ console.error('efbTab',e); } }
+function efbFind(q){
+  try{ q=String(q||'').trim().toLowerCase(); let first=null;
+    document.querySelectorAll('#m-edit-grid .efb-row').forEach(function(r){ const h=!!q&&String(r.dataset.efblab||'').indexOf(q)>=0&&r.style.display!=='none'; r.classList.toggle('hit',h); if(h&&!first) first=r; });
+    if(!first) return;
+    const hid=first.closest('[data-clinsec]'); if(hid&&hid.style.display==='none'){ document.querySelectorAll('#m-edit-grid [data-clinsec]').forEach(function(e){ e.style.display=''; }); const nb=document.getElementById('ef-clin-note'); if(nb) nb.remove(); }
+    const pn=first.closest('[data-efbpanel]'); if(pn) efbTab(pn.dataset.efbpanel);
+    first.scrollIntoView({block:'center',behavior:'smooth'});
+  }catch(e){ console.error('efbFind',e); } }
+function efbMissOnly(on){
+  try{ const g=document.getElementById('m-edit-grid'); if(!g) return; g.classList.toggle('efb-missonly',!!on);
+    if(on){ const cur=g.querySelector('[data-efbpanel]:not([style*="none"])'); if(!(cur&&cur.querySelector('.efb-row.miss'))){ const m=g.querySelector('.efb-row.miss'); const pn=m&&m.closest('[data-efbpanel]'); if(pn) efbTab(pn.dataset.efbpanel); } }
+  }catch(e){ console.error('efbMissOnly',e); } }
 // ── OPEN RECRUIT MODAL ──
 function openRecruit(id){
   currentId=id;currentMode='recruit';
@@ -9312,6 +9729,7 @@ function saveEdit(){
   // Also read from dataset.fields as fallback
   const fields = JSON.parse(grid.dataset.fields||'[]');
   fields.forEach(({id,key})=>{const el=document.getElementById(id);if(el)p[key]=el.value;});
+  try{ if(grid.querySelector('#ef-addr-street')) addrApply(p); }catch(e){ console.error(e); }   // home address parts → one-line Address
   if(currentMode==='roster' && grid.querySelector('#ef-legal')){
     if(!String(p['Legal Name']||'').trim()&&!String(p['Preferred Name']||'').trim()){ showToast('⚠ Enter a legal name'); return; }
     try{ const was=staffApplyNames(p); if(was) showToast('Name now shows as '+p['Clinician']+' everywhere'); }catch(e){ console.error(e); }
@@ -9450,7 +9868,7 @@ function startConvert(id){
   const p=RECRUIT.find(r=>r._id===id);
   const lic=(p['Current License Status']||'').trim();
   const licClean=lic.includes('Pre')||lic===''?'':lic;
-  const fmtMap={'Hybrid (In-Person + Telehealth)':'Hybrid','Fully Remote':'Virtual Only','In-Person Only':'In-Person Only'};
+  const fmtMap={'Hybrid (In-Person + Telehealth)':'Hybrid','Fully Remote':'Virtual Only','In-Person Only':'Hybrid'};
   const fmtVal=fmtMap[p['Preferred Work Format']||'']||'Hybrid';
   const sessMatch=(p['How many client sessions per week are you hoping to carry?']||'').match(/\d+/);
   const weeklyVal=sessMatch?sessMatch[0]:'';
@@ -9880,7 +10298,7 @@ function openOfferModal(id){
   }
   document.getElementById('of-name').value=p['_name']||'';
   document.getElementById('of-email').value=p['Email Address']||'';
-  const fmtMap={'Hybrid (In-Person + Telehealth)':'Hybrid (In-Person + Telehealth)','Fully Remote':'Fully Remote (Telehealth Only)','In-Person Only':'In-Person Only'};
+  const fmtMap={'Hybrid (In-Person + Telehealth)':'Hybrid (In-Person + Telehealth)','Fully Remote':'Fully Remote (Telehealth Only)','In-Person Only':'Hybrid (In-Person + Telehealth)'};
   const fmt=fmtMap[p['Preferred Work Format']||''];
   if(fmt)document.getElementById('of-format').value=fmt;
   const sessMatch=(p['How many client sessions per week are you hoping to carry?']||'').match(/\d+/);
@@ -11208,7 +11626,7 @@ var PERM_CAPS=[
   {k:'see-comp',l:'See Comp & Benes (pay data)',d:'Pay rates, increases and benefits on profiles',need:'admin'},
   {k:'edit-library',l:'Edit manuals and library articles',d:'Clinical manuals, how-tos, handbook',need:'admin'},
   {k:'issue-alerts',l:'Send notifications to employees',d:'“Send a notification” on an Employee File — shows on their My Homebase (critical = red)',need:'admin'},
-  {k:'manage-homebase',l:'Manage Homebase content',d:'Homebase Control Panel: practice alerts, news & announcements, events calendar',need:'admin'},
+  {k:'manage-homebase',l:'Manage Homebase content',d:'Homebase Control Panel: notifications, announcements, events calendar',need:'admin'},
   {k:'approve-offices',l:'Approve office bookings (every site)',d:'Approve / decline requests, book for others and create blocks at all sites. Per-site approvers are picked in Office settings.',need:'therapist'},
   {k:'manage-offices',l:'Manage office settings',d:'Homebase Control Panel → Office settings: add, rename, reorder and remove offices, office notes, hours and open days, and who approves at each site',need:'therapist'},
   {k:'manage-permissions',l:'Manage roles & permissions',d:'Open this page, create/edit roles and assign people',need:'admin'},
@@ -11896,7 +12314,9 @@ function renderCapacity(){
   const P = capPeriodInfo();
 
   // A therapist only has their own capacity — skip the list and pin to their detail.
-  if(pvSolo('cap')){
+  // …unless a manager opened one of their people from My Team (CL_MGR_IDS).
+  const capMgrView = !!(capDetailId && CAP_FROM_TEAM===capDetailId && CL_MGR_IDS[capDetailId]);
+  if(pvSolo('cap') && !capMgrView){
     const v=currentViewer();
     if(v) capDetailId = v._id;
   }
@@ -11908,11 +12328,13 @@ function renderCapacity(){
       const c = capCompute(s);
       const initials=(s['Clinician']||'?').split(' ').map(x=>x[0]).slice(0,2).join('');
       document.getElementById('cap-toolbar').innerHTML =
-        (pvSolo('cap')
+        (capMgrView
+          ? `<button onclick="clBackToTeam()" style="display:flex;align-items:center;gap:6px;padding:7px 14px;border-radius:8px;border:1px solid #d4ddd7;background:#fff;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;color:#1f2937">← Back to My Team</button>`
+          : pvSolo('cap')
           ? `<span style="font-size:15px;font-weight:800;color:#1f2937">My Capacity Dashboard</span>`
           : `<button onclick="capCloseDetail()" style="display:flex;align-items:center;gap:6px;padding:7px 14px;border-radius:8px;border:1px solid #d4ddd7;background:#fff;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;color:#1f2937">← Back to all therapists</button>`)
         + `<span style="font-size:13px;color:#888;margin-left:6px">${P.year} · clinical-hours attainment</span>`
-        + `<span style="margin-left:auto"><button onclick="paySnapGo('${s._id}')" title="See what you were credited and paid for each pay period" style="padding:7px 14px;border-radius:8px;border:1px solid #122B67;background:#122B67;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit;color:#fff;white-space:nowrap">🧾 Pay Period Snapshot →</button></span>`;
+        + ((capMgrView&&pvSolo('cap'))?'':`<span style="margin-left:auto"><button onclick="paySnapGo('${s._id}')" title="See what you were credited and paid for each pay period" style="padding:7px 14px;border-radius:8px;border:1px solid #122B67;background:#122B67;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit;color:#fff;white-space:nowrap">🧾 Pay Period Snapshot →</button></span>`);
       document.getElementById('cap-summary').innerHTML = '';
       document.getElementById('cap-body').innerHTML =
         `<div style="max-width:1000px;width:100%;margin:0 auto">
@@ -12557,7 +12979,7 @@ function rtDelete(kind,from){
 function renderAdmin(){
   const outer=document.getElementById('admin-body'); if(!outer) return;
   const sec=hbmShell(outer); if(!sec) return;
-  try{ if(HBM.sec==='payset'){ sec.innerHTML='<div id="coderules-body" style="width:100%"></div>'; CR.draft=CR.dirty?CR.draft:null; renderCodeRules(); return; } if(HBM.sec==='sugg'){ hbmRenderSugg(sec); return; } if(HBM.sec==='perm2'){ pv2Render(sec); return; } if(HBM.sec==='bulk'){ sec.innerHTML='<div id="ceu-upload-body"></div>'; renderCeuUpload(); return; } if(HBM.sec==='offices'){ hbmRenderOffices(sec); return; } if(HBM.sec==='locations'){ hbmRenderLocations(sec); return; } if(HBM.sec==='groups'){ hbmRenderGroups(sec); return; } if(HBM.sec==='mtgset'){ hbmRenderMtgSet(sec); return; } if(HBM.sec==='hrgoal'){ hrgRender(sec); return; } if(HBM.sec==='ipq'){ ipcRender(sec); return; } if(HBM.sec==='ins'){ insRender(sec); return; } if(HBM.sec==='ben'){ benRender(sec); return; } if(HBM.sec==='docs'){ polSettingsRender(sec); return; } if(HBM.sec==='alerts'){ hbmRenderAlerts(sec); return; } if(HBM.sec==='news'){ hbmRenderNews(sec); return; } if(HBM.sec==='events'){ hbmRenderEvents(sec); return; } }catch(e){ console.error(e); }
+  try{ if(HBM.sec==='payset'){ sec.innerHTML='<div id="coderules-body" style="width:100%"></div>'; CR.draft=CR.dirty?CR.draft:null; renderCodeRules(); return; } if(HBM.sec==='sugg'){ hbmRenderSugg(sec); return; } if(HBM.sec==='perm2'){ pv2Render(sec); return; } if(HBM.sec==='bulk'){ sec.innerHTML='<div id="ceu-upload-body"></div>'; renderCeuUpload(); return; } if(HBM.sec==='offices'){ hbmRenderOffices(sec); return; } if(HBM.sec==='locations'){ hbmRenderLocations(sec); return; } if(HBM.sec==='groups'){ hbmRenderGroups(sec); return; } if(HBM.sec==='mtgset'){ hbmRenderMtgSet(sec); return; } if(HBM.sec==='hrgoal'){ hrgRender(sec); return; } if(HBM.sec==='ipq'){ ipcRender(sec); return; } if(HBM.sec==='rt'){ sec.innerHTML='<div class="hbm-head"><div><b>Roles &amp; job titles</b><div class="hbm-sub">The roles and job titles you pick from on each employee record. Add, rename or delete them here — renaming or deleting one that people hold asks where to move them and updates their records.</div></div></div>'+rtHtml(); return; } if(HBM.sec==='ins'){ insRender(sec); return; } if(HBM.sec==='ben'){ benRender(sec); return; } if(HBM.sec==='docs'){ polSettingsRender(sec); return; } if(HBM.sec==='alerts'){ hbmRenderAlerts(sec); return; } if(HBM.sec==='news'){ hbmRenderNews(sec); return; } if(HBM.sec==='events'){ hbmRenderEvents(sec); return; } }catch(e){ console.error(e); }
   renderAdminRoles(sec);
 }
 function renderAdminRoles(body){
@@ -14283,8 +14705,9 @@ const PAGE_META={
   'site-info':{title:'Site Info',sub:'Location details and procedures'},
   'supplies':{title:'Supply Ordering',sub:'Request office and clinical supplies'},
   'crisis':{title:'Crisis & Safety',sub:'Emergency contacts and response guide'},
+  'org':{title:'Org Chart',sub:'Who’s on every team and how Advance Psychotherapy is organized'},
   'safety':{title:'Emergency & Safety',sub:'Emergency numbers, panic buttons, the Office Safety Policy and the crisis guide'},
-  'announcements':{title:'Announcements',sub:'Good News Mondays and practice updates'},
+  'announcements':{title:'Announcements',sub:'Good News Mondays and practice-wide updates'},
   'my-ceus':{title:'My CEUs',sub:'Continuing education certificates'},
   'ceu-upload':{title:'Bulk Record Upload',sub:'Import HR documents and CEU certificates into Employee Files'},
   'offices':{title:'Office Bookings',sub:'Who is in which office at each site — and where you can book in-person space'},
@@ -14298,7 +14721,7 @@ const PAGE_META={
   'discharge':{title:'Discharge & Transfer',sub:'Coming soon'},
   'therapy-thrive':{title:'Therapy Thrive',sub:'Coming soon'},
   'ecans':{title:'eCANS',sub:'Coming soon'},
-  'intake-finder':{title:'Intake Client',sub:'Match new clients to clinicians and see openings across every team'},
+  'intake-finder':{title:'Client Intake',sub:'Match new clients to clinicians and see openings across every team'},
   'report-center':{title:'Insights & Reports',sub:'Attainment, clinical hours, sessions, office use and workforce'},
   'reviews':{title:'Performance Reviews',sub:'Your reviews, and the ones you complete as a supervisor or manager'},
   'reviews-hr':{title:'Reviews (HR)',sub:'Every review window — who\'s due, who\'s overdue, who\'s done'},
@@ -14510,6 +14933,7 @@ function showPage(id,btn,_fromHistory){
   }
   if(id==='crisis')renderCrisisNumbers();
   if(id==='safety'){ try{ safetyPageRender(); }catch(e){ console.error(e); } }
+  if(id==='org'){ try{ orgRender(); }catch(e){ console.error(e); } }
   if(id==='home'){renderHome();if(typeof loadHomePanelAvail==='function')loadHomePanelAvail();if(typeof loadHomeReviews==='function')loadHomeReviews();if(typeof loadHomeIpAlert==='function')loadHomeIpAlert();if(typeof loadHomeSignAlert==='function')loadHomeSignAlert();return;}
   if(id==='announcements'){renderAnnouncements();return;}
   if(id==='site-info'){renderSiteInfo();return;}
@@ -14523,9 +14947,14 @@ document.querySelectorAll('#sidebar-logo-img').forEach(img=>img.src=LOGO_SRC);
 // ══ HR DASHBOARD PAGE ══
 // Compact view of birthdays and APP work-anniversaries for the current month
 // and next month. Reads from STAFF (Clinician / DOB / Date of Hire), active staff only.
+// HR Dashboard content (birthdays, APP anniversaries, raise eligibility) as one block — shown on the HR Dashboard page
+// and, since Nov 30 2026, inside Insights & Reports → Workforce Analysis (rcWorkforceHtml).
 function renderHrDashboard(){
   const body=document.getElementById('hr-dashboard-body');
   if(!body)return;
+  try{ body.innerHTML=hrDashHtml(); }catch(e){ console.error('renderHrDashboard',e); body.innerHTML='<div class="hs-none">Couldn’t load the HR Dashboard.</div>'; }
+}
+function hrDashHtml(){
   const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
   const today=new Date();today.setHours(0,0,0,0);
   const curM=today.getMonth(), nextM=(curM+1)%12;
@@ -14672,8 +15101,8 @@ function renderHrDashboard(){
     '</div>';
   }
 
-  body.innerHTML=
-    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:20px" id="hr-dash-grid">'+
+  return '<style>@media (max-width:760px){.hrd-grid{grid-template-columns:1fr!important}}</style>'+
+    '<div class="hrd-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:20px">'+
       cardHtml('🎂','Birthdays',bdays,'linear-gradient(90deg,#fdf2ec,#f9fafb)','bday')+
       cardHtml('🎊','APP Anniversaries',annivs,'linear-gradient(90deg,#eaf6f6,#f9fafb)','anniv')+
     '</div>'+
@@ -14691,10 +15120,6 @@ function renderHrDashboard(){
       ' &bull; birthdays/anniversaries show '+MONTHS[curM]+' and '+MONTHS[nextM]+
       (pvS('comp','view') ? '; raise eligibility shows '+MONTHS[curM]+' through '+MONTHS[(curM+RAISE_MONTHS_AHEAD)%12] : '')+
       ' &bull; active staff only</div>';
-
-  // Single-column on narrow viewports.
-  const grid=document.getElementById('hr-dash-grid');
-  if(grid && window.matchMedia('(max-width:760px)').matches){ grid.style.gridTemplateColumns='1fr'; }
 }
 
 // ══ PAYROLL PROCESSING ══════════════════════════════════════════
@@ -15208,7 +15633,7 @@ function renderHome() {
           '<div id="home-alertmore"></div>' +
           '<div class="hs-clear" id="home-allclear"><span class="hs-check" aria-hidden="true">✓</span><span><b>All done</b>Nothing needs your attention right now.</span></div>' +
         '</section>' +
-        '<section class="hs-card" style="--acc:#122B67" aria-labelledby="hs-ann-h"><div class="hs-h" id="hs-ann-h"><span class="hs-ic">📣</span> Latest Practice News and Updates' +
+        '<section class="hs-card" style="--acc:#122B67" aria-labelledby="hs-ann-h"><div class="hs-h" id="hs-ann-h"><span class="hs-ic">📣</span> Announcements <span id="hs-ann-new" style="margin-left:6px">' + (NEWS.items?newsNewPill():'') + '</span>' +
           '<button class="hs-link" onclick="showPage(\'announcements\',null)">View all →</button></div><div id="home-news">' + homeNewsHtml() + '</div></section>' +
         '</div>' +
     '</div>' +
@@ -15693,16 +16118,16 @@ const PV2_L={none:'Doesn’t see',view:'View only',manage:'Manage'};
 const PV2_SC=[['own','Their own'],['sup','Their supervisees'],['site','Their site'],['all','Everyone / all sites']];
 const PV2_CAT=[
  ['🏠 My Homebase',[
-  ['home','Home page & Needs your attention',['Their home page: Needs your attention, practice news, the calendar and their own numbers.','Change what shows on everyone’s home page (widgets and layout).'],['view','manage'],0],
+  ['home','Home page & Needs your attention',['Their home page: Needs your attention, announcements, the calendar and their own numbers.','Change what shows on everyone’s home page (widgets and layout).'],['view','manage'],0],
   ['cal','Practice calendar & events',['See events, open flyers, RSVP and comment, and see who’s going.','Add, edit, repeat, skip and delete events; add pictures and flyers; turn on RSVPs and reminders; read RSVP comments and download responses.'],['none','view','manage'],0],
-  ['news','News & announcements',['Read news on the home page and the Announcements page.','Post, edit, pin and remove news, including attachments.'],['none','view','manage'],0],
-  ['pnot','Practice notifications',['See practice notifications meant for them in Needs your attention.','Publish, schedule, edit and end practice notifications, and choose who sees them.'],['none','view','manage'],0],
+  ['news','Announcements',['Read news on the home page and the Announcements page.','Post, edit, pin and remove news, including attachments.'],['none','view','manage'],0],
+  ['pnot','Notifications',['See notifications meant for them in Needs your attention.','Publish, schedule, edit and end notifications, and choose who sees them.'],['none','view','manage'],0],
   ['snot','Notifications to individual people',['See notifications that were sent to people, with their status and replies.','Send a notification to a person from their Employee File, answer their questions, and mark it resolved or remove it.'],['none','view','manage'],1],
  ]],
  ['🩺 Clinical',[
   ['cap','Capacity Dashboard',['See hours, attainment, the goal-pace chart and KPIs.','Also change capacity goals, hire dates and tier reviews. (Clearing a pay period’s hours is under Payroll Processing.)'],['none','view','manage'],1],
   ['ip','Clinical Profile for Intake',['See clinical profiles: ages, identities, circumstances, specialties and new-client requests.','Edit someone’s clinical profile and new-client request for them.'],['none','view','manage'],1],
-  ['birds','Intake Client',['See openings, matches, team views and the request calendar.','Update clinicians’ openings and new-client requests from Intake Client.'],['none','view','manage'],1],
+  ['birds','Client Intake',['See openings, matches, team views and the request calendar.','Update clinicians’ openings and new-client requests from Client Intake.'],['none','view','manage'],1],
   ['dt','Discharge & Transfer',['See discharge and transfer requests and where each one stands.','Create, update, approve and close discharge and transfer requests.'],['none','view','manage'],1],
   ['paper','Paperwork & Templates · eCANS · Learning',['Open and download forms, templates, eCANS and Learning & Reference items.','Add, edit, organize and remove those items.'],['none','view','manage'],0],
   ['thrive','Therapy Thrive',['Open Therapy Thrive.','Change what Therapy Thrive shows.'],['none','view','manage'],0],
@@ -16914,48 +17339,208 @@ async function homeLoadPracticeAlerts(){
     el.innerHTML=items.map(function(a){ const L=saLevel(a.level);
       return '<div class="hs-alert '+L[2]+(a.level==='critical'?' crit':'')+'" data-crit="'+(a.level==='critical'?1:0)+'"><span class="hs-aic" aria-hidden="true">📣</span>'
         +'<div class="hs-atx"><div class="t">'+(a.level==='critical'?'<span class="hs-crit">Critical</span> ':a.level==='important'?'<span class="hs-imp">Important</span> ':'')+hesc(a.title)+'</div>'
-        +'<div class="hs-when">Practice notification'+(a.aud&&a.aud.type!=='all'?' · '+hesc(hbmAudText(a.aud)):'')+(a.end?' · until '+usDate(a.end):'')+'</div>'
+        +'<div class="hs-when">Notification'+(a.aud&&a.aud.type!=='all'?' · '+hesc(hbmAudText(a.aud)):'')+(a.end?' · until '+usDate(a.end):'')+'</div>'
         +(a.msg?'<div class="s">'+hesc(a.msg)+'</div>':'')+'</div>'+(a.link?'<a class="hs-abtn" href="'+hesc(a.link)+'" target="_blank" rel="noopener" style="text-decoration:none">Open ↗</a>':'')+'</div>'; }).join('');
   }catch(e){ console.error(e); }
 }
-// ── homepage + Announcements page: news ──
-function newsVisible(){ const t=hbmToday(); return (NEWS.items||[]).filter(function(n){ return (!n.date||n.date<=t)&&(!n.until||n.until>=t); })
-  .sort(function(a,b){ return (b.pinned?1:0)-(a.pinned?1:0)||String(b.date||'').localeCompare(String(a.date||'')); }); }
+// ── homepage + Announcements page: news (blog layout, Nov 30 2026 — option A) ──
+// Posts: kv app_news. Types: kv app_news_types {items:[{id,l}]} (Control Panel → News & announcements → Post types).
+// Read marks: newsReads/{staffId} = {sid, ids:{postId:ISO}, at} — each person's own; News Manage sees counts.
+// Latest = published in the last NEWS_LATEST_DAYS days (pinned posts stay until their take-down date);
+// older posts and posts past their take-down date move to the Archive (never deleted from view).
+var NEWS_LATEST_DAYS=60, NEWS_NEW_DAYS=14;
+var NTYPES={items:null}, NREAD={sid:null, ids:{}, loaded:false};
+var ANN={tab:'latest', q:'', from:'', to:'', type:'', unread:false};
+var NEWS_TYPE_DEFAULT=[{id:'gnm',l:'Good News Monday'},{id:'upd',l:'Practice update'},{id:'hr',l:'Benefits & HR'},{id:'ceu',l:'Training & CEU'},{id:'evt',l:'Events'}];
+async function newsTypesLoad(){ try{ const r=await window.storage.get('app_news_types'); const o=r&&r.value?JSON.parse(r.value):null; NTYPES.items=(o&&Array.isArray(o.items))?o.items:NEWS_TYPE_DEFAULT.slice(); }catch(e){ NTYPES.items=NTYPES.items||NEWS_TYPE_DEFAULT.slice(); } return NTYPES.items; }
+function newsTypeLab(id){ const t=(NTYPES.items||NEWS_TYPE_DEFAULT).find(function(x){ return x.id===id; }); return t?t.l:''; }
+function newsTypeTag(n){ const l=newsTypeLab(n.type); if(!l) return ''; return '<span class="an-tag'+(n.type==='gnm'?' gnm':'')+'">'+hesc(l)+'</span>'; }
+function newsDaysOld(n){ try{ return Math.round((new Date(hbmToday()+'T12:00')-new Date((n.date||hbmToday())+'T12:00'))/864e5); }catch(e){ return 0; } }
+function newsPublished(){ const t=hbmToday(); return (NEWS.items||[]).filter(function(n){ return !n.date||n.date<=t; }); }
+function newsIsArchived(n){ const t=hbmToday(); if(n.until&&n.until<t) return true; if(n.pinned) return false; return newsDaysOld(n)>NEWS_LATEST_DAYS; }
+function newsSort(a,b){ return (b.pinned?1:0)-(a.pinned?1:0)||String(b.date||'').localeCompare(String(a.date||''))||String(b.createdAt||'').localeCompare(String(a.createdAt||'')); }
+function newsVisible(){ return newsPublished().filter(function(n){ return !newsIsArchived(n); }).sort(newsSort); }
+function newsArchive(){ return newsPublished().filter(newsIsArchived).sort(function(a,b){ return String(b.date||'').localeCompare(String(a.date||'')); }); }
+// read marks
+function newsMySid(){ try{ const me=homeMe(); return (me&&me._id)||window.AUTH_STAFF_ID||null; }catch(e){ return window.AUTH_STAFF_ID||null; } }
+async function newsReadLoad(force){
+  const sid=newsMySid(); if(NREAD.loaded&&NREAD.sid===sid&&!force) return NREAD.ids;
+  NREAD.sid=sid; NREAD.ids={};
+  try{ if(sid&&window.newsReadStore){ const d=await window.newsReadStore.mine(sid); NREAD.ids=(d&&d.ids&&typeof d.ids==='object')?d.ids:{}; } }catch(e){ console.warn(e); }
+  NREAD.loaded=true; return NREAD.ids;
+}
+function newsIsRead(id){ return !!(NREAD.ids&&NREAD.ids[id]); }
+function newsIsNew(n){ return !newsIsRead(n.id)&&newsDaysOld(n)<=NEWS_NEW_DAYS; }
+function newsUnread(){ return newsVisible().filter(function(n){ return !newsIsRead(n.id); }); }
+async function newsReadSave(){ try{ if(!NREAD.sid||!window.newsReadStore) return false; return await window.newsReadStore.set(NREAD.sid,{sid:NREAD.sid,ids:NREAD.ids,at:new Date().toISOString()}); }catch(e){ console.warn(e); return false; } }
+async function newsMark(id,on){
+  try{ if(!NREAD.sid){ showToast('Sign in to keep track of what you’ve read'); return; }
+    if(on) NREAD.ids[id]=new Date().toISOString(); else delete NREAD.ids[id];
+    newsRepaint(); if(!(await newsReadSave())) showToast('⚠ Couldn’t save — check your connection');
+  }catch(e){ console.error('newsMark',e); } }
+async function newsMarkAll(){
+  try{ if(!NREAD.sid) return; const now=new Date().toISOString(); newsUnread().forEach(function(n){ NREAD.ids[n.id]=now; });
+    newsRepaint(); if(!(await newsReadSave())) showToast('⚠ Couldn’t save — check your connection'); else showToast('✓ All caught up');
+  }catch(e){ console.error('newsMarkAll',e); } }
+function newsRepaint(){ try{ const el=document.getElementById('home-news'); if(el) el.innerHTML=homeNewsHtml(); const h=document.getElementById('hs-ann-new'); if(h) h.innerHTML=newsNewPill(); }catch(e){}
+  try{ const pg=document.getElementById('page-announcements'); if(pg&&pg.classList.contains('active')) annPaint(); }catch(e){} }
+function newsNewPill(){ const n=newsUnread().length; return n?'<span class="an-newp">'+n+' unread</span>':''; }
+function newsReadBtn(n){ const r=newsIsRead(n.id), q=hesc(n.id);
+  return '<button class="an-rd'+(r?' done':'')+'" onclick="event.stopPropagation();newsMark(\''+q+'\','+(r?'false':'true')+')" title="'+(r?'Mark as unread':'Mark as read')+'">'+(r?'✓ Read':'Mark as read')+'</button>'; }
+function newsAttsHtml(n){ return (n.files||[]).length?'<div class="hcal-atts">'+n.files.map(function(f,i){ return '<button class="hcal-att" onclick="newsAttOpen(\''+hesc(n.id)+'\','+i+')" title="Open '+hesc(f.name)+'">'+hcalAttIcon(f.name)+' '+hesc(f.name)+'</button>'; }).join('')+'</div>':''; }
+// kept for older callers
 function newsCardHtml(n,full){
   return '<div class="hn-item'+(n.pinned?' pin':'')+'">'+(n.pinned?'<span class="hn-pin">Pinned</span>':'')+'<div class="hn-t">'+hesc(n.title)+'</div>'
     +'<div class="hn-d">'+(n.date?new Date(n.date+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'')+(n.by?' · '+hesc(n.by):'')+'</div>'
     +(n.body?'<div class="hn-b'+(full?' full':'')+'">'+hesc(n.body)+'</div>':'')
-    +(n.link?'<a class="hn-l" href="'+hesc(n.link)+'" target="_blank" rel="noopener">'+hesc(n.linkLabel||'Read more')+' ↗</a>':'')
-    +((n.files||[]).length?'<div class="hcal-atts">'+n.files.map(function(f,i){ return '<button class="hcal-att" onclick="newsAttOpen(\''+hesc(n.id)+'\','+i+')" title="Open '+hesc(f.name)+'">'+hcalAttIcon(f.name)+' '+hesc(f.name)+'</button>'; }).join('')+'</div>':'')+'</div>';
+    +(n.link?'<a class="hn-l" href="'+hesc(n.link)+'" target="_blank" rel="noopener">'+hesc(n.linkLabel||'Read more')+' ↗</a>':'')+newsAttsHtml(n)+'</div>';
 }
 async function newsAttOpen(nid,i){ try{ const n=(NEWS.items||[]).find(function(x){ return x.id===nid; }), f=n&&(n.files||[])[i]; if(!f) return;
   const u=window.fileStore?await window.fileStore.url(f.path):null; if(!u){ showToast('⚠ Could not open the file'); return; } window.open(u,'_blank','noopener'); }catch(e){ console.error(e); showToast('⚠ Could not open the file'); } }
+function newsCss(){ return '<style>'
+  +'.an-newp{display:inline-block;background:#F2A54B;color:#4a2c00;font-size:10px;font-weight:800;letter-spacing:.05em;border-radius:999px;padding:2px 7px;vertical-align:middle}'
+  +'.an-pinp{display:inline-block;background:#dff3f5;color:#0b4f56;font-size:10px;font-weight:800;border-radius:999px;padding:2px 7px}'
+  +'.an-tag{display:inline-block;font-size:11px;font-weight:700;border-radius:6px;padding:2px 7px;background:#eef1f8;color:#122B67}.an-tag.gnm{background:#fdf1e2;color:#8a5208}'
+  +'.an-rd{border:1px solid #d6dae3;background:#fff;border-radius:8px;padding:5px 10px;font:inherit;font-size:12px;font-weight:700;color:#122B67;cursor:pointer;white-space:nowrap}.an-rd:hover{border-color:#9aa5bd}'
+  +'.an-rd.done{color:#0b4f56;background:#eef8fa;border-color:#bfe6ea}'
+  +'.an-dot{width:9px;height:9px;border-radius:50%;background:#F2A54B;display:inline-block;flex:0 0 9px;margin-top:6px}.an-dot.off{background:transparent;border:1.5px solid #cbd5e1}'
+  +'.an-hrow{display:flex;gap:10px;padding:8px 0;border-top:1px solid #f1f3f7;align-items:flex-start;cursor:pointer}.an-hrow:first-child{border-top:0}.an-hrow:hover .an-ht{color:#18A9B6}'
+  +'.an-ht{font-size:13.5px;color:#1f2937;line-height:1.3}.an-hrow.unread .an-ht{font-weight:800}.an-hd{font-size:11.5px;color:#6b7280;margin-top:2px}'
+  +'.an-sub{font-size:12px;color:#6b7280;margin:-4px 0 8px}'
+  // page
+  +'.an-tabs{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}'
+  +'.an-chip{border:1px solid #d6dae3;background:#fff;border-radius:999px;padding:5px 12px;font:inherit;font-size:12.5px;font-weight:600;color:#374151;cursor:pointer}.an-chip.on{background:#122B67;border-color:#122B67;color:#fff}'
+  +'.an-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:10px 12px;margin-bottom:12px}'
+  +'.an-in{border:1px solid #d4dbe6;border-radius:8px;padding:7px 10px;font:inherit;font-size:13px;background:#fff;min-width:0;color:#1d2433}.an-in:focus{outline:2px solid #18A9B6;outline-offset:0}'
+  +'.an-bar label{font-size:12px;color:#6b7280;display:inline-flex;gap:5px;align-items:center}'
+  +'.an-post{display:grid;grid-template-columns:72px minmax(0,1fr);gap:14px;background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:16px;margin-bottom:12px;scroll-margin-top:110px}'
+  +'.an-post.unread{border-left:4px solid #F2A54B}.an-post.hl{box-shadow:0 0 0 3px rgba(24,169,182,.35)}@media (max-width:560px){.an-post{grid-template-columns:1fr}.an-date{display:none}}'
+  +'.an-date{text-align:center;border-radius:10px;background:#f2f5fb;padding:8px 4px;align-self:start}.an-date .m{font-size:11px;font-weight:800;color:#18A9B6;letter-spacing:.06em}.an-date .d{font-size:26px;font-weight:800;color:#122B67;line-height:1}.an-date .y{font-size:11px;color:#6b7280}'
+  +'.an-meta{font-size:12px;color:#6b7280;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.an-post h3{margin:4px 0;font-size:17px;color:#122B67}'
+  +'.an-body{margin-top:6px;line-height:1.55;color:#374151;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}.an-link{display:inline-block;margin-top:8px;font-size:13px;font-weight:700;color:#18A9B6}'
+  +'.an-foot{display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:8px;flex-wrap:wrap;font-size:12px;color:#6b7280}'
+  +'.an-month{font-size:12px;font-weight:800;color:#6b7280;letter-spacing:.06em;text-transform:uppercase;margin:16px 0 8px;display:flex;align-items:center;gap:8px}.an-month:after{content:"";flex:1;height:1px;background:#e5e7eb}'
+  +'.an-empty{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:30px;text-align:center;color:#6b7280}'
+  +'</style>'; }
+// My Homebase card body (#home-news)
 function homeNewsHtml(){
-  if(NEWS.items===null){ const legacy=CONFIG.announcements||[]; if(legacy.length) return announcementsHtml(); return '<div class="hs-none">Loading…</div>'; }
-  const v=newsVisible(); return v.length?v.slice(0,4).map(function(n){ return newsCardHtml(n,false); }).join(''):'<div class="hs-none">No news yet.</div>';
+  try{
+    if(NEWS.items===null){ const legacy=CONFIG.announcements||[]; if(legacy.length) return announcementsHtml(); return '<div class="hs-none">Loading…</div>'; }
+    const v=newsVisible().slice(0,4);
+    return newsCss()+'<div class="an-sub">Good News Mondays and practice-wide updates</div>'
+      +(v.length?v.map(function(n){ const u=!newsIsRead(n.id);
+        return '<div class="an-hrow'+(u?' unread':'')+'" onclick="annOpen(\''+hesc(n.id)+'\')"><span class="an-dot'+(u?'':' off')+'" aria-hidden="true"></span><div style="flex:1;min-width:0">'
+          +'<div class="an-ht">'+(n.pinned?'📌 ':'')+hesc(n.title)+'</div><div class="an-hd">'+(n.date?usDate(n.date):'')+(newsTypeLab(n.type)?' · '+hesc(newsTypeLab(n.type)):'')+(u?' · <b style="color:#8a5208">unread</b>':'')+'</div></div>'
+          +(u?newsReadBtn(n):'')+'</div>'; }).join(''):'<div class="hs-none">No announcements yet.</div>');
+  }catch(e){ console.error('homeNewsHtml',e); return '<div class="hs-none">Couldn’t load announcements.</div>'; }
 }
 async function homeLoadNews(){
-  await hbmLoad('app_news',NEWS);
-  const el=document.getElementById('home-news'); if(el) el.innerHTML=homeNewsHtml();
+  try{ await Promise.all([hbmLoad('app_news',NEWS),newsTypesLoad(),newsReadLoad()]); }catch(e){}
+  newsRepaint();
 }
+// Open the Announcements page at one post
+function annOpen(id){ try{ ANN.tab='latest'; const n=(NEWS.items||[]).find(function(x){ return x.id===id; }); if(n&&newsIsArchived(n)) ANN.tab='archive'; ANN.q='';ANN.from='';ANN.to='';ANN.type='';ANN.unread=false; ANN.focus=id;
+  showPage('announcements',null); }catch(e){ console.error(e); } }
 async function renderAnnouncements(){
   const el=document.getElementById('ann-body'); if(!el) return;
   el.innerHTML='<div class="hs-none">Loading…</div>';
-  await hbmLoad('app_news',NEWS);
-  const v=newsVisible();
-  el.innerHTML=(hbmCanContent()?'<div style="text-align:right;margin-bottom:10px"><button class="btn btn-secondary" style="font-size:12.5px" onclick="hbmGo(\'news\')">Manage news &amp; announcements →</button></div>':'')
-    +(v.length?v.map(function(n){ return '<div class="hn-card">'+newsCardHtml(n,true)+'</div>'; }).join(''):'<div class="hs-none" style="text-align:center;padding:30px">No announcements yet.</div>');
+  try{ await Promise.all([hbmLoad('app_news',NEWS),newsTypesLoad(),newsReadLoad()]); }catch(e){}
+  annPaint();
+  try{ if(ANN.focus){ const t=document.getElementById('an-p-'+ANN.focus); ANN.focus=null; if(t){ t.scrollIntoView({block:'start'}); t.classList.add('hl'); setTimeout(function(){ t.classList.remove('hl'); },2000); } } }catch(e){}
 }
+function annSet(k,v){ ANN[k]=v; annPaint(); if(k==='q'){ const i=document.getElementById('an-q'); if(i){ i.focus(); i.setSelectionRange(String(v).length,String(v).length); } } }
+function annClear(){ ANN.q='';ANN.from='';ANN.to='';ANN.type='';ANN.unread=false; annPaint(); }
+function annFiltered(list){ const q=ANN.q.trim().toLowerCase();
+  return list.filter(function(n){
+    if(q&&String((n.title||'')+' '+(n.body||'')+' '+newsTypeLab(n.type)+' '+(n.by||'')+' '+(n.files||[]).map(function(f){ return f.name; }).join(' ')).toLowerCase().indexOf(q)<0) return false;
+    if(ANN.from&&String(n.date||'')<ANN.from) return false; if(ANN.to&&String(n.date||'')>ANN.to) return false;
+    if(ANN.type&&n.type!==ANN.type) return false; if(ANN.unread&&newsIsRead(n.id)) return false; return true; }); }
+function annPostHtml(n){
+  const u=!newsIsRead(n.id), d=n.date?new Date(n.date+'T12:00'):null;
+  return '<article class="an-post'+(u?' unread':'')+'" id="an-p-'+hesc(n.id)+'">'
+    +'<div class="an-date">'+(d?'<div class="m">'+d.toLocaleDateString('en-US',{month:'short'}).toUpperCase()+'</div><div class="d">'+d.getDate()+'</div><div class="y">'+d.getFullYear()+'</div>':'')+'</div>'
+    +'<div style="min-width:0"><div class="an-meta">'+(newsIsNew(n)?'<span class="an-newp">NEW</span>':'')+(n.pinned?'<span class="an-pinp">📌 Pinned</span>':'')+newsTypeTag(n)
+      +'<span>'+(d?d.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'}):'')+(n.by?' · '+hesc(n.by):'')+'</span></div>'
+    +'<h3>'+hesc(n.title)+'</h3>'+(n.body?'<div class="an-body">'+hesc(n.body)+'</div>':'')
+    +(n.link?'<a class="an-link" href="'+hesc(n.link)+'" target="_blank" rel="noopener">'+hesc(n.linkLabel||'Read more')+' ↗</a>':'')+newsAttsHtml(n)
+    +'<div class="an-foot"><span>'+(u?'You haven’t read this yet':'Read '+(NREAD.ids[n.id]?usDate(String(NREAD.ids[n.id]).slice(0,10)):''))+'</span>'+newsReadBtn(n)+'</div></div></article>';
+}
+function annPaint(){
+  const el=document.getElementById('ann-body'); if(!el) return;
+  try{
+    const latest=newsVisible(), arch=newsArchive(), base=ANN.tab==='archive'?arch:latest, list=annFiltered(base), un=newsUnread().length, any=ANN.q||ANN.from||ANN.to||ANN.type||ANN.unread;
+    const types=(NTYPES.items||[]).filter(function(t){ return (NEWS.items||[]).some(function(n){ return n.type===t.id; }); });
+    let lastM='', posts=list.map(function(n){ const m=String(n.date||'').slice(0,7); let h='';
+      if(ANN.tab==='archive'&&m&&m!==lastM) h='<div class="an-month">'+new Date(m+'-15T12:00').toLocaleDateString('en-US',{month:'long',year:'numeric'})+'</div>'; lastM=m; return h+annPostHtml(n); }).join('');
+    el.innerHTML=newsCss()
+      +(hbmCanContent()?'<div style="text-align:right;margin-bottom:10px"><button class="btn btn-secondary" style="font-size:12.5px" onclick="hbmGo(\'news\')">Manage announcements →</button></div>':'')
+      +'<div class="an-tabs"><button class="an-chip'+(ANN.tab==='latest'?' on':'')+'" onclick="annSet(\'tab\',\'latest\')">Latest · '+latest.length+'</button>'
+        +'<button class="an-chip'+(ANN.tab==='archive'?' on':'')+'" onclick="annSet(\'tab\',\'archive\')">🗄 Archive · '+arch.length+'</button>'
+        +'<span style="margin-left:auto;font-size:12.5px;color:#6b7280">'+(un?un+' unread':'All caught up ✓')+'</span>'+(un?'<button class="an-rd" onclick="newsMarkAll()">Mark all as read</button>':'')+'</div>'
+      +'<div class="an-bar"><input id="an-q" class="an-in" type="search" style="flex:1 1 220px" placeholder="🔍 Search announcements…" value="'+hesc(ANN.q)+'" oninput="annSet(\'q\',this.value)" aria-label="Search announcements">'
+        +'<label>From <input type="date" class="an-in" value="'+hesc(ANN.from)+'" onchange="annSet(\'from\',this.value)"></label>'
+        +'<label>To <input type="date" class="an-in" value="'+hesc(ANN.to)+'" onchange="annSet(\'to\',this.value)"></label>'
+        +(types.length?'<select class="an-in" aria-label="Type" onchange="annSet(\'type\',this.value)"><option value="">All types</option>'+types.map(function(t){ return '<option value="'+hesc(t.id)+'"'+(ANN.type===t.id?' selected':'')+'>'+hesc(t.l)+'</option>'; }).join('')+'</select>':'')
+        +'<button class="an-chip'+(ANN.unread?' on':'')+'" aria-pressed="'+ANN.unread+'" onclick="annSet(\'unread\','+(!ANN.unread)+')">Unread only</button>'
+        +(any?'<button class="an-chip" onclick="annClear()">Clear</button>':'')+'</div>'
+      +(ANN.tab==='archive'&&!any?'<div style="font-size:12.5px;color:#6b7280;margin:-4px 0 8px">Posts older than '+NEWS_LATEST_DAYS+' days, or past their take-down date.</div>':'')
+      +(posts||'<div class="an-empty">'+(any?'Nothing matches. Try other words or dates'+(ANN.tab==='latest'&&arch.length?', or look in the Archive':'')+'.':(ANN.tab==='archive'?'Nothing in the archive yet.':'No announcements yet.'))+'</div>');
+  }catch(e){ console.error('annPaint',e); el.innerHTML='<div class="hs-none">Couldn’t load announcements.</div>'; }
+}
+// ── Control Panel → News & announcements: read counts + post types (Nov 30 2026) ──
+var NREADS_ALL=null;
+async function newsReadsAllLoad(){ try{ NREADS_ALL=window.newsReadStore?(await window.newsReadStore.all())||[]:[]; }catch(e){ NREADS_ALL=[]; } return NREADS_ALL; }
+function newsActiveStaff(){ try{ return (STAFF||[]).filter(function(s){ return normStatus(s['Employee Status'])!=='Terminated'; }); }catch(e){ return []; } }
+function newsReadStats(id){ const act=newsActiveStaff(), by={}; (NREADS_ALL||[]).forEach(function(d){ if(d&&d.ids&&d.ids[id]) by[d.sid||d.__id]=d.ids[id]; });
+  const read=act.filter(function(s){ return by[s._id]; }); return {read:read, unread:act.filter(function(s){ return !by[s._id]; }), total:act.length, at:by}; }
+function newsReadsBtn(n){ if(NREADS_ALL===null) return ''; const st=newsReadStats(n.id), pc=st.total?Math.round(st.read.length/st.total*100):0;
+  return '<button class="btn btn-secondary hbm-b" title="Who has read this" onclick="newsReadsShow(\''+hesc(n.id)+'\')">📖 '+st.read.length+' of '+st.total+' read</button>'; }
+function newsReadsShow(id){
+  try{ const n=(NEWS.items||[]).find(function(x){ return x.id===id; }); if(!n) return; const st=newsReadStats(id);
+    const nm=function(s){ return hesc(s['Clinician']||s._id); };
+    const col=function(h,arr,when){ return '<div style="min-width:0"><div style="font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#6b7280;margin-bottom:6px">'+h+' · '+arr.length+'</div>'
+      +'<div style="max-height:320px;overflow:auto;border:1px solid #eef0f4;border-radius:8px;padding:4px 10px">'+(arr.length?arr.slice().sort(function(a,b){ return String(a['Clinician']||'').localeCompare(String(b['Clinician']||'')); }).map(function(s){
+        return '<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid #f5f6f8;font-size:13px"><span>'+nm(s)+'</span>'+(when&&st.at[s._id]?'<span style="color:#6b7280;font-size:12px">'+usDate(String(st.at[s._id]).slice(0,10))+'</span>':'')+'</div>'; }).join(''):'<div style="color:#9ca3af;font-size:12.5px;padding:6px 0">Nobody</div>')+'</div></div>'; };
+    hbmModal('📖 '+hesc(n.title),'<div style="font-size:13px;color:#4b5563;margin-bottom:10px">'+st.read.length+' of '+st.total+' active staff have marked this read.</div>'
+      +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">'+col('Haven’t read',st.unread,false)+col('Read',st.read,true)+'</div>',"hbmClose()",'Done');
+  }catch(e){ console.error('newsReadsShow',e); } }
+// Post types (kv app_news_types). Ids stay fixed, so renaming a type keeps its posts.
+var NTYPE_DRAFT=null;
+function newsTypesHtml(){
+  const d=NTYPE_DRAFT||(NTYPES.items||NEWS_TYPE_DEFAULT).map(function(t){ return {id:t.id,l:t.l}; }); NTYPE_DRAFT=d;
+  const used=function(id){ return (NEWS.items||[]).filter(function(n){ return n.type===id; }).length; };
+  return '<details class="hbm-types" style="background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:10px 14px;margin:0 0 12px"'+(NTYPE_DRAFT.__open?' open':'')+' ontoggle="NTYPE_DRAFT&&(NTYPE_DRAFT.__open=this.open)">'
+    +'<summary style="cursor:pointer;font-weight:800;color:#122B67">🏷 Post types <span style="font-weight:500;color:#6b7280;font-size:12.5px">· '+d.length+' · staff can filter the Announcements page by these</span></summary>'
+    +'<div style="margin-top:10px">'+d.map(function(t,i){ const u=used(t.id);
+      return '<div style="display:flex;gap:6px;align-items:center;padding:4px 0"><input style="'+HBM_F+';flex:1" maxlength="40" value="'+hesc(t.l)+'" aria-label="Type name" oninput="NTYPE_DRAFT['+i+'].l=this.value">'
+        +'<span style="font-size:11.5px;color:#6b7280;min-width:64px;text-align:right">'+u+' post'+(u===1?'':'s')+'</span>'
+        +'<button class="btn btn-secondary hbm-b" onclick="newsTypeMove('+i+',-1)"'+(i===0?' disabled':'')+' aria-label="Move up">↑</button><button class="btn btn-secondary hbm-b" onclick="newsTypeMove('+i+',1)"'+(i===d.length-1?' disabled':'')+' aria-label="Move down">↓</button>'
+        +'<button class="btn btn-secondary hbm-b del" onclick="newsTypeDel('+i+')">Delete</button></div>'; }).join('')
+    +'<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn btn-secondary" style="font-size:12.5px" onclick="newsTypeAdd()">+ Add a type</button><button class="btn btn-primary" style="font-size:12.5px" onclick="newsTypesSave()">Save types</button>'
+    +'<span style="font-size:11.5px;color:#9ca3af;align-self:center">Renaming keeps its posts. Deleting a type leaves its posts without a type.</span></div></div></details>';
+}
+function newsTypePaint(){ try{ const el=document.querySelector('.hbm-types'); if(!el) return; const w=document.createElement('div'); NTYPE_DRAFT.__open=true; w.innerHTML=newsTypesHtml(); el.replaceWith(w.firstChild); }catch(e){ console.error(e); } }
+function newsTypeMove(i,dir){ const d=NTYPE_DRAFT, j=i+dir; if(!d||j<0||j>=d.length) return; const t=d[i]; d[i]=d[j]; d[j]=t; newsTypePaint(); }
+function newsTypeDel(i){ const d=NTYPE_DRAFT; if(!d||!d[i]) return; const u=(NEWS.items||[]).filter(function(n){ return n.type===d[i].id; }).length;
+  if(u&&!confirm('Delete the type “'+d[i].l+'”? Its '+u+' post'+(u===1?'':'s')+' will have no type.')) return; d.splice(i,1); newsTypePaint(); }
+function newsTypeAdd(){ NTYPE_DRAFT.push({id:'t'+Date.now().toString(36),l:''}); newsTypePaint(); setTimeout(function(){ const ins=document.querySelectorAll('.hbm-types input'); if(ins.length) ins[ins.length-1].focus(); },30); }
+async function newsTypesSave(){
+  try{ const items=[], seen={};
+    for(let i=0;i<NTYPE_DRAFT.length;i++){ const t=NTYPE_DRAFT[i], l=String(t.l||'').replace(/\s+/g,' ').trim().slice(0,40); if(!l) continue;
+      if(seen[l.toLowerCase()]){ showToast('⚠ “'+l+'” is listed twice'); return; } seen[l.toLowerCase()]=1; items.push({id:t.id,l:l}); }
+    NTYPES.items=items; if(!(await hbmSave('app_news_types',NTYPES))){ showToast('⚠ Could not save — check your access'); return; }
+    NTYPE_DRAFT=null; showToast('🏷 Post types saved'); hbmRefresh();
+  }catch(e){ console.error('newsTypesSave',e); showToast('⚠ Could not save the types'); } }
 // ══ the page ══
-function hbmSections(){ try{ if(pvOn()) return pvHbmSections(); }catch(e){ return []; } const s=[]; try{ if(isAdminView()) s.push(['groups','👪 Group control panel'],['mtgset','🕒 Meeting & admin time settings'],['hrgoal','🎯 Clinical hours goal'],['ipq','🗂 Clinical profile questions']); }catch(e){} if(hbmCanContent()){ s.push(['alerts','🔔 Practice notifications'],['news','📣 News & announcements'],['events','📅 Events calendar'],['locations','📍 Locations']); } try{ if(hbCan('manage-offices')) s.push(['offices','🚪 Office settings']); }catch(e){} if(hbmCanRoles()){ s.push(['perm2','🔐 Roles & permissions']); s.push(['roles','🗂 Current roles (in effect now)']); } try{ if(isSuperAdminView()) s.push(['sugg','📬 Suggestions']); }catch(e){} try{ if(isAdminView()) s.push(['bulk','📂 Bulk record upload']); }catch(e){} try{ if(isSuperAdminView()) s.push(['docs','✍️ Documents & sign-offs'],['ins','🏥 Insurance Catalogue'],['ben','🩺 Benefits & premiums'],['payset','💵 Payroll Settings']); }catch(e){} return s; }
+function hbmSections(){ try{ if(pvOn()) return pvHbmSections(); }catch(e){ return []; } const s=[]; try{ if(isAdminView()) s.push(['groups','👪 Group control panel'],['mtgset','🕒 Meeting & admin time settings'],['hrgoal','🎯 Clinical hours goal'],['ipq','🗂 Clinical profile questions']); }catch(e){} if(hbmCanContent()){ s.push(['alerts','🔔 Notifications'],['news','📣 Announcements'],['events','📅 Events calendar'],['locations','📍 Locations']); } try{ if(hbCan('manage-offices')) s.push(['offices','🚪 Office settings']); }catch(e){} if(hbmCanRoles()){ s.push(['perm2','🔐 Roles & permissions'],['rt','🏷 Roles & job titles']); s.push(['roles','🗂 Current roles (in effect now)']); } try{ if(isSuperAdminView()) s.push(['sugg','📬 Suggestions']); }catch(e){} try{ if(isAdminView()) s.push(['bulk','📂 Bulk record upload']); }catch(e){} try{ if(isSuperAdminView()) s.push(['docs','✍️ Documents & sign-offs'],['ins','🏥 Insurance Catalogue'],['ben','🩺 Benefits & premiums'],['payset','💵 Payroll Settings']); }catch(e){} return s; }
 // New permissions: one area per Homebase Control Panel section (Nov 18 2026)
 function pvHbmSections(){ const s=[], C=function(k,l){ return pvCan(k,l||'manage'); };
   if(C('mtg')) s.push(['groups','👪 Group control panel'],['mtgset','🕒 Meeting & admin time settings']);
   if(C('rc')) s.push(['hrgoal','🎯 Clinical hours goal']);
   if(C('ip')||C('birds')||pvIsSA()) s.push(['ipq','🗂 Clinical profile questions']);
-  if(C('pnot')) s.push(['alerts','🔔 Practice notifications']); if(C('news')) s.push(['news','📣 News & announcements']); if(C('cal')) s.push(['events','📅 Events calendar']);
+  if(C('pnot')) s.push(['alerts','🔔 Notifications']); if(C('news')) s.push(['news','📣 Announcements']); if(C('cal')) s.push(['events','📅 Events calendar']);
   if(C('loc')) s.push(['locations','📍 Locations']); if(C('obs')) s.push(['offices','🚪 Office settings']);
-  if(C('perm','view')) s.push(['perm2','🔐 Roles & permissions']); if(pvIsSA()) s.push(['roles','🗂 Access levels (old system)']);
+  if(C('perm','view')) s.push(['perm2','🔐 Roles & permissions']); if(C('perm')||pvIsSA()) s.push(['rt','🏷 Roles & job titles']); if(pvIsSA()) s.push(['roles','🗂 Access levels (old system)']);
   if(C('sugg','view')) s.push(['sugg','📬 Suggestions']); if(C('bulk')) s.push(['bulk','📂 Bulk record upload']); if(C('hbm')) s.push(['docs','✍️ Documents & sign-offs']);
   if(C('ins')) s.push(['ins','🏥 Insurance Catalogue']); if(C('ben')) s.push(['ben','🩺 Benefits & premiums']); if(C('pset')) s.push(['payset','💵 Payroll Settings']);
   return s; }
@@ -16963,7 +17548,7 @@ function hbmShell(body){
   const secs=hbmSections(); if(!secs.length){ body.innerHTML='<div style="padding:24px;text-align:center;color:#9a6212">🔒 Homebase Control Panel is for Admins.</div>'; return null; }
   if(!HBM.sec||!secs.some(function(x){ return x[0]===HBM.sec; })) HBM.sec=secs[0][0];
   // Side navigation (Nov 2026): sections grouped down the left instead of rows of tabs across the top.
-  const GROUPS=[['Communication',['alerts','news','events']],['Sites & offices',['locations','offices']],['Groups & meetings',['groups','mtgset']],['Insights & goals',['hrgoal']],['Intake',['ipq']],['People & access',['perm2','roles']],['Feedback',['sugg']],['Records',['docs','bulk']],['Billing & payroll',['ins','ben','payset']]];
+  const GROUPS=[['Communication',['alerts','news','events']],['Sites & offices',['locations','offices']],['Groups & meetings',['groups','mtgset']],['Insights & goals',['hrgoal']],['Intake',['ipq']],['People & access',['perm2','rt','roles']],['Feedback',['sugg']],['Records',['docs','bulk']],['Billing & payroll',['ins','ben','payset']]];
   const by={}; secs.forEach(function(x){ by[x[0]]=x[1]; });
   const item=function(k){ const lab=by[k]; const m=String(lab).match(/^(\S+)\s+(.*)$/)||[0,'',lab];
     return '<button class="hbm-nl'+(HBM.sec===k?' on':'')+'" aria-current="'+(HBM.sec===k?'page':'false')+'" onclick="hbmGoSec(\''+k+'\')"><span class="ic" aria-hidden="true">'+m[1]+'</span><span>'+hesc(m[2])+'</span></button>'; };
@@ -16989,6 +17574,30 @@ function hbmGoSec(k){
     const m=document.querySelector('.hbm-content'); if(m&&m.getBoundingClientRect().top<0) m.scrollIntoView({block:'start'});
   }catch(e){ console.error(e); }
 }
+// ── Pop-ups keep what you typed (Nov 30 2026) ──
+// A click on the dim backdrop used to close any pop-up (posts, handbook documents, events…) and lose the typing.
+// Now, once you've typed or changed anything in a pop-up, a backdrop click is ignored: the box gives a small shake and a
+// reminder to use Cancel or Save. Untouched pop-ups still close on an outside click. Works for every overlay
+// (.modal-overlay and full-screen fixed overlays), because it listens on the whole page in the capture phase.
+(function(){
+  try{
+    const SEL='.modal-overlay,[style*="position: fixed"],[style*="position:fixed"]';
+    const isBackdrop=function(el){ try{ if(!el||el.nodeType!==1||!el.children.length) return false; if(el.classList.contains('modal-overlay')) return true;
+      if(getComputedStyle(el).position!=='fixed') return false; const r=el.getBoundingClientRect(); return r.width>=window.innerWidth*0.9&&r.height>=window.innerHeight*0.9; }catch(e){ return false; } };
+    const mark=function(e){ try{ const t=e.target; if(!t||!t.closest||!t.closest(SEL)) return;
+      if(!/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)&&!t.isContentEditable) return;
+      if(t.type==='search') return;                                        // a search box inside a pop-up isn't work to lose
+      let el=t; while(el&&el.parentElement&&!isBackdrop(el.parentElement)) el=el.parentElement;
+      if(el&&el.parentElement) el.setAttribute('data-hb-dirty','1'); }catch(err){} };
+    document.addEventListener('input',mark,true); document.addEventListener('change',mark,true);
+    document.addEventListener('click',function(e){ try{ const t=e.target; if(!isBackdrop(t)) return;
+      const box=t.querySelector(':scope > [data-hb-dirty]'); if(!box) return;
+      e.stopImmediatePropagation(); e.preventDefault();
+      try{ box.animate([{transform:'translateX(0)'},{transform:'translateX(-8px)'},{transform:'translateX(8px)'},{transform:'translateX(-5px)'},{transform:'translateX(0)'}],{duration:280}); }catch(err){}
+      if(typeof showToast==='function') showToast('✋ You have unsaved changes — use Save, or Cancel to close');
+    }catch(err){} },true);
+  }catch(e){ console.error('modal guard',e); }
+})();
 function hbmModal(title,inner,onSave,saveLabel){
   let m=document.getElementById('hbm-modal');
   if(!m){ m=document.createElement('div'); m.id='hbm-modal'; m.className='modal-overlay'; m.style.zIndex='400'; m.onclick=function(ev){ if(ev.target===m) m.classList.remove('open'); }; document.body.appendChild(m); }
@@ -17007,7 +17616,7 @@ async function hbmRenderAlerts(el){
   if(!document.getElementById('hbm-sec')) return;
   const order={active:0,scheduled:1,ended:2};
   const list=items.slice().sort(function(a,b){ return order[hbmStatus(a)]-order[hbmStatus(b)]||String(b.start||'').localeCompare(String(a.start||'')); });
-  let h='<div class="hbm-head"><div><b>Practice notifications</b><div class="hbm-sub">Show at the top of <b>Needs your attention</b> for everyone they’re aimed at, from the start date until the end date. Critical ones are red and pinned.</div></div><button class="btn btn-primary" onclick="hbmAlertEdit()">+ New practice notification</button></div>';
+  let h='<div class="hbm-head"><div><b>Notifications</b><div class="hbm-sub">Show at the top of <b>Needs your attention</b> for everyone they’re aimed at, from the start date until the end date. Critical ones are red and pinned.</div></div><button class="btn btn-primary" onclick="hbmAlertEdit()">+ New notification</button></div>';
   h+=list.length?'<div class="hbm-list">'+list.map(function(a){ const st=hbmStatus(a), L=saLevel(a.level);
     return '<div class="hbm-row '+st+'"><span class="sa-tag '+L[2]+'">'+L[1]+'</span><div class="hbm-main"><div class="hbm-t">'+hesc(a.title)+'</div>'
       +'<div class="hbm-m">'+hesc(hbmAudText(a.aud))+' ('+hbmAudCount(a.aud)+' people) · '+(a.start?usDate(a.start):'now')+' → '+(a.end?usDate(a.end):'no end date')+'</div>'
@@ -17015,7 +17624,7 @@ async function hbmRenderAlerts(el){
       +'<button class="btn btn-secondary hbm-b" onclick="hbmAlertEdit(\''+hesc(a.id)+'\')">Edit</button>'
       +(st!=='ended'?'<button class="btn btn-secondary hbm-b" onclick="hbmAlertEnd(\''+hesc(a.id)+'\')">End now</button>':'')
       +'<button class="btn btn-secondary hbm-b del" onclick="hbmAlertDel(\''+hesc(a.id)+'\')">Delete</button></div>'; }).join('')+'</div>'
-    :'<div class="hbm-empty">No practice notifications yet.</div>';
+    :'<div class="hbm-empty">No notifications yet.</div>';
   if(indiv!==null){
     const byId={}; (STAFF||[]).forEach(function(s){ byId[s._id]=s; });
     h+='<div class="hbm-head" style="margin-top:22px"><div><b>Notifications sent to individuals</b><div class="hbm-sub">Open notifications sent from an Employee File (they stay until the person marks them done). Issue new ones from the person’s Employee File → ⚙ Admin actions.</div></div></div>'
@@ -17031,7 +17640,7 @@ function hbmAlertEdit(id){
   const v=a||{title:'',msg:'',level:'important',aud:{type:'all',teams:[],groups:[]},start:hbmToday(),end:'',link:''};
   const teams=locOpenCodes().concat(((v.aud||{}).teams||[]).filter(function(t){ return !siteIsOpen(t); })), aud=v.aud||{type:'all'};
   const ck=function(name,val,label,on){ return '<label class="hbm-ck"><input type="checkbox" name="'+name+'" value="'+hesc(val)+'"'+(on?' checked':'')+'> '+hesc(label)+'</label>'; };
-  hbmModal(a?'Edit practice notification':'New practice notification','<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">'
+  hbmModal(a?'Edit notification':'New notification','<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">'
     +hbmL('Title *','<input id="pa-title" style="'+HBM_F+'" value="'+hesc(v.title)+'" placeholder="e.g. Office closed Friday for maintenance">',true)
     +hbmL('Details (optional)','<textarea id="pa-msg" rows="3" style="'+HBM_F+';resize:vertical">'+hesc(v.msg||'')+'</textarea>',true)
     +hbmL('Level','<select id="pa-level" style="'+HBM_F+'">'+SA_LEVELS.map(function(x){ return '<option value="'+x[0]+'"'+(v.level===x[0]?' selected':'')+'>'+x[1]+'</option>'; }).join('')+'</select>')
@@ -17066,20 +17675,21 @@ async function hbmAlertSave(id){
 }
 async function hbmAlertEnd(id){ await hbmLoad('app_practice_alerts',PALERTS); const a=PALERTS.items.find(function(x){ return x.id===id; }); if(!a) return;
   const y=new Date(); y.setDate(y.getDate()-1); a.end=hcalIso(y); if(a.start>a.end) a.start=a.end; if(!(await hbmSave('app_practice_alerts',PALERTS))){ showToast('⚠ Could not save'); return; } showToast('Alert ended'); hbmRefresh(); }
-async function hbmAlertDel(id){ if(!confirm('Delete this practice notification? It disappears for everyone.')) return; await hbmLoad('app_practice_alerts',PALERTS);
+async function hbmAlertDel(id){ if(!confirm('Delete this notification? It disappears for everyone.')) return; await hbmLoad('app_practice_alerts',PALERTS);
   PALERTS.items=PALERTS.items.filter(function(x){ return x.id!==id; }); if(!(await hbmSave('app_practice_alerts',PALERTS))){ showToast('⚠ Could not delete'); return; } hbmRefresh(); }
 // ── News & announcements ──
 async function hbmRenderNews(el){
   el.innerHTML='<div class="hs-none">Loading…</div>';
-  const items=await hbmLoad('app_news',NEWS); if(!document.getElementById('hbm-sec')) return;
-  const t=hbmToday(), st=function(n){ return n.date&&n.date>t?'scheduled':n.until&&n.until<t?'ended':'active'; };
+  const items=await hbmLoad('app_news',NEWS); try{ await newsTypesLoad(); if(NREADS_ALL===null) newsReadsAllLoad().then(function(){ if(document.getElementById('hbm-sec')&&HBM.sec==='news') hbmRefresh(); }); }catch(e){} if(!document.getElementById('hbm-sec')) return;
+  const t=hbmToday(), st=function(n){ return n.date&&n.date>t?'scheduled':newsIsArchived(n)?'ended':'active'; };
   const list=items.slice().sort(function(a,b){ return (b.pinned?1:0)-(a.pinned?1:0)||String(b.date||'').localeCompare(String(a.date||'')); });
-  el.innerHTML='<div class="hbm-head"><div><b>News &amp; announcements</b><div class="hbm-sub">The newest four show in <b>Latest Practice News and Updates</b> on My Homebase; all of them on the Announcements page.</div></div><button class="btn btn-primary" onclick="hbmNewsEdit()">+ New post</button></div>'
+  el.innerHTML='<div class="hbm-head"><div><b>Announcements</b><div class="hbm-sub">The newest four show in <b>📣 Announcements</b> on My Homebase; all of them on the Announcements page. After '+NEWS_LATEST_DAYS+' days (or the take-down date) a post moves to the Archive — it doesn’t disappear. Pinned posts stay in Latest until their take-down date.</div></div><button class="btn btn-primary" onclick="hbmNewsEdit()">+ New post</button></div>'
+    +newsTypesHtml()
     +(list.length?'<div class="hbm-list">'+list.map(function(n){ const s=st(n);
-      return '<div class="hbm-row '+s+'"><div class="hbm-main"><div class="hbm-t">'+(n.pinned?'📌 ':'')+hesc(n.title)+'</div><div class="hbm-m">'+(n.date?usDate(n.date):'')+(n.until?' → '+usDate(n.until):'')+(n.by?' · '+hesc(n.by):'')+(n.link?' · has link':'')+((n.files||[]).length?' · 📎 '+n.files.length+' attachment'+(n.files.length>1?'s':''):'')+'</div>'
+      return '<div class="hbm-row '+s+'"><div class="hbm-main"><div class="hbm-t">'+(n.pinned?'📌 ':'')+hesc(n.title)+'</div><div class="hbm-m">'+(newsTypeLab(n.type)?newsTypeTag(n)+' ':'')+(n.date?usDate(n.date):'')+(n.until?' → '+usDate(n.until):'')+(n.by?' · '+hesc(n.by):'')+(n.link?' · has link':'')+((n.files||[]).length?' · 📎 '+n.files.length+' attachment'+(n.files.length>1?'s':''):'')+'</div>'
         +(n.body?'<div class="hbm-d">'+hesc(String(n.body).slice(0,180))+(String(n.body).length>180?'…':'')+'</div>':'')+'</div>'
 
-        +'<span class="hbm-st '+s+'">'+({active:'Live',scheduled:'Scheduled',ended:'Expired'})[s]+'</span>'
+        +'<span class="hbm-st '+s+'">'+({active:'Live',scheduled:'Scheduled',ended:'Archived'})[s]+'</span>'+(s!=='scheduled'?newsReadsBtn(n):'')
         +'<button class="btn btn-secondary hbm-b" onclick="hbmNewsEdit(\''+hesc(n.id)+'\')">Edit</button><button class="btn btn-secondary hbm-b del" onclick="hbmNewsDel(\''+hesc(n.id)+'\')">Delete</button></div>'; }).join('')+'</div>'
       :'<div class="hbm-empty">No posts yet.'+((CONFIG.announcements||[]).length||(CONFIG.tickerItems||[]).length?' (Older announcements and ticker items from the previous setup still show until you add posts here.)':'')+'</div>');
 }
@@ -17089,11 +17699,12 @@ function hbmNewsEdit(id){
   try{ HCAL.att=[]; HCAL.attDrop=[]; HCAL.attKeep=((n&&n.files)||[]).slice(); }catch(e){}
   hbmModal(n?'Edit post':'New post','<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">'
     +hbmL('Headline *','<input id="nw-title" style="'+HBM_F+'" value="'+hesc(v.title)+'" placeholder="e.g. Welcome our new Hadley clinicians!">',true)
+    +hbmL('Type','<select id="nw-type" style="'+HBM_F+'"><option value="">— No type —</option>'+(NTYPES.items||NEWS_TYPE_DEFAULT).map(function(t){ return '<option value="'+hesc(t.id)+'"'+(v.type===t.id?' selected':'')+'>'+hesc(t.l)+'</option>'; }).join('')+'</select>',true)
     +hbmL('Message','<textarea id="nw-body" rows="5" style="'+HBM_F+';resize:vertical">'+hesc(v.body||'')+'</textarea>',true)
     +hbmL('Link (optional)','<input id="nw-link" style="'+HBM_F+'" value="'+hesc(v.link||'')+'" placeholder="https://…">')
     +hbmL('Link text','<input id="nw-linklabel" style="'+HBM_F+'" value="'+hesc(v.linkLabel||'')+'" placeholder="Read more">')
     +hbmL('Publish on','<input id="nw-date" type="date" style="'+HBM_F+'" value="'+hesc(v.date||'')+'">')
-    +hbmL('Take down after (optional)','<input id="nw-until" type="date" style="'+HBM_F+'" value="'+hesc(v.until||'')+'">')
+    +hbmL('Take down after (optional)','<input id="nw-until" type="date" style="'+HBM_F+'" value="'+hesc(v.until||'')+'"><span style="font-weight:500;color:#9ca3af;font-size:11px">Moves it to the Archive early</span>')
     +'<div style="grid-column:1/-1;border-top:1px solid #eef0f3;padding-top:10px"><div style="font-size:12px;font-weight:700;color:#4b5563;margin-bottom:5px">Attachments (optional)</div>'
       +'<div id="hcal-f-atts">'+hcalAttListHtml()+'</div>'
       +'<label class="btn btn-secondary" style="font-size:12.5px;padding:6px 12px;cursor:pointer;margin-top:6px;display:inline-block">📎 Attach files<input type="file" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.png,.jpg,.jpeg,.gif,.webp,.txt" style="display:none" onchange="hcalAttPick(this)"></label>'
@@ -17104,7 +17715,7 @@ function hbmNewsEdit(id){
 async function hbmNewsSave(id){
   try{
     const g=function(k){ const x=document.getElementById(k); return x?(x.type==='checkbox'?x.checked:String(x.value||'').trim()):''; };
-    const n={title:g('nw-title'),body:g('nw-body'),link:g('nw-link'),linkLabel:g('nw-linklabel'),date:g('nw-date')||hbmToday(),until:g('nw-until'),ticker:false,pinned:!!g('nw-pinned')};
+    const n={title:g('nw-title'),type:g('nw-type'),body:g('nw-body'),link:g('nw-link'),linkLabel:g('nw-linklabel'),date:g('nw-date')||hbmToday(),until:g('nw-until'),ticker:false,pinned:!!g('nw-pinned')};
     if(!n.title){ showToast('⚠ Add a headline'); return; }
     if(n.until&&n.until<n.date){ showToast('⚠ The take-down date is before the publish date'); return; }
     if(n.link&&!/^https?:\/\//i.test(n.link)) n.link='https://'+n.link;
@@ -17527,6 +18138,210 @@ function homeLeadsHtml(ctm,cpm,sup,supName){
   else if(sup||supName) rows.push({l:'Your clinical supervisor',p:sup,n:supName});
   return rows.map(function(r){ return homeLeadRow(r.l,r.p,r.n); }).join('');
 }
+// ══ ORG CHART (Nov 30 2026) ══
+// My Homebase → 🌳 Org Chart (page 'org'); also from "Your team" on My Homebase → Your Site & Emergency.
+// Opens on your own team; chips add other teams, Leadership & operations, or everyone. Collapsible / expandable tree:
+//   Advance Psychotherapy (senior leadership bubbles) → Clinical teams → each site: CTM / CPM → clinical supervisors → the people
+//   they supervise (Clinical supervisor field) · Business operations → departments (billing, credentialing, intake, HR…).
+// Bubbles open a contact card (title, pronouns, team, supervisor, APP email, Google Voice). Built from STAFF only — nothing stored.
+var ORG={sel:null, closed:{}, zoom:1, q:'', card:null};
+function orgRT(s){ try{ return homeRoleText(s); }catch(e){ return String((s&&s['Title'])||'').toLowerCase(); } }
+function orgActive(s){ try{ const st=normStatus(s['Employee Status']); return st!=='Terminated'; }catch(e){ return true; } }
+function orgIsSLT(s){ const t=orgRT(s); return /senior leadership|\bslt\b|executive director|\bceo\b|\bcoo\b|\bcfo\b|founder|owner|president|chief /.test(t); }
+function orgIsCTM(s){ const t=orgRT(s); return t.indexOf('clinical team manager')>=0||/\bctm\b/.test(t); }
+function orgIsCPM(s){ const t=orgRT(s); return t.indexOf('program manager')>=0||/\bcpm\b/.test(t); }
+function orgIsSup(s){ const t=orgRT(s); return /clinical supervisor|\bsupervisor\b/.test(t); }
+function orgClin(s){ try{ return isClinicianRec(s); }catch(e){ return false; } }
+function orgDept(s){ const t=orgRT(s); return /billing|revenue|claims/.test(t)?'Billing':/credential/.test(t)?'Credentialing':/intake/.test(t)?'Intake':/\bhr\b|human resources|people|payroll/.test(t)?'HR & people'
+  :/marketing|communications/.test(t)?'Marketing':/recruit|talent/.test(t)?'Recruiting':/front desk|reception|office manager|scheduler|admin/.test(t)?'Office & admin':'Business operations'; }
+function orgByName(n){ n=String(n||'').trim().toLowerCase(); if(!n) return null; return (STAFF||[]).find(function(x){ return orgActive(x)&&String(x['Clinician']||'').trim().toLowerCase()===n; })||null; }
+function orgTeams(){ try{ const dir=CONFIG.siteDirectory||{}; const codes=(CONFIG.teamOpts||[]).filter(Boolean); const have={};
+    (STAFF||[]).forEach(function(s){ if(orgActive(s)&&s['Team']&&!orgIsSLT(s)&&(orgClin(s)||orgIsCTM(s)||orgIsCPM(s)||orgIsSup(s))) have[s['Team']]=1; });
+    return codes.filter(function(c){ return have[c]; }).map(function(c){ return {code:c, l:String(teamLabel(c)||c), site:(dir[c]&&dir[c].l)||''}; }); }catch(e){ return []; } }
+function orgMyTeam(){ try{ const me=homeMe(); const c=me&&me['Team']; return c&&orgTeams().some(function(t){ return t.code===c; })?c:null; }catch(e){ return null; } }
+// ── build the tree: node = {id, kind:'group'|'person', label, sub, s, kids:[], tone} ──
+function orgPerson(s,tone){ return {id:'p_'+s._id, kind:'person', s:s, tone:tone, kids:[]}; }
+function orgTeamTree(code){
+  const T=orgTeams().find(function(t){ return t.code===code; })||{code:code,l:teamLabel(code)||code,site:''};
+  const mem=(STAFF||[]).filter(function(s){ return orgActive(s)&&s['Team']===code&&!orgIsSLT(s)&&(orgClin(s)||orgIsCTM(s)||orgIsCPM(s)||orgIsSup(s)); });
+  const leads=mem.filter(function(s){ return orgIsCTM(s)||orgIsCPM(s); }).sort(function(a,b){ return (orgIsCTM(b)?1:0)-(orgIsCTM(a)?1:0); });
+  const sups=mem.filter(function(s){ return leads.indexOf(s)<0&&orgIsSup(s); });
+  const rest=mem.filter(function(s){ return leads.indexOf(s)<0&&sups.indexOf(s)<0; });
+  const nodes={}; const P=function(s,tone){ if(!nodes[s._id]) nodes[s._id]=orgPerson(s,tone); return nodes[s._id]; };
+  leads.forEach(function(s){ P(s,'lead'); }); sups.forEach(function(s){ P(s,'sup'); }); rest.forEach(function(s){ P(s,'clin'); });
+  const root={id:'t_'+code, kind:'group', tone:'team', label:T.l, sub:T.site&&T.site!==T.l?T.site:'', code:code, kids:[]};
+  const top=leads.length?nodes[leads[0]._id]:root;
+  const parentFor=function(s,fallback){ const sp=orgByName(s['Supervisor']); if(sp&&sp._id!==s._id&&nodes[sp._id]&&sp['Team']===code) return nodes[sp._id];
+    const rp=orgByName(s['Reports To']); if(rp&&rp._id!==s._id&&nodes[rp._id]) return nodes[rp._id]; return fallback; };
+  leads.forEach(function(s){ root.kids.push(nodes[s._id]); });
+  sups.forEach(function(s){ const par=(function(){ const rp=orgByName(s['Reports To']); return rp&&nodes[rp._id]&&leads.indexOf(rp)>=0?nodes[rp._id]:top; })(); par.kids.push(nodes[s._id]); });
+  rest.forEach(function(s){ const par=parentFor(s,top); (par===nodes[s._id]?top:par).kids.push(nodes[s._id]); });
+  if(!leads.length&&!root.kids.length) sups.concat(rest).forEach(function(s){ if(root.kids.indexOf(nodes[s._id])<0&&!Object.keys(nodes).some(function(k){ return nodes[k].kids.indexOf(nodes[s._id])>=0; })) root.kids.push(nodes[s._id]); });
+  const sortK=function(n){ n.kids.sort(function(a,b){ const w=function(x){ return x.tone==='lead'?0:x.tone==='sup'?1:2; }; return w(a)-w(b)||String(a.s&&a.s['Clinician']||'').localeCompare(String(b.s&&b.s['Clinician']||'')); }); n.kids.forEach(sortK); };
+  sortK(root); root.count=mem.length; return root;
+}
+function orgOpsTree(){
+  const ops=(STAFF||[]).filter(function(s){ return orgActive(s)&&!orgIsSLT(s)&&!orgClin(s)&&!orgIsCTM(s)&&!orgIsCPM(s)&&!orgIsSup(s); });
+  const by={}; ops.forEach(function(s){ const d=orgDept(s); (by[d]=by[d]||[]).push(s); });
+  const root={id:'g_ops', kind:'group', tone:'ops', label:'Business operations', sub:'Billing, credentialing, intake, HR & admin', kids:[], count:ops.length};
+  Object.keys(by).sort().forEach(function(d){ root.kids.push({id:'d_'+d, kind:'group', tone:'dept', label:d, kids:by[d].sort(function(a,b){ return String(a['Clinician']).localeCompare(String(b['Clinician'])); }).map(function(s){ return orgPerson(s,'ops'); }), count:by[d].length}); });
+  return root;
+}
+function orgSLT(){ return (STAFF||[]).filter(function(s){ return orgActive(s)&&orgIsSLT(s); }).sort(function(a,b){ return String(a['Clinician']).localeCompare(String(b['Clinician'])); }); }
+function orgSelDefault(){ const m=orgMyTeam(); return m?['t:'+m]:['all']; }
+function orgTree(){
+  const sel=ORG.sel||orgSelDefault(), all=sel.indexOf('all')>=0, teams=orgTeams();
+  const pickT=teams.filter(function(t){ return all||sel.indexOf('t:'+t.code)>=0; }), ops=all||sel.indexOf('ops')>=0;
+  if(!all&&!ops&&pickT.length===1) return orgTeamTree(pickT[0].code);
+  const slt=orgSLT();
+  const root={id:'g_root', kind:'group', tone:'root', label:'Advance Psychotherapy', sub:slt.length?'Senior leadership':'', slt:slt, kids:[]};
+  if(pickT.length){ const ct={id:'g_clin', kind:'group', tone:'clinroot', label:'Clinical teams', sub:pickT.length+' site'+(pickT.length===1?'':'s'), kids:pickT.map(function(t){ return orgTeamTree(t.code); })};
+    root.kids.push(pickT.length===1?ct.kids[0]:ct); }
+  if(ops){ const o=orgOpsTree(); if(o.kids.length) root.kids.push(o); }
+  return root;
+}
+// ── render ──
+function orgCss(){ return '<style>'
+  +'.org-pg{padding:18px 22px 40px;max-width:100%}.org-top{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin-bottom:12px}.org-top h2{margin:0;font-size:22px;color:#122B67}.org-top p{margin:3px 0 0;color:#6b7280;font-size:13px}'
+  +'.org-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:10px 12px;margin-bottom:12px}'
+  +'.org-chip{border:1px solid #d6dae3;background:#fff;border-radius:999px;padding:5px 12px;font:inherit;font-size:12.5px;font-weight:600;color:#374151;cursor:pointer;white-space:nowrap}.org-chip:hover{border-color:#9aa5bd}.org-chip.on{background:#122B67;border-color:#122B67;color:#fff}.org-chip em{font-style:normal;opacity:.7;margin-left:3px}'
+  +'.org-chip.mine{box-shadow:inset 0 0 0 2px #F2A54B}.org-sp{flex:1}.org-in{border:1px solid #d4dbe6;border-radius:9px;padding:7px 11px;font:inherit;font-size:13px;width:210px;max-width:100%}'
+  +'.org-tool{border:1px solid #d6dae3;background:#fff;border-radius:8px;font:inherit;font-size:12.5px;font-weight:700;color:#122B67;padding:5px 10px;cursor:pointer}'
+  +'.org-wrap{position:relative;background:radial-gradient(circle at 1px 1px,#dfe5ef 1px,transparent 0) 0 0/22px 22px,#f8fafc;border:1px solid #e5e7eb;border-radius:16px;overflow:auto;min-height:420px;max-height:calc(100vh - 230px);cursor:grab}'
+  +'.org-wrap.drag{cursor:grabbing;user-select:none}.org-canvas{display:block;width:max-content;min-width:100%;padding:26px 30px 40px;box-sizing:border-box;text-align:center}'
+  // tree connectors
+  +'.org-t,.org-t ul{margin:0;padding:0}.org-t ul{padding-top:22px;position:relative;display:flex;justify-content:center}'
+  +'.org-t li{list-style:none;position:relative;padding:22px 8px 0;display:flex;flex-direction:column;align-items:center;flex:0 0 auto}'
+  +'.org-t li::before,.org-t li::after{content:"";position:absolute;top:0;right:50%;border-top:2px solid #c3cee0;width:50%;height:22px}'
+  +'.org-t li::after{right:auto;left:50%;border-left:2px solid #c3cee0}.org-t li:only-child::before,.org-t li:only-child::after{display:none}.org-t li:only-child{padding-top:0}'
+  +'.org-t li:first-child::before,.org-t li:last-child::after{border:0 none}.org-t li:last-child::before{border-right:2px solid #c3cee0;border-radius:0 10px 0 0}.org-t li:first-child::after{border-radius:10px 0 0 0}'
+  +'.org-t ul ul::before{content:"";position:absolute;top:0;left:50%;border-left:2px solid #c3cee0;height:22px}'
+  +'.org-t>li{padding-top:0}.org-t>li::before,.org-t>li::after{display:none}'
+  // person bubble
+  +'.org-p{display:flex;flex-direction:column;align-items:center;gap:5px;width:118px;border:0;background:none;font:inherit;cursor:pointer;padding:4px;border-radius:14px;transition:transform .15s}'
+  +'.org-p:hover{transform:translateY(-2px)}.org-p:focus-visible{outline:2px solid #18A9B6}'
+  +'.org-ring{border-radius:50%;padding:3px;background:#fff;box-shadow:0 4px 14px rgba(18,43,103,.14);display:inline-flex;position:relative}'
+  +'.org-ring.lead{background:linear-gradient(135deg,#122B67,#2a4a8f)}.org-ring.sup{background:linear-gradient(135deg,#18A9B6,#5EBAC8)}.org-ring.clin{background:#cfe9ee}.org-ring.ops{background:linear-gradient(135deg,#F2A54B,#f7c787)}.org-ring.slt{background:linear-gradient(135deg,#122B67,#F2A54B)}'
+  +'.org-ring>span{border:2px solid #fff;box-sizing:content-box}.org-p.me .org-ring{box-shadow:0 0 0 4px rgba(242,165,75,.55),0 4px 14px rgba(18,43,103,.14)}'
+  +'.org-p.hit .org-ring{animation:orgPulse 1.2s ease-in-out 3}@keyframes orgPulse{50%{box-shadow:0 0 0 10px rgba(24,169,182,.35)}}'
+  +'.org-n{font-size:12.5px;font-weight:800;color:#122B67;line-height:1.2;max-width:116px;overflow-wrap:anywhere}.org-r{font-size:11px;color:#6b7280;line-height:1.25;max-width:116px}'
+  +'.org-you{position:absolute;bottom:-4px;left:50%;transform:translateX(-50%);background:#F2A54B;color:#4a2c00;font-size:9.5px;font-weight:800;border-radius:999px;padding:1px 6px}'
+  // group card
+  +'.org-g{background:#fff;border:1px solid #dbe2ee;border-radius:14px;padding:9px 16px;box-shadow:0 4px 14px rgba(18,43,103,.08);min-width:160px;position:relative}'
+  +'.org-g b{display:block;color:#122B67;font-size:14.5px}.org-g small{display:block;color:#6b7280;font-size:11.5px;margin-top:1px}'
+  +'.org-g.team{border-top:4px solid #18A9B6}.org-g.ops{border-top:4px solid #F2A54B}.org-g.dept{border-top:4px solid #f7c787}.org-g.root{background:linear-gradient(135deg,#122B67,#2a4a8f);border:0;color:#fff;padding:12px 18px}'
+  +'.org-g.root b{color:#fff;font-size:16px}.org-g.root small{color:rgba(255,255,255,.75)}.org-g.clinroot{border-top:4px solid #122B67}'
+  +'.org-slt{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:10px}.org-slt .org-p{width:96px}.org-slt .org-n{color:#fff}.org-slt .org-r{color:rgba(255,255,255,.75)}'
+  // toggle + cluster
+  +'.org-tg{margin-top:4px;border:1px solid #c3cee0;background:#fff;color:#122B67;border-radius:999px;font:inherit;font-size:11px;font-weight:800;padding:1px 9px;cursor:pointer;line-height:1.5}.org-tg:hover{border-color:#18A9B6;color:#0b4f56}'
+  +'.org-cl{display:grid;grid-template-columns:repeat(4,118px);gap:4px 2px;background:rgba(255,255,255,.85);border:1px dashed #c3cee0;border-radius:16px;padding:10px 6px}'
+  +'@media (max-width:700px){.org-cl{grid-template-columns:repeat(2,118px)}}'
+  // card
+  +'.org-card{position:fixed;right:22px;top:96px;width:300px;max-width:calc(100vw - 44px);background:#fff;border:1px solid #e5e7eb;border-radius:16px;box-shadow:0 18px 40px rgba(17,24,39,.2);z-index:300;overflow:hidden}'
+  +'.org-ch{background:linear-gradient(135deg,#122B67,#2a4a8f);color:#fff;padding:18px 16px 14px;text-align:center;position:relative}.org-ch .x{position:absolute;right:10px;top:8px;border:0;background:none;color:#fff;font-size:20px;cursor:pointer}'
+  +'.org-ch .nm{font-size:17px;font-weight:800;margin-top:8px}.org-ch .pr{font-size:12px;opacity:.8}.org-ch .ti{font-size:12.5px;margin-top:3px;opacity:.9}'
+  +'.org-cb{padding:12px 16px 14px;font-size:13px}.org-cr{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid #f1f3f7}.org-cr:last-child{border:0}.org-cr span{color:#6b7280}.org-cr b{text-align:right;font-weight:700;color:#1d2433;overflow-wrap:anywhere}'
+  +'.org-cr a,.org-lk{color:#18A9B6;font-weight:700;text-decoration:none;border:0;background:none;font:inherit;cursor:pointer;padding:0}'
+  +'.org-ca{display:flex;gap:8px;margin-top:12px}.org-ca a{flex:1;text-align:center;border-radius:9px;padding:8px;font-weight:800;text-decoration:none;font-size:13px}.org-ca .e{background:#122B67;color:#fff}.org-ca .c{border:1px solid #d6dae3;color:#122B67}'
+  +'.org-legend{display:flex;gap:12px;flex-wrap:wrap;font-size:11.5px;color:#6b7280;margin-top:8px}.org-legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}'
+  +'</style>'; }
+function orgToneLab(n){ return n.tone==='lead'?'lead':n.tone==='sup'?'sup':n.tone==='ops'?'ops':n.tone==='slt'?'slt':'clin'; }
+function orgPersonHtml(n,size){ const s=n.s, me=homeMe(), mine=!!(me&&me._id===s._id), hit=ORG.hit===s._id;
+  return '<button class="org-p'+(mine?' me':'')+(hit?' hit':'')+'" id="orgp-'+hesc(s._id)+'" onclick="orgCard(\''+hesc(s._id)+'\')" title="'+hesc(s['Clinician']||'')+'">'
+    +'<span class="org-ring '+orgToneLab(n)+'">'+avatarHtml(s['Clinician']||'',s._id,size||54)+(mine?'<span class="org-you">YOU</span>':'')+'</span>'
+    +'<span class="org-n">'+hesc(s['Clinician']||'')+'</span><span class="org-r">'+hesc(displayTitle(s)||'')+'</span></button>'; }
+function orgCount(n){ let c=0; (n.kids||[]).forEach(function(k){ c+=(k.kind==='person'?1:0)+orgCount(k); }); return c; }
+function orgNodeHtml(n){
+  const closed=!!ORG.closed[n.id], kids=n.kids||[], hasK=kids.length>0;
+  let me='';
+  if(n.kind==='person') me=orgPersonHtml(n);
+  else me='<div class="org-g '+hesc(n.tone)+'"><b>'+hesc(n.label)+'</b>'+(n.sub?'<small>'+hesc(n.sub)+'</small>':'')+((n.count!=null)?'<small>'+n.count+' '+(n.count===1?'person':'people')+'</small>':'')
+    +(n.slt&&n.slt.length?'<div class="org-slt">'+n.slt.map(function(s){ return orgPersonHtml({s:s,tone:'slt'},48); }).join('')+'</div>':'')+'</div>';
+  const tg=hasK?'<button class="org-tg" onclick="orgToggle(\''+hesc(n.id)+'\')" aria-expanded="'+(!closed)+'">'+(closed?'+ '+(orgCount(n)||kids.length)+' ▾':'− hide')+'</button>':'';
+  if(!hasK||closed) return '<li>'+me+tg+'</li>';
+  // a supervisor's or department's people (no further branches) sit in a compact cluster instead of one long row
+  const leaves=kids.every(function(k){ return k.kind==='person'&&!(k.kids||[]).length; });
+  if(leaves&&kids.length>3) return '<li>'+me+tg+'<ul><li><div class="org-cl">'+kids.map(function(k){ return orgPersonHtml(k); }).join('')+'</div></li></ul></li>';
+  return '<li>'+me+tg+'<ul>'+kids.map(orgNodeHtml).join('')+'</ul></li>';
+}
+function orgRender(){
+  const host=document.getElementById('org-page'); if(!host) return;
+  try{
+    if(!ORG.sel) ORG.sel=orgSelDefault();
+    const teams=orgTeams(), my=orgMyTeam(), sel=ORG.sel, all=sel.indexOf('all')>=0;
+    const cnt=function(code){ return (STAFF||[]).filter(function(s){ return orgActive(s)&&s['Team']===code&&!orgIsSLT(s)&&(orgClin(s)||orgIsCTM(s)||orgIsCPM(s)||orgIsSup(s)); }).length; };
+    const chips=(my?'<button class="org-chip mine'+(sel.length===1&&sel[0]==='t:'+my?' on':'')+'" onclick="orgOnly(\'t:'+hesc(my)+'\')">⭐ My team</button>':'')
+      +teams.map(function(t){ const k='t:'+t.code, on=!all&&sel.indexOf(k)>=0; return '<button class="org-chip'+(on?' on':'')+'" aria-pressed="'+on+'" onclick="orgPick(\''+hesc(k)+'\')">'+hesc(t.l.replace(/ Team$/,''))+'<em>'+cnt(t.code)+'</em></button>'; }).join('')
+      +'<button class="org-chip'+(!all&&sel.indexOf('ops')>=0?' on':'')+'" onclick="orgPick(\'ops\')">Leadership &amp; operations</button>'
+      +'<button class="org-chip'+(all?' on':'')+'" onclick="orgOnly(\'all\')">🌐 Everyone</button>';
+    const tree=orgTree();
+    host.innerHTML=orgCss()+'<div class="org-pg"><div class="org-top"><div><h2>🌳 Org chart</h2><p>Start with your team, then add other teams — or see everyone. Click anyone for their contact card.</p></div></div>'
+      +'<div class="org-bar">'+chips+'<span class="org-sp"></span><input class="org-in" id="org-q" type="search" placeholder="🔍 Find a person" value="'+hesc(ORG.q)+'" oninput="orgFind(this.value)" onkeydown="if(event.key===\'Enter\')orgFind(this.value,true)" aria-label="Find a person">'
+      +'<button class="org-tool" onclick="orgAll(true)" title="Expand everything">Expand all</button><button class="org-tool" onclick="orgAll(false)" title="Collapse to the first level">Collapse</button>'
+      +'<button class="org-tool" onclick="orgZoom(-1)" aria-label="Zoom out">−</button><button class="org-tool" onclick="orgZoom(0)" title="Reset zoom">'+Math.round(ORG.zoom*100)+'%</button><button class="org-tool" onclick="orgZoom(1)" aria-label="Zoom in">+</button></div>'
+      +'<div class="org-wrap" id="org-wrap"><div class="org-canvas" style="zoom:'+ORG.zoom+'"><ul class="org-t">'+orgNodeHtml(tree)+'</ul></div></div>'
+      +'<div class="org-legend"><span><i style="background:#122B67"></i>Team manager (CTM / CPM)</span><span><i style="background:#18A9B6"></i>Clinical supervisor</span><span><i style="background:#cfe9ee"></i>Clinician</span><span><i style="background:#F2A54B"></i>Business operations</span><span>Drag to move around · lines follow each person’s clinical supervisor</span></div></div>'
+      +(ORG.card?orgCardHtml(ORG.card):'');
+    orgDragBind();
+    try{ const w=document.getElementById('org-wrap'); if(w&&!ORG.scrolled){ ORG.scrolled=true; w.scrollLeft=Math.max(0,(w.scrollWidth-w.clientWidth)/2); } }catch(e){}
+  }catch(e){ console.error('orgRender',e); host.innerHTML='<div class="hs-none" style="padding:30px">Couldn’t draw the org chart.</div>'; }
+}
+function orgOnly(k){ ORG.sel=[k]; ORG.closed={}; ORG.scrolled=false; if(k==='all') orgCollapseOthers(); orgRender(); }
+function orgPick(k){ let s=(ORG.sel||[]).filter(function(x){ return x!=='all'; }); const i=s.indexOf(k); if(i>=0) s.splice(i,1); else s.push(k); if(!s.length) s=orgSelDefault(); ORG.sel=s; ORG.scrolled=false; orgRender(); }
+// "Everyone": teams other than yours start collapsed so the first view stays readable
+function orgCollapseOthers(){ const my=orgMyTeam(); orgTeams().forEach(function(t){ if(t.code!==my) ORG.closed['t_'+t.code]=true; }); ORG.closed['g_ops']=false; }
+function orgToggle(id){ ORG.closed[id]=!ORG.closed[id]; orgRender(); }
+function orgAll(open){ ORG.closed={}; if(!open){ const t=orgTree(); (t.kids||[]).forEach(function(k){ if(k.kind==='group'&&(k.kids||[]).length) (k.tone==='clinroot'?k.kids:[k]).forEach(function(x){ ORG.closed[x.id]=true; }); else if(k.kind==='person'&&(k.kids||[]).length) ORG.closed[k.id]=true; }); } orgRender(); }
+function orgZoom(d){ ORG.zoom=d===0?1:Math.max(.5,Math.min(1.5,Math.round((ORG.zoom+d*.1)*10)/10)); orgRender(); }
+function orgDragBind(){ try{ const w=document.getElementById('org-wrap'); if(!w) return; let sx=0,sy=0,sl=0,st=0,on=false;
+  w.onmousedown=function(e){ if(e.target.closest('button,input,a')) return; on=true; sx=e.clientX; sy=e.clientY; sl=w.scrollLeft; st=w.scrollTop; w.classList.add('drag'); };
+  w.onmousemove=function(e){ if(!on) return; w.scrollLeft=sl-(e.clientX-sx); w.scrollTop=st-(e.clientY-sy); };
+  w.onmouseup=w.onmouseleave=function(){ on=false; w.classList.remove('drag'); }; }catch(e){} }
+// Find a person: switch to their team if needed, open the path, scroll to them and open their card
+function orgFind(q,go){
+  try{ ORG.q=q; q=String(q||'').trim().toLowerCase(); if(!q||(q.length<2&&!go)) return;
+    const s=(STAFF||[]).filter(orgActive).find(function(x){ return String(x['Clinician']||'').toLowerCase().indexOf(q)>=0; }); if(!s) return;
+    orgFocus(s._id,true);
+  }catch(e){ console.error('orgFind',e); } }
+function orgFocus(id,keepQ){
+  try{ const s=(STAFF||[]).find(function(x){ return x._id===id; }); if(!s) return;
+    const inTeam=s['Team']&&!orgIsSLT(s)&&(orgClin(s)||orgIsCTM(s)||orgIsCPM(s)||orgIsSup(s))&&orgTeams().some(function(t){ return t.code===s['Team']; });
+    const k=orgIsSLT(s)?'ops':inTeam?'t:'+s['Team']:'ops', sel=ORG.sel||[];
+    if(sel.indexOf('all')<0&&sel.indexOf(k)<0) ORG.sel=sel.concat([k]);
+    ORG.closed={}; ORG.hit=id; ORG.card=id; orgRender();
+    if(keepQ){ const i=document.getElementById('org-q'); if(i){ i.focus(); i.setSelectionRange(i.value.length,i.value.length); } }
+    const el=document.getElementById('orgp-'+id); if(el) el.scrollIntoView({block:'center',inline:'center',behavior:'smooth'});
+    setTimeout(function(){ ORG.hit=null; },3600);
+  }catch(e){ console.error('orgFocus',e); } }
+function orgCard(id){ ORG.card=ORG.card===id?null:id; const c=document.querySelector('.org-card'); if(c) c.remove(); if(ORG.card){ const h=document.getElementById('org-page'); if(h) h.insertAdjacentHTML('beforeend',orgCardHtml(ORG.card)); } }
+function orgCardHtml(id){
+  try{ const s=(STAFF||[]).find(function(x){ return x._id===id; }); if(!s) return '';
+    const sup=orgByName(s['Supervisor']), rep=orgByName(s['Reports To']), em=String(s['Email Address']||'').trim(), gv=String(s['Google Number']||'').trim();
+    const supees=(STAFF||[]).filter(function(x){ return orgActive(x)&&x._id!==s._id&&String(x['Supervisor']||'').trim().toLowerCase()===String(s['Clinician']||'').trim().toLowerCase(); });
+    const who=function(p){ return p?'<button class="org-lk" onclick="orgFocus(\''+hesc(p._id)+'\')">'+hesc(p['Clinician'])+'</button>':''; };
+    const row=function(l,v){ return v?'<div class="org-cr"><span>'+l+'</span><b>'+v+'</b></div>':''; };
+    const team=s['Team']?hesc(teamLabel(s['Team'])||s['Team']):(orgIsSLT(s)?'Senior leadership':hesc(orgDept(s)));
+    return '<aside class="org-card" role="dialog" aria-label="'+hesc(s['Clinician']||'')+'"><div class="org-ch"><button class="x" onclick="orgCard(\''+hesc(id)+'\')" aria-label="Close">×</button>'
+      +'<span class="org-ring '+(orgIsSLT(s)?'slt':orgIsCTM(s)||orgIsCPM(s)?'lead':orgIsSup(s)?'sup':orgClin(s)?'clin':'ops')+'" style="box-shadow:none">'+avatarHtml(s['Clinician']||'',s._id,84)+'</span>'
+      +'<div class="nm">'+hesc(s['Clinician']||'')+'</div>'+(staffPronouns(s)?'<div class="pr">'+hesc(staffPronouns(s))+'</div>':'')+'<div class="ti">'+hesc(displayTitle(s)||'')+'</div></div>'
+      +'<div class="org-cb">'+row('Team',team)+row('Clinical supervisor',who(sup)||(s['Supervisor']&&s['Supervisor']!=='N/A'?hesc(s['Supervisor']):''))+row('Reports to',rep&&rep!==sup?who(rep):'')
+      +row('Supervises',supees.length?supees.slice(0,6).map(who).join(', ')+(supees.length>6?' +'+(supees.length-6):''):'')
+      +row('APP email',em?'<a href="mailto:'+hesc(em)+'">'+hesc(em)+'</a>':'')+row('Google Voice',gv?'<a href="'+hesc(telHref(gv))+'">'+hesc(gv)+'</a>':'')
+      +((em||gv)?'<div class="org-ca">'+(em?'<a class="e" href="mailto:'+hesc(em)+'">✉ Email</a>':'')+(gv?'<a class="c" href="'+hesc(telHref(gv))+'">📞 Call</a>':'')+'</div>':'')+'</div></aside>';
+  }catch(e){ console.error('orgCardHtml',e); return ''; } }
+function orgOpenMine(){ try{ ORG.sel=orgSelDefault(); ORG.closed={}; ORG.card=null; ORG.scrolled=false; showPage('org',document.getElementById('nav-org')); }catch(e){ console.error(e); } }
+// My Homebase → Your Site & Emergency → "Your team" (bubbles under the team leads)
+function homeTeamRowHtml(code){
+  try{ const me=homeMe(); const mem=(STAFF||[]).filter(function(s){ return orgActive(s)&&s['Team']===code&&!orgIsSLT(s)&&(orgClin(s)||orgIsCTM(s)||orgIsCPM(s)||orgIsSup(s)); })
+      .sort(function(a,b){ return (me&&a._id===me._id?-1:0)-(me&&b._id===me._id?-1:0)||String(a['Clinician']).localeCompare(String(b['Clinician'])); });
+    if(!mem.length) return '';
+    const show=mem.slice(0,9);
+    return '<div class="ts-sec"><div class="ts-lab" style="display:flex;align-items:center">Your team <span style="margin-left:6px;font-weight:600;text-transform:none;letter-spacing:0;color:#6b7280">· '+mem.length+' '+(mem.length===1?'person':'people')+'</span></div>'
+      +'<button onclick="orgOpenMine()" title="See everyone on your team" style="display:flex;align-items:center;gap:10px;width:100%;border:1px solid #e5e7eb;background:#fff;border-radius:12px;padding:8px 10px;cursor:pointer;font:inherit;text-align:left">'
+      +'<span style="display:flex;flex:0 0 auto">'+show.map(function(s,i){ return '<span style="margin-left:'+(i?'-9px':'0')+';border:2px solid #fff;border-radius:50%;display:inline-flex;position:relative;z-index:'+(20-i)+'">'+avatarHtml(s['Clinician']||'',s._id,30)+'</span>'; }).join('')
+      +(mem.length>show.length?'<span style="margin-left:-9px;border:2px solid #fff;border-radius:50%;width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;background:#eef1f8;color:#122B67;font-size:11px;font-weight:800">+'+(mem.length-show.length)+'</span>':'')+'</span>'
+      +'<span style="margin-left:auto;font-size:12.5px;font-weight:800;color:#18A9B6;white-space:nowrap">Org chart →</span></button></div>';
+  }catch(e){ console.error('homeTeamRowHtml',e); return ''; } }
 // ══ SITE SAFETY: panic buttons & safety protocols (Nov 18 2026) ══
 // Opened from My Homebase → Your Site & Emergency ("🚨 Panic button & safety"). Two tabs: Panic buttons · Office Safety Policy.
 // Text lives in kv/app_safety_doc {panic, policy, updatedAt, updatedBy} (libRender markdown: ##, ###, -, 1., >, **bold**);
@@ -17602,12 +18417,13 @@ function homeTeamSiteHtml(){
   const sup=supName?STAFF.find(function(x){ return String(x['Clinician']||'').trim().toLowerCase()===supName.toLowerCase(); }):null;
   return '<section class="hs-card ts" style="--acc:#E46756;--acc-bg:#fdece9;--acc-ink:#122B67" aria-labelledby="ts-h">'
     +'<div class="ts-head"><div><div class="hs-h" id="ts-h" style="margin:0;border:0;padding-bottom:4px"><span class="hs-ic">🏢</span> Your Site &amp; Emergency</div>'
-      +'<div class="ts-name"><span class="pill t-'+hesc(code)+'">'+hesc(teamLabel(code))+'</span> '+hesc(site.l||code)+'</div>'
+      +'<div class="ts-name"><button class="pill t-'+hesc(code)+'" onclick="orgOpenMine()" title="See your team on the org chart" style="border:0;cursor:pointer;font-family:inherit">'+hesc(teamLabel(code))+'</button> '+hesc(site.l||code)+'</div>'
       +(site.addr?'<a class="hs-addr" href="https://maps.google.com/?q='+encodeURIComponent(site.addr)+'" target="_blank" rel="noopener">'+hesc(site.addr)+' ↗</a>':'')+'</div>'
       +'<div class="ts-wx" id="hm-wx" aria-live="polite">'+(SITE_NWS[code]?'<span class="ts-wxload">Weather…</span>':'')+'</div></div>'
     +'<div class="ts-sec"><div class="ts-lab">Your team leads</div>'
       +homeLeadsHtml(ctm,cpm,sup,supName)
     +'</div>'
+    +homeTeamRowHtml(code)
     +homeOfficeSecHtml()
     +homeEmergencyLine()
     +'<div class="ts-foot">'
@@ -21372,7 +22188,7 @@ async function capPracHtml(){
 // ── Homebase Control Panel → 🗂 Clinical profile questions (Nov 24 2026) ──
 // Edit every list on the Clinical Profile for Intake plus its wording. Draft items are {n: shown name, o: saved name (null = new)},
 // so a changed name is saved as a rename and clinicians' answers carry over. Who can edit: Manage on Clinical Profile for
-// Intake or Intake Client, and Super Admins (Admins in the old roles).
+// Intake or Client Intake, and Super Admins (Admins in the old roles).
 function ipcCanEdit(){ try{ if(pvOn()) return pvCan('ip','manage')||pvCan('birds','manage')||pvIsSA(); return isAdminView(); }catch(e){ return false; } }
 function ipcGrouped(k){ return k==='mods'||k==='circ'||k==='dx'||k==='idents'; }
 function ipcDraftFrom(){
@@ -21436,8 +22252,8 @@ async function ipcRender(sec){
     const main=IPC.sec==='txt'?ipcTxtHtml(can):ipcListHtml(IPC.sec,can);
     const saved=IPC.doc&&IPC.doc.at?'Last saved '+usDate(String(IPC.doc.at).slice(0,10))+(IPC.doc.by?' by '+hesc(IPC.doc.by):''):'Using the built-in lists — nothing changed here yet.';
     sec.innerHTML=ipcCss()+'<div class="ipc"><h2>🗂 Clinical profile questions</h2>'
-      +'<div class="ipc-intro">The lists and wording clinicians fill out on their <b>Clinical Profile for Intake</b>. Intake Client searches and filters on the same lists. '
-      +'<b>Renaming</b> keeps everyone’s answers. <b>Deleting</b> removes the answers for that item. <b>New items</b> show up on each clinician’s Needs your attention until they review them, and Intake Client marks their profile as partly out of date.</div>'
+      +'<div class="ipc-intro">The lists and wording clinicians fill out on their <b>Clinical Profile for Intake</b>. Client Intake searches and filters on the same lists. '
+      +'<b>Renaming</b> keeps everyone’s answers. <b>Deleting</b> removes the answers for that item. <b>New items</b> show up on each clinician’s Needs your attention until they review them, and Client Intake marks their profile as partly out of date.</div>'
       +'<div class="ipc-lay">'+nav+'<div class="ipc-main"><div class="ipc-card"><div class="ipc-ch"><b>'+cur[1]+' '+hesc(cur[2])+'</b></div><div class="ipc-sub">'+hesc(cur[3])+'</div>'+main+'</div>'
       +'<div class="ipc-bar'+(IPC.dirty?' dirty':'')+'" id="ipc-bar"><span class="msg" id="ipc-msg">'+(IPC.dirty?'Unsaved changes':saved)+'</span>'
       +(can?'<button class="btn btn-secondary" onclick="ipcDiscard()"'+(IPC.dirty?'':' disabled')+' id="ipc-disc">Discard changes</button><button class="btn btn-primary" onclick="ipcSave()" id="ipc-save"'+(IPC.dirty?'':' disabled')+'>Save for everyone</button>':'<span class="ipc-use">View only</span>')
@@ -21460,7 +22276,7 @@ function ipcRowHtml(k,gi,i,it,n,can){
 }
 function ipcListHtml(k,can){
   const d=IPC.draft, note=k==='cid'?'<div class="ipc-note">An identity that is also in a diagnostic realm (like Gender Identity Exploration) shares one answer with it.</div>'
-    :k==='ages'?'<div class="ipc-note">Each age group is also a “Who” choice in Intake Client.</div>':'';
+    :k==='ages'?'<div class="ipc-note">Each age group is also a “Who” choice in Client Intake.</div>':'';
   if(!ipcGrouped(k)){ const a=d[k];
     return note+'<div class="ipc-g">'+a.map(function(it,i){ return ipcRowHtml(k,-1,i,it,a.length,can); }).join('')+(can?'<button class="ipc-add" onclick="ipcAdd(\''+k+'\',-1)">＋ Add item</button>':'')+'</div>'; }
   const gl=k==='dx'?'realm':'group';
@@ -21636,7 +22452,7 @@ async function hrgSave(){
 // ── Insights & Reports → 🎯 Clinical Hours & Attainment Tracking (Nov 16; renamed + pay-period goal graph Nov 23) ──
 // Replaces the Clinical Hours Analysis tab: attainment (year to date, capCompute) on top — practice tiles, the site
 // leaderboard (from the archived Leadership Dashboard), every clinician's catch-up hours, capacity/tier changes and a
-// cross-check against their New Client Request in Intake Client — then the clinical-hours charts (rcHoursHtml) below.
+// cross-check against their New Client Request in Client Intake — then the clinical-hours charts (rcHoursHtml) below.
 var RCA={site:'', view:'all', sort:'behind'};
 function rcaRows(){
   const out=[];
@@ -21975,6 +22791,8 @@ function rcWorkforceHtml(){
     up.sort(function(a,b){ return a.d.localeCompare(b.d); });
     h+='<div class="rc-c">'+rcHead('Coming up · next 60 days','Anniversaries, last days &amp; license renewals',['👥 Current staff in these filters'])
       +(up.length?'<div style="overflow-x:auto;max-height:360px;margin-top:10px"><table class="rc-t"><thead><tr><th class="l">Date</th><th class="l">What</th><th class="l">Who</th><th class="l">Team</th></tr></thead><tbody>'+up.map(function(x){ return '<tr><td class="l">'+usDate(x.d)+'</td><td class="l">'+x.w+'</td><td class="l"><b>'+rcEsc(x.s['Clinician']||'')+'</b></td><td class="l">'+rcEsc(wfGroupOf(x.s,'team',t))+'</td></tr>'; }).join('')+'</tbody></table></div>':'<div class="muted" style="font-size:12.5px;padding:8px 0">Nothing in the next 60 days.</div>')+'</div>';
+    // Everything from the HR Dashboard (Nov 30 2026): birthdays, APP anniversaries and raise eligibility (Super Admins / Comp view)
+    try{ h+='<div class="rc-c">'+rcHead('People calendar','Birthdays, anniversaries &amp; raise eligibility',['👥 All active staff · this month and next'+(pvS('comp','view')?' · raises 6 months ahead':'')])+'<div style="margin-top:12px">'+hrDashHtml()+'</div></div>'; }catch(e){ console.error('wf hr dash',e); }
     h+='<div class="muted" style="font-size:11.5px">From staff records: Date of Hire, Term Date (last day), status, Team history, title, roles, format, employment type and license. '
       +(noDates?noDates+' record'+(noDates===1?' has':'s have')+' no Date of Hire and '+(noDates===1?'is':'are')+' left out. ':'')+(goneNoTerm?goneNoTerm+' former staff '+(goneNoTerm===1?'has':'have')+' no Term Date, so '+(goneNoTerm===1?'isn’t':'aren’t')+' counted as a separation. ':'')
       +'Turnover = separations ÷ average headcount (start and end of the range).</div>';
@@ -22831,7 +23649,7 @@ function hbWelcome(){
 function hbWelcomeClose(){ const o=document.getElementById('hb-welcome'); if(o) o.remove(); }
 var HB_TOUR_STEPS=[
   ['.sidebar-logo','Welcome to Homebase','This menu is your way around. It only shows what your role uses — and you can retake this tour anytime from “🧭 Take the tour” under the logo.'],
-  ['#nav-home','My Homebase','Your start page: practice alerts, things that need your attention, your office schedule, meeting & admin time and capacity at a glance.'],
+  ['#nav-home','My Homebase','Your start page: notifications, things that need your attention, your office schedule, meeting & admin time and capacity at a glance.'],
   ['#nav-clin-leadership','My Team','For supervisors and managers: your team’s capacity, notes and status in one view.'],
   ['#nav-intake-profile','Clinical Profile for Intake','Tell intake who you’re best suited to see — populations, diagnoses, approaches and (optionally) identities you’d like to share.'],
   ['#nav-offices','Office Bookings','See your site’s office calendar and request an office — weekly or one-off. Your CTM approves it.'],
@@ -23272,7 +24090,7 @@ const firebaseConfig = {
 };
 const DOMAIN = 'advancepsychotherapy.org';
 const BOOTSTRAP_ADMINS = ['will@advancepsychotherapy.org', 'michael@advancepsychotherapy.org'];
-const PRIVATE_FIELDS = ['Address', 'DOB', 'Credentialing DOB', 'Alternate Phone', 'Alternate Email', 'Emergency Contact Name', 'Emergency Contact Relationship', 'Emergency Contact Phone', 'Emergency Contact Alt Phone', 'Emergency Contact Email'];
+const PRIVATE_FIELDS = ['Address', 'Address Street', 'Address Unit', 'Address City', 'Address State', 'Address Zip', 'DOB', 'Credentialing DOB', 'Alternate Phone', 'Alternate Email', 'Emergency Contact Name', 'Emergency Contact Relationship', 'Emergency Contact Phone', 'Emergency Contact Alt Phone', 'Emergency Contact Email'];
 const CRED_FIELDS = ['CAQH Username', 'CAQH Password', 'PECOS username', 'PECOS password'];
 
 const fbApp = initializeApp(firebaseConfig);
@@ -23791,6 +24609,12 @@ window.privDocsStore = {
   list: async (sid) => { try { const snap = await getDocs(query(collection(db, 'privateDocs'), where('sid', '==', sid))); const out = []; snap.forEach(d => out.push({ __id: d.id, ...d.data() })); return out; } catch (e) { console.warn(e); return null; } },
   add: async (rec) => { try { const ref = doc(collection(db, 'privateDocs')); await setDoc(ref, rec); return ref.id; } catch (e) { console.error(e); return null; } },
   remove: async (id) => { try { await deleteDoc(doc(db, 'privateDocs', id)); return true; } catch (e) { return false; } }
+};
+window.newsReadStore = {
+  // newsReads/{staffId}: which announcements this person has marked read {sid, ids:{postId:ISO}, at}
+  mine: async (sid) => { try { const s = await getDoc(doc(db, 'newsReads', sid)); return s.exists() ? s.data() : null; } catch (e) { console.warn(e); return null; } },
+  set: async (sid, rec) => { try { await setDoc(doc(db, 'newsReads', sid), rec); return true; } catch (e) { console.warn(e); return false; } },
+  all: async () => { try { const snap = await getDocs(collection(db, 'newsReads')); const out = []; snap.forEach(d => out.push({ __id: d.id, ...d.data() })); return out; } catch (e) { console.warn(e); return null; } }
 };
 window.rsvpStore = {
   // eventRsvps/{eid}__{sid}: one answer per person per event
