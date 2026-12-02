@@ -18634,7 +18634,7 @@ function safetyClose(){ const m=document.getElementById('safety-modal'); if(m) m
 // rows of people you supervise / your site, everything for admins.  EDITING needs Credentialing =
 // Manage (area 'cred') or Super Admin — everyone else sees it read-only.
 // Data: Firestore providerIns/{staffId} = {sid, st:{planKey:status}, start:'YYYY-MM-DD', by, at}
-var TINS={rows:null,loaded:false,q:'',team:'',status:'',only:false,busy:'',compact:true};
+var TINS={rows:null,loaded:false,q:'',team:'',status:'',only:false,busy:'',compact:true,who:'',at:0};
 // Panels, in the spreadsheet's column order. `k` is the stored key and must never change.
 const TINS_PLANS=[
   {k:'aetna',       l:'Aetna',                 n:'No Incident 2', s:'AETNA'},
@@ -18689,7 +18689,14 @@ function tinsCanEdit(){ try{ if(pvOn()) return pvIsSA()||pvCan('cred','manage');
 // practice's own row), or it could never be displayed.
 function tinsScope(){
   try{ const vis=visibleStaffIds('cap');
-    return (STAFF||[]).filter(function(s){ return s&&s._id&&(!vis||vis.has(s._id)); });
+    return (STAFF||[]).filter(function(s){
+      if(!s||!s._id) return false;
+      if(!vis||vis.has(s._id)) return true;
+      // Credentialing staff are the people who actually keep this page up to date, and the rules already
+      // let them WRITE a row — so they must be able to read it too. The Credentialing template leaves
+      // Capacity at "own", so scoping reads to capacity alone showed them an empty grid. (Dec 2 2026.)
+      try{ return pvSees('cred','manage',s._id); }catch(e){ return false; }
+    });
   }catch(e){ console.error(e); return []; }
 }
 // Rows actually shown: clinicians, plus anyone who already has panel data on file.
@@ -18705,18 +18712,29 @@ function tinsPeople(){
 // their own ids. Cached for TINS_FRESH_MS so moving around the app doesn't refetch every time —
 // the ↻ Refresh button and any save bypass the cache.
 const TINS_FRESH_MS=60000;
+// Who the cache belongs to. What you may READ depends entirely on the identity in play, so "See it as"
+// must invalidate it — otherwise coming back from a therapist's view keeps their one-row copy and
+// everyone else's statuses read as blank (reported by Will, Dec 2 2026).
+function tinsWho(){
+  try{ const me=homeMe();
+    return [ (me&&me._id)||'', currentRole(), (typeof VIEW_AS_ID!=='undefined'?(VIEW_AS_ID||''):''),
+             (typeof PV_PREVIEW!=='undefined'?(PV_PREVIEW||''):''), pvOn()?'pv':'old' ].join('|');
+  }catch(e){ return 'x'+Date.now(); }
+}
 async function tinsLoad(force){
-  if(TINS.loaded&&!force&&(Date.now()-(TINS.at||0))<TINS_FRESH_MS) return;
+  const who=tinsWho();
+  if(TINS.loaded&&!force&&TINS.who===who&&(Date.now()-(TINS.at||0))<TINS_FRESH_MS) return;
   try{
     const m={}; let list=null;
     if(window.tinsStore){
-      let wide=false; try{ wide=pvOn()?(pvIsSA()||pvSc('cap',1)==='all'):(currentRole()==='admin'||currentRole()==='superadmin'); }catch(e){}
+      let wide=false; try{ wide=pvOn()?(pvIsSA()||pvSc('cap',1)==='all'||(pvCan('cred','manage')&&pvSc('cred',2)==='all'))
+                                       :(currentRole()==='admin'||currentRole()==='superadmin'); }catch(e){}
       if(wide && tinsStore.all) list=await tinsStore.all();           // ← one request for the whole grid
       if(list===null||list===undefined) list=await tinsStore.forIds(tinsScope().map(function(s){ return s._id; }));
     }
     (list||[]).forEach(function(d){ if(d&&d.sid) m[d.sid]=d; });
-    TINS.rows=m; TINS.loaded=true; TINS.at=Date.now();
-  }catch(e){ console.error(e); TINS.rows=TINS.rows||{}; TINS.loaded=true; TINS.at=Date.now(); }
+    TINS.rows=m; TINS.loaded=true; TINS.at=Date.now(); TINS.who=who;
+  }catch(e){ console.error(e); TINS.rows=TINS.rows||{}; TINS.loaded=true; TINS.at=Date.now(); TINS.who=who; }
 }
 async function tinsRender(){
   const host=document.getElementById('tins-page'); if(!host) return;
@@ -18783,8 +18801,9 @@ function tinsCss(){ return '<style>'
   +'.tins-sel.none{background:#fff;color:#8b93a1;border:1px dashed #cfd5de}'
   +'.tins-dt{font:inherit;font-size:11.5px;border:1px solid #e0e4ea;border-radius:6px;padding:4px 6px;margin:3px;width:calc(100% - 6px);color:#122B67}'
   +'.tins-dtv{display:block;padding:5px 7px;font-size:11.5px;color:#4b5563;text-align:center}'
-  +'.tins-only{display:flex;align-items:center;gap:5px;cursor:pointer;margin:0 0 5px;font:inherit;line-height:1.1}'
-  +'.tins-only input{margin:0;width:11px;height:11px;flex:0 0 auto;accent-color:#18A9B6;cursor:pointer}'
+  +'.tins-only{display:flex;align-items:center;gap:4px;cursor:pointer;margin:0 0 4px;font:inherit;font-size:8px;'
+    +'font-weight:500;letter-spacing:0;line-height:1.1;white-space:nowrap}'
+  +'.tins-only input{margin:0;width:10px;height:10px;flex:0 0 auto;accent-color:#18A9B6;cursor:pointer}'
   +'.tins-cl{display:block}'
   +'.tins-lg{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}'
   +'.tins-lg .tins-pill{margin:0;padding:4px 9px;font-size:10.5px}'

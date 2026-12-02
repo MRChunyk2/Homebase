@@ -481,7 +481,9 @@ service cloud.firestore {
     // WRITE is Credentialing = Manage for that person (pvFor, so a site-scoped credentialer only edits
     // their own site) or an admin. One doc per clinician, so the scope really applies (unlike a kv blob).
     match /providerIns/{sid} {
-      allow read: if isDomain() && (isAdmin() || sid == myStaffId() || capLead(sid));
+      // Credentialing = Manage for that person can read too — they are allowed to WRITE the row below,
+      // and read-without-write made no sense for the people who maintain this page. (Dec 2 2026.)
+      allow read: if isDomain() && (isAdmin() || sid == myStaffId() || capLead(sid) || pvFor('cred', 2, sid));
       allow create, update: if isDomain() && (isAdmin() || pvFor('cred', 2, sid))
         && request.resource.data.sid == sid
         && request.resource.data.keys().hasOnly(['sid','st','start','by','at'])
