@@ -1800,6 +1800,7 @@ async function loadPersistedData() {
       });
     }
   } catch(e) { /* no saved data yet */ }
+  try{ staffApplyTermPassed(); }catch(e){}
 
   try {
     const recruitRes = await window.storage.get('app_recruit');
@@ -4385,11 +4386,11 @@ var IP_STATUS={
   open:{l:"Taking new clients",     c:"#15803d", bg:"#dcfce7"},
   full:{l:"Not taking new clients", c:"#b91c1c", bg:"#fee2e2"}
 };
-var IP_SID=null, IP_DOC=null, IP_SAVED=null, IP_TAB="req", IP_BRUSH="v", IP_PAINT=null, IP_OPENCAT={}, IP_CACHE={}, IP_REALM="", IP_DXQ="";
+var IP_SID=null, IP_DOC=null, IP_SAVED=null, IP_TAB="req", IP_BRUSH="v", IP_FREQ="w", IP_PAINT=null, IP_PAINTF="", IP_OPENCAT={}, IP_CACHE={}, IP_REALM="", IP_DXQ="";
 
 // Client types a clinician would PREFER for new referrals (a preference, not a rule).
 var IP_PREF_TYPES=["Children (under 12)","Adolescents (12–17)","Young Adults (18–25)","Adults","Older Adults (65+)","Couples","Families","Groups"];
-function ipBlank(){ return {status:"",openings:"",avail:{},offices:[],prefTypes:[],ages:[],modalities:[],modCert:[],modOther:"",dx:{},pop:{},wants:"",notes:"",extraSites:[],ident:{list:[],other:""},other:{cid:[],circ:[],dx:[]}}; }
+function ipBlank(){ return {status:"",openings:"",avail:{},freq:{},offices:[],prefTypes:[],ages:[],modalities:[],modCert:[],modOther:"",dx:{},pop:{},wants:"",notes:"",extraSites:[],ident:{list:[],other:""},other:{cid:[],circ:[],dx:[]}}; }
 function ipMe(){ const v=currentViewer(); if(v) return v; return STAFF.find(function(x){return x._id===window.AUTH_STAFF_ID;})||null; }
 function ipCanEdit(){ const me=ipMe(); return pvA('ip','manage',IP_SID) || !!(me && me._id===IP_SID); }
 function ipPeople(){
@@ -4451,7 +4452,7 @@ async function ipLoad(){
   if(!window.ipStore){ IP_DOC=ipBlank(); IP_SAVED=JSON.stringify(IP_DOC); return; }
   const d=await window.ipStore.get(IP_SID);
   IP_DOC=Object.assign(ipBlank(), d||{});
-  ["avail","dx","pop"].forEach(function(k){ if(!IP_DOC[k]||typeof IP_DOC[k]!=="object") IP_DOC[k]={}; });
+  ["avail","dx","pop","freq"].forEach(function(k){ if(!IP_DOC[k]||typeof IP_DOC[k]!=="object") IP_DOC[k]={}; });
   ["offices","prefTypes","ages","modalities","modCert","extraSites"].forEach(function(k){ if(!Array.isArray(IP_DOC[k])) IP_DOC[k]=[]; });
   if(IP_DOC.status==="limited") IP_DOC.status="open";   // "Limited" was retired: treat as taking clients
   // "Notes for Intake" was merged into the "hoping for" box (wants)
@@ -4641,13 +4642,18 @@ function ipToggle(k,v){ if(!ipCanEdit()) return; const a=IP_DOC[k]; const i=a.in
 // in-person availability at another site (IP_DOC.extraSites[i]).
 function ipGridGet(key){ if(key==="main") return IP_DOC.avail; const e=IP_DOC.extraSites[+key.slice(1)]; return e?e.avail:{}; }
 function ipGridSet(key,obj){ if(key==="main") IP_DOC.avail=obj; else { const e=IP_DOC.extraSites[+key.slice(1)]; if(e) e.avail=obj; } }
-function ipMarkTxt(m){ return m==="v"?"V":m==="p"?"P":m==="b"?"V/P":""; }
+function ipMarkTxt(m,f){ const t=m==="v"?"V":m==="p"?"P":m==="b"?"V/P":""; return t&&f==="bw"?t+" ½":t; }
+// Dec 2: every-other-week hours. Same shape as avail ({day:{hour:"bw"}}); main grid in IP_DOC.freq, other sites in extraSites[i].freq.
+// Missing = weekly, so older requests read as all weekly.
+function ipFreqGet(key){ try{ if(key==="main"){ if(!IP_DOC.freq||typeof IP_DOC.freq!=="object") IP_DOC.freq={}; return IP_DOC.freq; } const e=IP_DOC.extraSites[+key.slice(1)]; if(!e) return {}; if(!e.freq||typeof e.freq!=="object") e.freq={}; return e.freq; }catch(e){ return {}; } }
+function ipFreqSet(key,obj){ try{ if(key==="main") IP_DOC.freq=obj; else { const e=IP_DOC.extraSites[+key.slice(1)]; if(e) e.freq=obj; } }catch(e){} }
+function ipBwCount(av,fq){ let n=0; try{ Object.keys(fq||{}).forEach(function(d){ Object.keys(fq[d]||{}).forEach(function(h){ if(fq[d][h]==="bw"&&av&&av[d]&&av[d][h]) n++; }); }); }catch(e){} return n; }
 function ipGridTable(key){
-  const av=ipGridGet(key);
+  const av=ipGridGet(key), fq=ipFreqGet(key);
   let g='<div class="ip-grid-wrap"><table class="ip-cal" data-grid="'+key+'"><thead><tr><th></th>'+IP_DAYS.map(function(d){return '<th>'+d+'</th>';}).join("")+'</tr></thead><tbody>';
   IP_HOURS.forEach(function(h){
     g+='<tr><th>'+ipHourLabel(h)+'</th>';
-    IP_DAYS.forEach(function(d){ const m=(av[d]||{})[h]||""; g+='<td class="ip-cell m-'+(m||"x")+'" data-d="'+d+'" data-h="'+h+'">'+ipMarkTxt(m)+'</td>'; });
+    IP_DAYS.forEach(function(d){ const m=(av[d]||{})[h]||"", f=m?((fq[d]||{})[h]||""):""; g+='<td class="ip-cell m-'+(m||"x")+(f==="bw"?' f-bw':'')+'" data-d="'+d+'" data-h="'+h+'">'+ipMarkTxt(m,f)+'</td>'; });
     g+='</tr>';
   });
   return g+'</tbody></table></div>';
@@ -4656,11 +4662,13 @@ function ipHours(av){ let n=0; Object.keys(av||{}).forEach(function(d){ n+=Objec
 function ipAvailHtml(ro){
   const brushes=[["v","Virtual"],["p","In person"],["b","Either"],["",'Clear']];
   const main='<div><div class="ip-h">New-client hours</div>'
-    +'<div class="ip-sub">Only hours open for <strong>new</strong> clients. In person = '+(ipHomeSite(IP_SID)?'your home site, <strong>'+hesc(ifSiteName(ipHomeSite(IP_SID)))+'</strong>':'your home site')+'. '+(ro?'':'Pick a type, then click or drag across the grid.')+'</div>'
+    +'<div class="ip-sub">Only hours open for <strong>new</strong> clients. In person = '+(ipHomeSite(IP_SID)?'your home site, <strong>'+hesc(ifSiteName(ipHomeSite(IP_SID)))+'</strong>':'your home site')+'. '+(ro?'':'Pick a type and how often, then click or drag across the grid. Every-other-week hours show striped with ½ — one can hold two clients on alternating weeks.')+'</div>'
     +(ro?'':'<div class="ip-brushes">'+brushes.map(function(b){return '<button class="ip-brush b-'+(b[0]||"x")+(IP_BRUSH===b[0]?' on':'')+'" onclick="IP_BRUSH=\''+b[0]+'\';renderIntakeProfile()">'+b[1]+'</button>';}).join("")
-      +'<button class="ip-brush" style="margin-left:auto" onclick="ipClearAll()">Clear all</button></div>')
+      +'<button class="ip-brush" style="margin-left:auto" onclick="ipClearAll()">Clear all</button><span style="flex-basis:100%;height:0"></span>'
+      +'<span class="ip-flab" style="margin-left:0">How often</span>'+[["w","Weekly"],["bw","Every other week"]].map(function(b){ return '<button class="ip-brush ip-fq'+(IP_FREQ===b[0]?' on':'')+'" title="'+(b[0]==="bw"?'Alternating weeks — one hour can hold two every-other-week clients':'Same time every week')+'" onclick="IP_FREQ=\''+b[0]+'\';renderIntakeProfile()">'+b[1]+'</button>'; }).join("")
+      +'</div>')
     +ipGridTable("main")
-    +'<div class="ip-legend"><span><i class="m-v"></i>Virtual</span><span><i class="m-p"></i>In person</span><span><i class="m-b"></i>Either</span></div></div>';
+    +'<div class="ip-legend"><span><i class="m-v"></i>Virtual</span><span><i class="m-p"></i>In person</span><span><i class="m-b"></i>Either</span><span><i class="m-v f-bw"></i>Every other week (½)</span></div></div>';
   // Special availability at another site
   const sites=ipSites();
   const extras=IP_DOC.extraSites.map(function(e,i){
@@ -4673,11 +4681,11 @@ function ipAvailHtml(ro){
           +sites.map(function(o){ const hm=ipHomeSite(IP_SID), own=hm?o.k===hm:IP_DOC.offices.indexOf(o.k)>=0; const taken=used.indexOf(o.k)>=0&&e.site!==o.k;
             return '<option value="'+hesc(o.k)+'"'+(e.site===o.k?' selected':'')+(own||taken?' disabled':'')+'>'+hesc(o.l)+(own?' (your home site)':'')+'</option>'; }).join("")
         +'</select>'
-        +'<span class="ip-xcount">'+ipHours(e.avail)+' hrs</span>'
+        +'<span class="ip-xcount">'+ipHours(e.avail)+' hrs'+(ipBwCount(e.avail,e.freq)?' · '+ipBwCount(e.avail,e.freq)+' every other week':'')+'</span>'
         +(ro?'':'<button class="ip-linkbtn ip-xrm" onclick="ipXRemove('+i+')">Remove</button>')
       +'</div>'
       +'<input class="ip-in" id="ip-xn-'+i+'" placeholder="Details, e.g. “Tuesdays only, through December” or “covering for a colleague’s leave”"'+(ro?' disabled':'')+' value="'+hesc(e.note||"")+'" oninput="ipXSet('+i+',\'note\',this.value,true)">'
-      +'<div class="ip-sub" style="margin:8px 0 6px">In-person hours at this site for new clients. '+(ro?'':'Click or drag to mark; click a marked hour to clear it.')+'</div>'
+      +'<div class="ip-sub" style="margin:8px 0 6px">In-person hours at this site for new clients. '+(ro?'':'Click or drag to mark (uses the Weekly / Every other week choice above); click a marked hour to clear it.')+'</div>'
       +ipGridTable("x"+i)
       +'</div>';
   }).join("");
@@ -4690,27 +4698,29 @@ function ipAvailHtml(ro){
     +'</div>';
   return main+other;
 }
-function ipXAdd(){ if(!ipCanEdit()) return; IP_DOC.extraSites.push({site:"",note:"",avail:{}}); renderIntakeProfile(); }
+function ipXAdd(){ if(!ipCanEdit()) return; IP_DOC.extraSites.push({site:"",note:"",avail:{},freq:{}}); renderIntakeProfile(); }
 function ipXRemove(i){ if(!ipCanEdit()) return; const e=IP_DOC.extraSites[i];
   if(e && ipHours(e.avail) && !confirm("Remove this site and its hours?")) return;
   IP_DOC.extraSites.splice(i,1); renderIntakeProfile(); }
 function ipXSet(i,k,v,quiet){ if(!ipCanEdit()) return; const e=IP_DOC.extraSites[i]; if(!e) return; e[k]=v; if(quiet) ipMark(); else renderIntakeProfile(); }
 
 // Drag paints a rectangle: start cell → current cell (e.g. Mon–Fri, 9am–5pm in one drag).
-var IP_DOWN=false, IP_START=null, IP_SNAP=null, IP_GKEY="main";
+var IP_DOWN=false, IP_START=null, IP_SNAP=null, IP_FSNAP=null, IP_GKEY="main";
 function ipCellPos(c){ return {d:IP_DAYS.indexOf(c.getAttribute("data-d")), h:+c.getAttribute("data-h")}; }
 function ipPaintRect(to){
-  const av=JSON.parse(IP_SNAP);
+  const av=JSON.parse(IP_SNAP), fq=JSON.parse(IP_FSNAP||"{}");
   const d0=Math.min(IP_START.d,to.d), d1=Math.max(IP_START.d,to.d), h0=Math.min(IP_START.h,to.h), h1=Math.max(IP_START.h,to.h);
   for(let di=d0;di<=d1;di++){ const d=IP_DAYS[di];
-    for(let h=h0;h<=h1;h++){ if(!av[d]) av[d]={}; if(IP_PAINT) av[d][h]=IP_PAINT; else delete av[d][h]; }
+    for(let h=h0;h<=h1;h++){ if(!av[d]) av[d]={}; if(!fq[d]) fq[d]={};
+      if(IP_PAINT){ av[d][h]=IP_PAINT; if(IP_PAINTF==="bw") fq[d][h]="bw"; else delete fq[d][h]; } else { delete av[d][h]; delete fq[d][h]; } }
     if(av[d]&&!Object.keys(av[d]).length) delete av[d];
+    if(fq[d]&&!Object.keys(fq[d]).length) delete fq[d];
   }
-  ipGridSet(IP_GKEY,av);
+  ipGridSet(IP_GKEY,av); ipFreqSet(IP_GKEY,fq);
   const t=document.querySelector('#intake-profile-body .ip-cal[data-grid="'+IP_GKEY+'"]'); if(!t) return;
   t.querySelectorAll(".ip-cell").forEach(function(c){
-    const m=(av[c.dataset.d]||{})[c.dataset.h]||"";
-    c.className="ip-cell m-"+(m||"x"); c.textContent=ipMarkTxt(m);
+    const m=(av[c.dataset.d]||{})[c.dataset.h]||"", f=m?((fq[c.dataset.d]||{})[c.dataset.h]||""):"";
+    c.className="ip-cell m-"+(m||"x")+(f==="bw"?" f-bw":""); c.textContent=ipMarkTxt(m,f);
   });
 }
 function ipCellAt(x,y){ const el=document.elementFromPoint(x,y); const c=el&&el.closest&&el.closest(".ip-cell"); const t=c&&c.closest(".ip-cal"); return t&&t.getAttribute("data-grid")===IP_GKEY&&t.closest("#intake-profile-body")?c:null; }
@@ -4722,9 +4732,10 @@ function ipBindGrid(){
       const c=e.target.closest(".ip-cell"); if(!c) return; e.preventDefault();
       IP_GKEY=key;
       const brush=key==="main"?IP_BRUSH:"p";           // other sites are in person only
-      const cur=(ipGridGet(key)[c.dataset.d]||{})[c.dataset.h]||"";
-      IP_PAINT=(cur===brush)?"":brush;                  // starting on a marked cell erases instead
-      IP_DOWN=true; IP_START=ipCellPos(c); IP_SNAP=JSON.stringify(ipGridGet(key));
+      const cur=(ipGridGet(key)[c.dataset.d]||{})[c.dataset.h]||"", curF=cur?((ipFreqGet(key)[c.dataset.d]||{})[c.dataset.h]||"w"):"";
+      IP_PAINT=(cur===brush&&curF===IP_FREQ)?"":brush;  // starting on a cell already marked the same way erases instead
+      IP_PAINTF=IP_FREQ;
+      IP_DOWN=true; IP_START=ipCellPos(c); IP_SNAP=JSON.stringify(ipGridGet(key)); IP_FSNAP=JSON.stringify(ipFreqGet(key));
       ipPaintRect(IP_START);
     });
     t.addEventListener("pointermove",function(e){ if(!IP_DOWN||IP_GKEY!==key) return; const c=ipCellAt(e.clientX,e.clientY); if(c) ipPaintRect(ipCellPos(c)); });
@@ -4733,11 +4744,12 @@ function ipBindGrid(){
 window.addEventListener("pointerup",function(e){
   if(!IP_DOWN) return; const c=ipCellAt(e.clientX,e.clientY); if(c) ipPaintRect(ipCellPos(c));
   IP_DOWN=false; ipMark(); renderIntakeProfileSummaryOnly();
-  if(IP_GKEY!=="main"){ const i=+IP_GKEY.slice(1); const el=document.querySelectorAll("#intake-profile-body .ip-xcount")[i]; if(el) el.textContent=ipHours(IP_DOC.extraSites[i].avail)+" hrs"; }
+  if(IP_GKEY!=="main"){ const i=+IP_GKEY.slice(1); const el=document.querySelectorAll("#intake-profile-body .ip-xcount")[i]; if(el){ const xe=IP_DOC.extraSites[i], nb=ipBwCount(xe.avail,xe.freq); el.textContent=ipHours(xe.avail)+" hrs"+(nb?" · "+nb+" every other week":""); } }
 });
 function ipFootTxt(){
   const c=ipCounts(); const x=IP_DOC.extraSites.reduce(function(n,e){return n+ipHours(e.avail);},0);
-  return 'New-client hours: <strong>'+c.v+'</strong> virtual · <strong>'+c.p+'</strong> in person'+(x?' · <strong>'+x+'</strong> at other sites':'');
+  let bw=0; try{ bw=ipBwCount(IP_DOC.avail,IP_DOC.freq)+IP_DOC.extraSites.reduce(function(n,e){ return n+ipBwCount(e.avail,e.freq); },0); }catch(e){}
+  return 'New-client hours: <strong>'+c.v+'</strong> virtual · <strong>'+c.p+'</strong> in person'+(x?' · <strong>'+x+'</strong> at other sites':'')+(bw?' · <strong>'+bw+'</strong> every other week':'');
 }
 function renderIntakeProfileSummaryOnly(){
   const f=document.querySelector("#intake-profile-body .ip-reqfoot span"); if(!f) return;
@@ -5027,6 +5039,7 @@ function ipCss(){ return '<style>'
  +'.ip-cell{height:28px;padding:0;line-height:26px;overflow:hidden;white-space:nowrap;border:1px solid #f0eee8;text-align:center;font-size:10.5px;font-weight:800;cursor:pointer}'
  +'.ip-panel.ro .ip-cell{cursor:default}'
  +'.m-v{background:#dbeafe;color:#1d4ed8}.m-p{background:#dcfce7;color:#15803d}.m-b{background:#ede9fe;color:#6d28d9}.m-x{background:#fff}'
+ +'.f-bw{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.8) 0 4px,transparent 4px 8px)}.ip-flab{font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#6b7280;align-self:center;margin-left:10px}.ip-brush.ip-fq.on{background:#e6f6f8;border-color:#18A9B6;box-shadow:inset 0 0 0 1px #18A9B6;color:#0b4f56}'
  +'.ip-legend{display:flex;gap:16px;margin-top:10px;font-size:12px;color:#666}.ip-legend i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:6px;border:1px solid rgba(0,0,0,.06)}'
  +'.ip-panel button[disabled]{cursor:default}'
  +'.ip-eyebrow{font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#888}'
@@ -5291,11 +5304,12 @@ function ifSlots(p){
   const offices=(p.offices&&p.offices.length)?p.offices:[""];
   Object.keys(p.avail||{}).forEach(function(d){ Object.keys(p.avail[d]).forEach(function(h){
     const m=p.avail[d][h];
-    if(m==="v"||m==="b") out.push({d:d,h:+h,mode:"v",site:""});
-    if(m==="p"||m==="b") offices.forEach(function(o){ out.push({d:d,h:+h,mode:"p",site:o}); });
+    const bw=!!(p.freq&&p.freq[d]&&p.freq[d][h]==="bw");
+    if(m==="v"||m==="b") out.push({d:d,h:+h,mode:"v",site:"",bw:bw});
+    if(m==="p"||m==="b") offices.forEach(function(o){ out.push({d:d,h:+h,mode:"p",site:o,bw:bw}); });
   }); });
   (p.extraSites||[]).forEach(function(e){ if(!e.site) return; Object.keys(e.avail||{}).forEach(function(d){ Object.keys(e.avail[d]).forEach(function(h){
-    out.push({d:d,h:+h,mode:"p",site:e.site,extra:true});
+    out.push({d:d,h:+h,mode:"p",site:e.site,extra:true,bw:!!(e.freq&&e.freq[d]&&e.freq[d][h]==="bw")});
   }); }); });
   return out;
 }
@@ -5366,7 +5380,7 @@ function ifUniqHours(slots){ const s={}; slots.forEach(function(x){ s[x.d+x.h]=1
 // Collapse slots into readable runs: "Tue 3–7pm · Virtual"
 function ifRuns(slots){
   const groups={};
-  slots.forEach(function(sl){ const key=sl.d+"|"+(sl.mode==="v"?"Virtual":"In person"+(sl.site?" · "+ifSiteName(sl.site):"")); (groups[key]=groups[key]||[]).push(sl.h); });
+  slots.forEach(function(sl){ const key=sl.d+"|"+(sl.mode==="v"?"Virtual":"In person"+(sl.site?" · "+ifSiteName(sl.site):""))+(sl.bw?" · every other week":""); (groups[key]=groups[key]||[]).push(sl.h); });
   const out=[];
   IP_DAYS.forEach(function(d){
     Object.keys(groups).filter(function(k){return k.indexOf(d+"|")===0;}).sort().forEach(function(k){
@@ -5386,16 +5400,18 @@ async function renderIntakeFinder(){
   try{
     if(!IF_DATA){ body.innerHTML='<div class="ip-empty">Loading clinical profiles…</div>'; await ifLoad(); IF_ATT={}; }
     const inTeam=function(r){ return !IF.team.length||IF.team.indexOf(String(r.s["Team"]||""))>=0; };
-    const rows=IF_DATA.filter(inTeam);
+    const full=ifFullView(), visAll=full?IF_DATA:IF_DATA.filter(ifCanSee);   // Dec 2: supervisors / site leads see Profile status for their own people
+    if(!full) IF_TAB='stale';
+    const rows=visAll.filter(inTeam);
     const taking=rows.filter(function(r){ return r.p&&r.p.status==="open"; });
     const stale=rows.map(function(r){ return {r:r, age:r.p?ipAge(r.p):null, blank:!r.p}; }).filter(function(x){ return x.age===null||x.age>=IP_STALE_DAYS; });
     let nrev=[]; try{ nrev=rows.filter(function(r){ return r.p&&ipcNewFor(r.p).length; }); }catch(e){}
     const nUpd=stale.length+nrev.filter(function(r){ return !stale.some(function(x){ return x.r===r; }); }).length;
-    const tabs=[["match","🎯","Match a client",""],["teams","🗺️","Openings by team",String(taking.length)],["cal","🗓️","Openings calendar",""],["stale","⚠️","Profiles to update",nUpd?String(nUpd):""]];
+    const tabs=(full?[["match","🎯","Match a client",""],["teams","🗺️","Openings by team",String(taking.length)],["cal","🗓️","Openings calendar",""]]:[]).concat([["stale","📋","Profile status",nUpd?String(nUpd):""]]);
     const rail='<nav class="ifb-rail" aria-label="Client Intake sections"><div class="ifb-rh">Client Intake</div>'+tabs.map(function(t){ const on=IF_TAB===t[0];
       return '<button class="ifb-tab'+(on?' on':'')+(t[0]==="stale"&&nUpd?' warn':'')+'" aria-current="'+on+'" onclick="ifTab(\''+t[0]+'\')"><span class="ic" aria-hidden="true">'+t[1]+'</span><span class="t">'+t[2]+'</span>'+(t[3]?'<em>'+hesc(t[3])+'</em>':'')+'</button>'; }).join("")
       +'<div class="ifb-rf"><button class="ifb-link" onclick="ifRefresh()">↻ Refresh profiles</button>'+(IF_LOADED_AT?'<span>Loaded '+IF_LOADED_AT.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})+'</span>':'')+'</div></nav>';
-    const teams=ifTeamsAll();
+    const teams=full?ifTeamsAll():(function(){ const seen={}; visAll.forEach(function(r){ const t=String(r.s["Team"]||"").trim(); if(t) seen[t]=1; }); return Object.keys(seen).sort(); })();
     const bar='<div class="ifb-bar"><div class="ifb-chips"><span class="ifb-lab">Team</span>'
       +'<button class="ifb-chip'+(IF.team.length?'':' on')+'" onclick="IF.team=[];renderIntakeFinder()">All</button>'
       +teams.map(function(t){ const on=IF.team.indexOf(t)>=0; return '<button class="ifb-chip'+(on?' on':'')+'" aria-pressed="'+on+'" onclick="ifTog(\'team\',\''+hesc(t)+'\')">'+hesc(String(teamLabel(t)||t).replace(/ Team$/,''))+'</button>'; }).join("")+'</div>'
@@ -5404,11 +5420,11 @@ async function renderIntakeFinder(){
     const T={match:['Match a client','Fill in what you know about the client. Clinicians who fit are ranked below, best fit first.'],
       teams:['Openings by team','Clinical hours each clinician needs to get back on track vs. the new-client hours they’re requesting (1 new client ≈ 1 hr/week). Red rows first.'],
       cal:['Openings calendar','How many clinicians taking new clients are open each hour. Click an hour to see who.'],
-      stale:['Profiles to update','New Client Requests older than '+IP_STALE_DAYS+' days or never set up — their openings may be out of date.']}[IF_TAB]||['',''];
+      stale:['Profile status','Everyone’s New Client Request and clinical profile — click a name to open it'+(full?'':' on your team')+'. Requests older than '+IP_STALE_DAYS+' days or never set up need updating — their openings may be out of date.']}[IF_TAB]||['',''];
     let main='';
     if(IF_TAB==="teams") main=ifTeamsTab(rows);
     else if(IF_TAB==="cal") main=ifCalTab(rows);
-    else if(IF_TAB==="stale") main=ifStaleTab(stale)+ifNewRevHtml(nrev);
+    else if(IF_TAB==="stale") main=ifStatusTab(rows,stale)+ifNewRevHtml(nrev);
     else main=ifMatchTab(rows);
     body.innerHTML=ipCss()+ifCss()+ifbCss()+'<div class="ifb">'+rail+'<div class="ifb-main">'+bar+'<div class="ifb-title"><h2>'+T[0]+'</h2><p>'+T[1]+'</p></div>'+main+'</div></div>';
   }catch(e){ console.error("renderIntakeFinder",e); body.innerHTML='<div class="ip-empty">Couldn’t load Client Intake.</div>'; }
@@ -5435,7 +5451,15 @@ function ifSpotsTag(open,spots,need){
   return '<span class="ifb-spots" style="color:'+(ok?'#0b4f56':'#b91c1c')+'" title="'+(need>0?(ok?'Asking for enough new clients to get back on track':'Asking for fewer new clients than they need — about '+Math.ceil(need)+' to get back on track'):'New-client spots requested')+'">'+spots+' spot'+(spots===1?'':'s')+(need>0?(ok?' ✓':' ⚠'):'')+'</span>';
 }
 function ifName(s){ return '<button class="if-cname" onclick="ipOpenFor(\''+s._id+'\')" title="Open their Clinical Profile">'+hesc(s["Clinician"]||"")+'</button> '+ifAtt(s); }
-function ifHrs(p){ const u={},w={}; ifSlots(p).forEach(function(x){ if(x.mode==="v") u[x.d+x.h]=1; else w[x.d+x.h]=1; }); return {v:Object.keys(u).length,p:Object.keys(w).length}; }
+function ifHrs(p){ const u={},w={},b={}; ifSlots(p).forEach(function(x){ if(x.mode==="v") u[x.d+x.h]=1; else w[x.d+x.h]=1; if(x.bw) b[x.d+x.h]=1; }); return {v:Object.keys(u).length,p:Object.keys(w).length,bw:Object.keys(b).length}; }
+// Dec 2: requested clinical hrs/week from a New Client Request. Each new client ≈ 1 hr/week, except every-other-week clients ≈ ½.
+// Weekly open hours fill first; each every-other-week hour holds 2 alternating clients; any extra clients count as weekly.
+// With no every-other-week hours this is just the number of new clients (unchanged from before).
+function ifReqHrs(p){ try{ if(!p||p.status!=="open") return 0; const n=+p.openings||0; const all={},bw={};
+    ifSlots(p).forEach(function(x){ const k=x.d+"|"+x.h+"|"+(x.extra?x.site:""); all[k]=1; if(x.bw) bw[k]=1; });   // an Either hour is one hour
+    const B=Object.keys(bw).length, Wk=Object.keys(all).length-B; if(!B) return n;
+    const w=Math.min(n,Wk), b=Math.min(Math.max(0,n-w),2*B), rest=Math.max(0,n-w-b);
+    return w+b*0.5+rest; }catch(e){ return +((p&&p.openings)||0); } }
 function ifAgeTag(p){ const a=ipAge(p); return a===null?'<span class="ifb-stale">not set up</span>':a>=IP_STALE_DAYS?'<span class="ifb-stale">⚠ '+a+' days old</span>':'<span class="ifb-fresh">'+(a===0?'today':a+'d ago')+'</span>'; }
 
 // ── Match a client ──
@@ -5464,8 +5488,8 @@ function ifCalc(r){
   const s=r.s||{}, p=r.p, o={need:0,data:false,open:false,req:0,v:0,ip:0,st:'act',stTxt:'Active',flags:[],u:{nt:0,few:0,hrs:0}};
   try{
     try{ ifAtt(s); const a=IF_ATT[s._id]; if(a){ o.data=true; o.need=Math.max(0,Math.ceil((+a.need||0)-1e-9)); } }catch(e){}
-    o.open=!!(p&&p.status==='open'); o.req=o.open?(+p.openings||0):0;
-    if(p){ const h=ifHrs(p); o.v=h.v; o.ip=h.p; }
+    o.open=!!(p&&p.status==='open'); o.req=o.open?ifReqHrs(p):0; o.clients=o.open?(+p.openings||0):0;
+    if(p){ const h=ifHrs(p); o.v=h.v; o.ip=h.p; o.bw=h.bw||0; }
     try{ const es=effectiveStatus(s), lv=staffLeaveNow(s), today=staffTodayISO();
       if(lv||es==='On Leave'){ o.st='leave'; o.stTxt='On leave'+(lv&&lv.end?' until '+usDate(lv.end):''); }
       else if(es==='Off Boarding'){ o.st='off'; o.stTxt='Leaving'+(s['Term Date']?' · last day '+usDate(s['Term Date']):''); }
@@ -5539,9 +5563,9 @@ function ifTeamsTab(rows){
               +c.flags.map(function(f,i){ return '<div class="ifm-fl'+(/^Leave starts|^Only/.test(f)&&c.light==='g'?' n':'')+'">⚠ '+hesc(f)+'</div>'; }).join('')+'</td>'
               +'<td><span class="ifm-st '+c.st+'">'+hesc(c.stTxt)+'</span></td>'
               +'<td class="num">'+(c.data?(c.need?'<b>'+c.need+'</b>':'<span class="g">on track</span>'):'<span class="z" title="No clinical hours on their Capacity Dashboard yet">no hours yet</span>')+'</td>'
-              +'<td class="num">'+(c.open?'<b>'+c.req+'</b>':'<span class="z">'+(p?(p.status==='full'?'not taking':'not answered'):'no profile')+'</span>')+'</td>'
+              +'<td class="num">'+(c.open?'<b>'+c.req+'</b>'+(c.clients!==c.req?'<div class="ifb-sm" title="Every-other-week clients count as ½ hr a week">'+c.clients+' client'+(c.clients===1?'':'s')+'</div>':''):'<span class="z">'+(p?(p.status==='full'?'not taking':'not answered'):'no profile')+'</span>')+'</td>'
               +'<td class="num">'+(d>0?'<b class="g">+'+d+'</b>':d<0?'<b class="r">−'+(-d)+'</b>':'<span class="z">0</span>')+'</td>'
-              +'<td class="num">'+(p?c.v+'h · '+c.ip+'h':'—')+'</td><td>'+(p?ifAgeTag(p):'<span class="ifb-stale">not set up</span>')+'</td></tr>'; }).join('')+'</tbody></table></div>'
+              +'<td class="num">'+(p?c.v+'h · '+c.ip+'h'+(c.bw?'<div class="ifb-sm" title="Open hours marked every other week">'+c.bw+' every other wk</div>':''):'—')+'</td><td>'+(p?ifAgeTag(p):'<span class="ifb-stale">not set up</span>')+'</td></tr>'; }).join('')+'</tbody></table></div>'
           :'<div class="ifb-sm" style="padding:6px 0">Nobody on this team is taking new clients.</div>')
         +(not.length?'<details class="ifb-not"><summary>Not taking, on track ('+not.length+')</summary>'+not.map(function(x){ const p=x.r.p; return '<div><button class="if-cname" onclick="ipOpenFor(\''+x.r.s._id+'\')">'+hesc(x.r.s["Clinician"]||"")+'</button> <span class="ifb-sm">'+(p?(p.status==="full"?'not taking':'not answered'):'no profile')+(x.c.st!=='act'?' · '+hesc(x.c.stTxt):'')+'</span></div>'; }).join('')+'</details>':'')
         +'</section>';
@@ -5605,6 +5629,31 @@ function ifNewRevHtml(list){
           +'<td><button class="ip-linkbtn" onclick="ipOpenFor(\''+r.s._id+'\')">Open profile →</button></td></tr>'; }).join('')+'</tbody></table></div>';
   }catch(e){ console.error("ifNewRevHtml",e); return ''; }
 }
+// Dec 2: Profile status — everyone (filtered by team), not just the out-of-date ones. Super Admins / Client Intake viewers see
+// everyone; CTMs/CPMs and clinical supervisors see the people in their Clinical Profile for Intake scope (site / supervisees).
+var IF_STF='all';
+function ifFullView(){ try{ return pvOn()?pvCan('birds','view'):isAdminView(); }catch(e){ return false; } }
+function ifCanSee(r){ try{ const id=r&&r.s&&r.s._id; if(!id) return false;
+    if(pvOn()) return pvA('birds','view',id)||pvA('ip','view',id);
+    const me=currentViewer()||(STAFF||[]).find(function(x){ return x._id===window.AUTH_STAFF_ID; }); return !!(me&&superviseesOf(me._id).indexOf(id)>=0); }catch(e){ return false; } }
+function ifStatusTab(rows,stale){
+  try{ const t=IF_STF, staleSet={}; stale.forEach(function(x){ staleSet[x.r.s._id]=x; });
+    const all=rows.map(function(r){ const p=r.p, age=p?ipAge(p):null, upd=!!staleSet[r.s._id]; const steps=(p&&!ipMissing(p).length?1:0)+(p&&age!==null?3:0);
+      return {r:r,p:p,age:age,upd:upd,steps:steps}; });
+    const nU=all.filter(function(x){ return x.upd; }).length;
+    const list=all.filter(function(x){ return t==='all'||(t==='upd'?x.upd:!x.upd); })
+      .sort(function(a,b){ return (b.upd?1:0)-(a.upd?1:0)||(b.age===null?9999:b.age)-(a.age===null?9999:a.age)||String(a.r.s["Clinician"]).localeCompare(String(b.r.s["Clinician"])); });
+    const chip=function(k,l,n){ return '<button class="ifb-chip'+(t===k?' on':'')+'" onclick="IF_STF=\''+k+'\';renderIntakeFinder()">'+l+' <span style="opacity:.75">'+n+'</span></button>'; };
+    let h='<div class="ifb-chips" style="margin-bottom:10px"><span class="ifb-lab">Show</span>'+chip('all','Everyone',all.length)+chip('upd','Needs update',nU)+chip('ok','Up to date',all.length-nU)+'</div>';
+    if(!list.length) return h+'<div class="ifb-empty">'+(t==='upd'?'Everyone’s New Client Request is up to date.':'No one to show.')+'</div>';
+    return h+'<style>.ifb-st th,.ifb-st td{white-space:normal!important;vertical-align:middle}.ifb-st .ip-pill{white-space:nowrap}</style><div class="ifb-team" style="padding:4px 10px;overflow-x:auto"><table class="ifb-t ifb-st"><thead><tr><th class="l">Clinician · needs / spots</th><th class="l">Team</th><th class="l">New Client Request</th><th class="l">Clinical profile</th><th class="l">Last updated</th></tr></thead><tbody>'
+      +list.map(function(x){ const p=x.p, st=p&&IP_STATUS[p.status];
+        return '<tr><td class="l">'+ifName(x.r.s)+'</td><td class="l">'+hesc(String(teamLabel(x.r.s["Team"])||'').replace(/ Team$/,''))+'</td>'
+          +'<td class="l">'+(st?'<span class="ip-pill" style="background:'+st.bg+';color:'+st.c+'">'+st.l+'</span>':'<span class="ifb-stale">not set up</span>')+'</td>'
+          +'<td class="l">'+(p?(x.steps>=4?'<span class="ifb-fresh" style="white-space:nowrap">✓ 4/4 done</span>':'<span class="ifb-stale" style="white-space:nowrap">'+x.steps+'/4 done</span>'+(ipMissing(p).length?'<div class="ifb-sm">no '+hesc(ipMissing(p).join(' or '))+'</div>':'')):'<span class="ifb-stale">never filled in</span>')+'</td>'
+          +'<td class="l">'+(!p?'<span class="ifb-sm">—</span>':x.age===null?'<span class="ifb-stale">request not set up</span>':x.upd?'<span class="ifb-stale" style="white-space:nowrap">⚠ '+x.age+'d ago</span>':'<span class="ifb-fresh">'+(x.age===0?'today':x.age+'d ago')+'</span>')+'</td>'
+          +'</tr>'; }).join('')+'</tbody></table></div>';
+  }catch(e){ console.error('ifStatusTab',e); return ifStaleTab(stale); } }
 function ifStaleTab(stale){
   if(!stale.length) return '<div class="ifb-empty">Everyone’s New Client Request is up to date.</div>';
   stale.sort(function(a,b){ return (b.age===null?9999:b.age)-(a.age===null?9999:a.age); });
@@ -7141,10 +7190,11 @@ function renderMeetings(){
         +(isG
           ? F('Group',mtgGroupSelHtml('mtg-gsel','mtg-gname',st0.isGroup?(E.group||''):'',true),true)
             +F('Date','<input type="date" id="mtg-date" class="me-in" min="'+lo+'" max="'+hi+'" value="'+hesc(dflt)+'" onchange="mtgDurPreview()">')
-            +F('Clients who attended','<div class="mf-step"><button type="button" onclick="mtgHcStep(-1)" aria-label="One fewer">−</button><input id="mtg-ghc" type="number" min="0" max="60" inputmode="numeric" value="'+hesc(E.headcount!=null&&E.headcount!==''?String(E.headcount):'')+'" placeholder="0" oninput="mtgDurPreview()"><button type="button" onclick="mtgHcStep(1)" aria-label="One more">+</button></div>')
+            +F('Clients who attended','<div class="mf-step"><button type="button" onclick="mtgHcStep(-1)" aria-label="One fewer">−</button><input id="mtg-ghc" type="number" min="0" max="60" step="1" inputmode="numeric" value="'+hesc(E.headcount!=null&&E.headcount!==''?String(E.headcount):'')+'" placeholder="0" oninput="if(/[^0-9]/.test(this.value))this.value=String(parseInt(this.value,10)||0);mtgDurPreview()"><button type="button" onclick="mtgHcStep(1)" aria-label="One more">+</button></div>')
+            +F('Group length (hours)','<div class="mf-step"><button type="button" onclick="mtgGhrsStep(-0.5)" aria-label="Half an hour less">−</button><input id="mtg-ghrs" type="number" min="0.5" max="8" step="0.1" inputmode="decimal" value="'+(E.mins>0?(Math.round(E.mins/6)/10).toFixed(1):'1.0')+'" oninput="mtgDurPreview()" onblur="this.value=mtgGroupHrs().toFixed(1);mtgDurPreview()"><button type="button" onclick="mtgGhrsStep(0.5)" aria-label="Half an hour more">+</button></div><span class="mf-h">One decimal, e.g. 1.5</span>')
             +F('In person or virtual','<input type="hidden" id="mtg-gcode" value="'+hesc(/^GV/i.test(E.code||'')?'GV 90853':E.code?'G 90853':'')+'"><div class="mf-seg">'
               +'<button type="button" class="me-gfmt'+(/^G 90853/i.test(E.code||'')?' on':'')+'" data-c="G 90853" onclick="mtgSetGCode(\'G 90853\')">In person</button>'
-              +'<button type="button" class="me-gfmt'+(/^GV/i.test(E.code||'')?' on':'')+'" data-c="GV 90853" onclick="mtgSetGCode(\'GV 90853\')">Virtual</button></div><span class="mf-h">Billed as 90853 · always 1 hour</span>',true)
+              +'<button type="button" class="me-gfmt'+(/^GV/i.test(E.code||'')?' on':'')+'" data-c="GV 90853" onclick="mtgSetGCode(\'GV 90853\')">Virtual</button></div><span class="mf-h">Billed as 90853</span>',true)
             +'<input type="hidden" id="mtg-start" value="'+hesc(E.start||'')+'"><input type="hidden" id="mtg-len" value="60"><input type="hidden" id="mtg-end" value="'+hesc(E.end||'')+'">'
           : F('Kind of time','<select id="mtg-type" class="me-in" onchange="mtgPickTypeSel(this)"><option value="">Choose…</option>'+sortedTypes.map(function(t){ return '<option value="'+hesc(t.label)+'"'+(t.label===selType?' selected':'')+'>'+hesc((t.icon?t.icon+' ':'')+(t.short||t.label))+' — '+hesc(mtgRateTxt(t))+'</option>'; }).join('')+'</select>'
               +'<span class="mf-h" id="mtg-type-d">'+hesc(st0.ex||st0.desc||'')+'</span>',true)
@@ -7370,9 +7420,14 @@ function mtgSetDay(d){ try{ const el=document.getElementById('mtg-date'); if(el)
 function mtgSetLen(m){
   try{ const l=document.getElementById('mtg-len'); if(l) l.value=m; const mo=document.getElementById('mtg-more'); if(mo) mo.value=([15,30,45,60,90,120,180].indexOf(m)<0?String(m):''); mtgDurPreview(); }catch(err){}
 }
+// Dec 2: group length in hours, one decimal (0.5–8). Stored as minutes on the entry (mins); older entries = 60.
+function mtgGroupHrs(){ try{ const el=document.getElementById('mtg-ghrs'); let h=el?parseFloat(el.value):1; if(isNaN(h)||h<=0) h=1; h=Math.max(0.5,Math.min(8,Math.round(h*10)/10)); return h; }catch(e){ return 1; } }
+function mtgGhrsStep(d){ try{ const el=document.getElementById('mtg-ghrs'); if(!el) return; el.value=Math.max(0.5,Math.min(8,Math.round(((parseFloat(el.value)||1)+d)*10)/10)).toFixed(1); mtgDurPreview(); }catch(e){} }
+function grpHrsOf(m){ try{ const n=+(m&&m.mins); return n>0?Math.round(n/6)/10:1; }catch(e){ return 1; } }   // logged group entry → hours (1 decimal)
+function grpClinPer(){ try{ const S=(MTG_GUIDE&&MTG_GUIDE.settings)||{}; return S.groupClinPer!=null&&S.groupClinPer!==''?+S.groupClinPer:0.33; }catch(e){ return 0.33; } }
 function mtgDurPreview(){
   try{ const el=document.getElementById('mtg-dur'); if(!el) return;
-    const type=mtgCurType(), t=mtgTypeOf(type)||{}, d=(document.getElementById('mtg-date')||{}).value, st=(document.getElementById('mtg-start')||{}).value, len=t.isGroup?60:+((document.getElementById('mtg-len')||{}).value||0);
+    const type=mtgCurType(), t=mtgTypeOf(type)||{}, d=(document.getElementById('mtg-date')||{}).value, st=(document.getElementById('mtg-start')||{}).value, len=t.isGroup?Math.round(mtgGroupHrs()*60):+((document.getElementById('mtg-len')||{}).value||0);
     const en=document.getElementById('mtg-end');
     let end=''; if(st&&len){ const p=st.split(':'); let x=((+p[0])*60+(+p[1])+len)%1440; end=String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0'); }
     if(en) en.value=end;
@@ -7385,6 +7440,8 @@ function mtgDurPreview(){
       rows.push(d?['Date',hesc(day)]:todo('Date','pick the date'));
       rows.push(code?['Code','90853 · '+(/^GV/.test(code)?'virtual':'in person')]:todo('Code','in person or virtual?'));
       rows.push(hc?['Attended',String(hc)]:todo('Attended','how many attended?'));
+      const gh=mtgGroupHrs(); rows.push(['Length',gh.toFixed(1)+' hr'+(gh===1?'':'s')]);
+      if(hc) rows.push(['Capacity credit',(Math.round(hc*grpClinPer()*gh*10)/10).toFixed(1)+' hrs <span style="font-weight:400;color:#6b7280">('+hc+' × '+grpClinPer()+' × '+gh.toFixed(1)+' hrs)</span>']);
       if(code&&hc&&mtgIsHeadCode(code)&&!mtgNoMoney()) rows.push(['Pay','$'+(hc*GS.rate).toFixed(2)+' <span style="font-weight:400;color:#6b7280">('+hc+' × $'+GS.rate+')</span>','mf-tot']);
       if(pp) rows.push(['Pay period',hesc(pp.label.replace('Pay Period ',''))]);
       el.innerHTML=mtgSumCard(rows); return; }
@@ -7406,11 +7463,11 @@ async function mtgSubmit(again){
     const type=mtgCurType(); if(!type){ showToast('Choose what it was first'); return; }
     const mt0=mtgTypeOf(type)||{};
     const date=(document.getElementById('mtg-date')||{}).value; let st=(document.getElementById('mtg-start')||{}).value||'', en=(document.getElementById('mtg-end')||{}).value||'';
-    if(mt0.isGroup){ if(!date){ showToast('Pick the date of the group'); return; } if(st){ const p=st.split(':'), t2=((+p[0])*60+(+p[1])+60)%1440; en=String(Math.floor(t2/60)).padStart(2,'0')+':'+String(t2%60).padStart(2,'0'); } else en=''; }   // groups: date only (time = the group's usual time, if set)
+    if(mt0.isGroup){ if(!date){ showToast('Pick the date of the group'); return; } const gmins=Math.round(mtgGroupHrs()*60); if(st){ const p=st.split(':'), t2=((+p[0])*60+(+p[1])+gmins)%1440; en=String(Math.floor(t2/60)).padStart(2,'0')+':'+String(t2%60).padStart(2,'0'); } else en=''; }   // groups: date only (time = the group's usual time, if set)
     else if(!date||!st||!en){ showToast(!date?'Pick the day':!st?'Pick when it started':'Pick how long it was'); return; }
     const ppIdx=mtgPPfor(date);
     if(mtgAllowedPPs().indexOf(ppIdx)<0){ showToast('⚠ You can log time for the current or previous pay period only. For earlier time, please contact HR.'); return; }
-    const mins=mt0.isGroup?60:mtgMins(st,en); if(mins<=0||mins>16*60){ showToast('Check the start and end times'); return; }
+    const mins=mt0.isGroup?Math.round(mtgGroupHrs()*60):mtgMins(st,en); if(mins<=0||mins>16*60){ showToast('Check the start and end times'); return; }
     const mt=mtgTypeOf(type)||{};
     if(mt.role){ try{ if(staffRolesOf(v).indexOf(mt.role)<0){ showToast('⚠ '+type+' is only for '+mt.role+'s'); return; } }catch(e){} }
     let grp=mt.askGroup?((document.getElementById('mtg-group')||{}).value||'').trim().slice(0,120):'', gcode='', ghc='';
@@ -8871,12 +8928,14 @@ function renderRosterTabs(){
   // Private Docs: Super Admins only (never the employee, never a custom role) — see privDocsHtml.
   const privOK=(function(){ try{ return (pvOn()?pvCan('pd','view'):isSuperAdminView()&&currentRole()==='superadmin'); }catch(e){ return false; } })();
   if(privOK&&s&&s._id!==window.AUTH_STAFF_ID) TABS.push({k:'priv', l:'🔒 Private Docs'});
+  try{ if(s&&offShow(s)) TABS.push({k:'off', l:'🚪 Offboarding'}); }catch(e){}
+  if(rosterDetailTab==='off'&&!TABS.some(function(t){ return t.k==='off'; })) rosterDetailTab='demo';
   if(rosterDetailTab==='priv'&&!(privOK&&s&&s._id!==window.AUTH_STAFF_ID)) rosterDetailTab='demo';
   const bar = TABS.map(t=>`<button onclick="switchRosterTab('${t.k}')"
       class="tab-btn${rosterDetailTab===t.k?' tab-btn-active':''}">${t.l}${t.badge?`<span class="tab-badge${rosterDetailTab===t.k?' tab-badge-active':''}">${t.badge}</span>`:''}</button>`).join('');
   if(rosterDetailTab==='comp' && !hbCan('see-comp')) rosterDetailTab='demo'; // never serve comp to non-super-admins
   if(rosterDetailTab==='files' && !(hbCan('see-files') || (s && (currentViewer()&&currentViewer()._id===s._id || window.AUTH_STAFF_ID===s._id)))) rosterDetailTab='demo';
-  let content = rosterDetailTab==='files' ? filesPanel : rosterDetailTab==='priv' ? '<div id="priv-docs"><div class="hs-none">Loading…</div></div>' : (panels[rosterDetailTab]||'');
+  let content = rosterDetailTab==='files' ? filesPanel : rosterDetailTab==='priv' ? '<div id="priv-docs"><div class="hs-none">Loading…</div></div>' : rosterDetailTab==='off'&&s ? offCss()+offPanelHtml(s) : (panels[rosterDetailTab]||'');
   try{ if(s&&rosterDetailTab==='files'&&pvAllA('npd','view')) content=compChecklistHtml(s._id)+content; }catch(e){}
   try{ if(s&&rosterDetailTab==='files') content+=sec('Signed documents')+'<div id="pf-signed" class="muted" style="font-size:12.5px">Loading…</div>'; }catch(e){}
   try{ if(s&&rosterDetailTab==='cred') content+=sec('Credentialing documents')+docsListHtml(s,'license');
@@ -8889,7 +8948,7 @@ function renderRosterTabs(){
     const nP=cut>0?cnt(dem.slice(0,cut)):0, nJ=cut>0?cnt(dem.slice(cut)):0;
     const has=function(k){ return TABS.some(function(t){ return t.k===k; }); };
     const G=[['Profile',[['demo:p','👤','Contact & personal',nP],['demo:j','💼','Job & capacity',nJ]].concat(has('cred')?[['cred','🪪','Credentialing',0]]:[])],
-      ['Records',[['ceu','🎓','Training & CEU',0]].concat(has('files')?[['files','📂','Non-Private Docs',0,(s&&s['_files']||[]).length]]:[])],
+      ['Records',[['ceu','🎓','Training & CEU',0]].concat(has('files')?[['files','📂','Non-Private Docs',0,(s&&s['_files']||[]).length]]:[]).concat(has('off')?[['off','🚪','Offboarding',0]]:[])],
       ['Restricted',(has('comp')?[['comp','💵','Comp & Benes',0]]:[]).concat(has('priv')?[['priv','🔒','Private Docs',0]]:[])]];
     const curK=rosterDetailTab==='demo'?'demo:'+sub:rosterDetailTab;
     const nav='<nav class="pfa-nav" aria-label="Employee File sections">'+G.filter(function(g){ return g[1].length; }).map(function(g){ return '<div class="pfa-g">'+g[0]+'</div>'
@@ -8905,6 +8964,7 @@ function renderRosterTabs(){
     document.getElementById('m-body').innerHTML=`<div class="tab-bar">${bar}</div><div>${content}</div>`; }
   if(rosterDetailTab==='files' && sid){ try{ loadProfileReviews(sid); }catch(e){} }
   if(rosterDetailTab==='priv' && sid){ try{ privDocsLoad(sid); }catch(e){} }
+  if(rosterDetailTab==='off' && sid){ try{ offPaint(sid); }catch(e){} }
   if(rosterDetailTab==='files' && sid){ try{ pfLoadSigned(sid); }catch(e){} }
   // If the demo tab is showing and this person has a supervisee panel, paint its
   // add-list (the picker is built but its list is filled by JS).
@@ -9593,6 +9653,188 @@ function teamHistLine(p){
     const txt=h.length>1?h.map(function(x,i){ return hesc(tl(x.team))+(i?' from '+usDate(x.from):''); }).join(' → '):hesc(tl(p['Team']||''));
     return txt+((pvA('roster','manage')||hbCan('edit-profiles'))?' <button class="me-x" style="color:#122B67;font-weight:700" onclick="teamHistOpen(\''+p._id+'\')">🗓 Team history</button>':''); }catch(e){ return hesc(p['Team']||''); }
 }
+// ── Offboarding (Dec 2 2026) ─────────────────────────────────────────────
+// A term date (last day) puts someone in Off Boarding and starts a checklist for HR; choosing Off Boarding asks for the
+// term date (both ways). The day AFTER the term date they read as Terminated everywhere (staffApplyTermPassed), so they
+// leave rosters, My Team, Org Chart, Client Intake, capacity lists and sign-offs; the capacity goal already stops on the
+// term date, and Workforce analysis / payroll use the Term Date.
+// Stores: offboarding/{sid} = {status:'open'|'done'|'cancelled', term, notice, started, by, tasks:[{id,title,owner,when,days,note,done,doneBy,doneAt}], completedAt}
+//         offboardingPrivate/{sid} = {type, reason, rehire, exitDate, exitStatus, notes}  (HR only — never the employee)
+//         kv app_offboard_tpl = {tasks:[{id,title,owner,when,days,note}], reasons:[…]}  (Control Panel → Offboarding checklist)
+var OFF_OWNERS=['HR','Supervisor','CTM / CPM','IT / Operations','Payroll','Billing','Credentialing','Employee'];
+var OFF_TYPES=['Resignation (voluntary)','Termination (involuntary)','Retirement','End of contract / temporary','Other'];
+var OFF_DEF={tasks:[
+  {id:'t1',title:'Confirm the last day and notice in writing',owner:'HR',when:'before',days:14,note:''},
+  {id:'t2',title:'Tell their supervisor and CTM / CPM',owner:'HR',when:'before',days:14,note:''},
+  {id:'t3',title:'Set their New Client Request to “Not now”',owner:'CTM / CPM',when:'before',days:14,note:'Stops new referrals from Client Intake'},
+  {id:'t4',title:'Client transition plan — discharge or transfer each client',owner:'Supervisor',when:'before',days:7,note:''},
+  {id:'t5',title:'Exit interview',owner:'HR',when:'before',days:3,note:''},
+  {id:'t6',title:'Finish and sign all notes and paperwork',owner:'Employee',when:'on',days:0,note:''},
+  {id:'t7',title:'Return laptop, keys and badge',owner:'Employee',when:'on',days:0,note:''},
+  {id:'t8',title:'Final paycheck',owner:'Payroll',when:'on',days:0,note:'Check state timing rules'},
+  {id:'t9',title:'Turn off email, Google Voice and system logins',owner:'IT / Operations',when:'after',days:1,note:''},
+  {id:'t10',title:'Remove from the EHR and scheduling',owner:'IT / Operations',when:'after',days:1,note:''},
+  {id:'t11',title:'Benefits end date and COBRA information',owner:'HR',when:'after',days:7,note:''},
+  {id:'t12',title:'Tell payers / update credentialing',owner:'Credentialing',when:'after',days:7,note:''},
+  {id:'t13',title:'Update website, directory and phone lists',owner:'IT / Operations',when:'after',days:7,note:''}],
+  reasons:['New job','Relocation','Personal / family','Return to school','Compensation','Workload','Performance','Conduct','Position ended','Other']};
+var OFF={tpl:null,draft:null,dirty:false};
+function offToday(){ try{ return capISO(capDateOf(new Date())); }catch(e){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); } }
+function offISO(v){ try{ const d=capDateOf(v); return d&&!isNaN(d)?capISO(d):''; }catch(e){ return ''; } }
+function offCanView(){ try{ return pvOn()?pvCan('onb','view'):isAdminView(); }catch(e){ return false; } }
+function offCanManage(){ try{ return pvOn()?pvCan('onb','manage'):isAdminView(); }catch(e){ return false; } }
+function offIsSelf(s){ try{ const v=currentViewer(); return !!(s&&((window.AUTH_STAFF_ID&&s._id===window.AUTH_STAFF_ID)||(v&&v._id===s._id))); }catch(e){ return false; } }
+function offMeName(){ try{ const me=(typeof homeMe==='function'&&homeMe())||currentViewer()||(STAFF||[]).find(function(x){ return x._id===window.AUTH_STAFF_ID; }); return (me&&me['Clinician'])||'HR'; }catch(e){ return 'HR'; } }
+// Show the Offboarding section? HR (view) whenever there's a term date; the employee only while they're in Off Boarding.
+function offShow(s){ try{ if(!s) return false; const st=normStatus(s['Employee Status']);
+    if(offIsSelf(s)&&!offCanView()) return st==='Off Boarding';
+    return offCanView()&&(st==='Off Boarding'||!!offISO(s['Term Date'])); }catch(e){ return false; } }
+// The day after the last day → Terminated (in memory; written on the next save of that record).
+function staffApplyTermPassed(){ try{ const t=offToday(); (STAFF||[]).forEach(function(s){ try{ const st=normStatus(s['Employee Status']), td=offISO(s['Term Date']);
+      if(st!=='Terminated'&&td&&td<t){ s._statusBeforeTerm=st; s['Employee Status']='Terminated'; s._autoTermed=true; } }catch(e){} }); }catch(e){ console.error('staffApplyTermPassed',e); } }
+async function offLoadTpl(){ try{ const r=await window.storage.get('app_offboard_tpl'); OFF.tpl=r&&r.value?JSON.parse(r.value):null; }catch(e){ OFF.tpl=null; }
+  if(!OFF.tpl||!Array.isArray(OFF.tpl.tasks)) OFF.tpl=JSON.parse(JSON.stringify(OFF_DEF)); if(!Array.isArray(OFF.tpl.reasons)) OFF.tpl.reasons=OFF_DEF.reasons.slice(); return OFF.tpl; }
+function offDue(term,t){ try{ const d=capDateOf(term); if(!d) return ''; const n=t.when==='before'?-(+t.days||0):t.when==='after'?(+t.days||0):0; return capISO(new Date(d.getFullYear(),d.getMonth(),d.getDate()+n)); }catch(e){ return ''; } }
+function offWhenTxt(t){ const n=+t.days||0; return t.when==='on'||!n?'on the last day':n+' day'+(n===1?'':'s')+' '+(t.when==='before'?'before':'after'); }
+// Start (or refresh the dates of) someone's checklist. Called when they move to Off Boarding.
+async function offEnsureRun(s){
+  try{ if(!s||!window.offStore||!offCanManage()) return null; await offLoadTpl();
+    const term=offISO(s['Term Date']), notice=offISO(s['Notice Date']); let run=await window.offStore.get(s._id);
+    if(run&&run.status==='open'){ if(run.term!==term||run.notice!==notice){ run.term=term; run.notice=notice; await window.offStore.set(s._id,run); } return run; }
+    run={status:'open',term:term,notice:notice,started:offToday(),by:offMeName(),name:s['Clinician']||'',
+      tasks:OFF.tpl.tasks.map(function(t){ return {id:t.id,title:t.title,owner:t.owner,when:t.when,days:+t.days||0,note:t.note||'',done:false}; })};
+    await window.offStore.set(s._id,run); return run;
+  }catch(e){ console.error('offEnsureRun',e); return null; } }
+async function offCloseRun(sid,status){ try{ if(!window.offStore) return; const run=await window.offStore.get(sid); if(!run||run.status!=='open') return; run.status=status; run.completedAt=offToday(); run.completedBy=offMeName(); await window.offStore.set(sid,run); }catch(e){ console.error('offCloseRun',e); } }
+// Edit form: "Add a term date" flips the status to Off Boarding so the dates appear.
+function efTermAdd(){ try{ const es=document.querySelector('#m-edit-grid #ef-status'); if(!es) return;
+    const o=[].slice.call(es.options||[]).find(function(x){ return normStatus(x.value)==='Off Boarding'; }); if(!o){ showToast('⚠ Off Boarding isn’t one of the status choices'); return; }
+    es.value=o.value; es.dispatchEvent(new Event('change',{bubbles:true})); capEfSync(); const t=document.getElementById('ef-term'); if(t) t.focus(); }catch(e){ console.error('efTermAdd',e); } }
+
+// ── Employee File → Offboarding ──
+function offPanelHtml(s){ return '<div id="pf-off" data-sid="'+hesc(s._id)+'"><div class="hs-none">Loading…</div></div>'; }
+async function offPaint(sid){
+  const el=document.getElementById('pf-off'); if(!el) return;
+  try{ const s=(STAFF||[]).find(function(x){ return x._id===sid; }); if(!s){ el.innerHTML=''; return; }
+    const hr=offCanView(), mng=offCanManage(), self=offIsSelf(s)&&!hr;
+    const run=window.offStore?await window.offStore.get(sid):null; let pv=null; if(hr&&window.offPrivStore){ try{ pv=await window.offPrivStore.get(sid); }catch(e){} }
+    await offLoadTpl();
+    const term=offISO(s['Term Date']), notice=offISO(s['Notice Date']), t=offToday(), st=normStatus(s['Employee Status']);
+    const days=term?Math.round((capDateOf(term)-capDateOf(t))/86400000):null;
+    const when=days===null?'':days>0?days+' day'+(days===1?'':'s')+' left':days===0?'today is the last day':Math.abs(days)+' day'+(days===-1?'':'s')+' ago';
+    let h='<div class="off-sum"><div><div class="off-k">Last day (term date)</div><div class="off-v">'+(term?usDate(term):'—')+' <span class="off-sm">'+when+'</span></div></div>'
+      +'<div><div class="off-k">Notice given</div><div class="off-v">'+(notice?usDate(notice):'—')+'</div></div>'
+      +'<div><div class="off-k">Status</div><div class="off-v"><span class="pill '+statusCls(st)+'">'+hesc(st)+'</span>'+(run&&run.status==='done'?' <span class="off-sm">checklist completed '+usDate(run.completedAt)+'</span>':run&&run.status==='cancelled'?' <span class="off-sm">offboarding cancelled</span>':'')+'</div></div>';
+    if(run&&run.tasks){ const all=run.tasks.filter(function(x){ return !self||x.owner==='Employee'; }), dn=all.filter(function(x){ return x.done; }).length;
+      h+='<div style="flex:1;min-width:180px"><div class="off-k">Checklist</div><div class="off-v">'+dn+' of '+all.length+' done</div><div class="off-bar"><i style="width:'+(all.length?Math.round(dn*100/all.length):0)+'%"></i></div></div>'; }
+    h+='</div>';
+    if(self) h+='<div class="off-note">Your last day is <b>'+(term?usDate(term):'—')+'</b>. These are the items for you before you go — HR will check them off with you.</div>';
+    // HR details (private)
+    if(hr){ const P=pv||{}; const dis=mng?'':' disabled';
+      const sel=function(id,opts,v){ return '<select id="'+id+'"'+dis+'><option value="">—</option>'+opts.map(function(o){ return '<option'+(o===v?' selected':'')+'>'+hesc(o)+'</option>'; }).join('')+'</select>'; };
+      h+='<div class="off-card"><div class="off-ch">Separation details <span class="off-lock">🔒 Only HR sees this</span></div><div class="off-grid">'
+        +'<label>Type'+sel('off-type',OFF_TYPES,P.type||'')+'</label>'
+        +'<label>Reason'+sel('off-reason',OFF.tpl.reasons||[],P.reason||'')+'</label>'
+        +'<label>Eligible for rehire'+sel('off-rehire',['Yes','No','Conditional'],P.rehire||'')+'</label>'
+        +'<label>Exit interview date<input type="date" id="off-exitd" value="'+hesc(P.exitDate||'')+'"'+dis+'></label>'
+        +'<label>Exit interview'+sel('off-exits',['Scheduled','Done','Declined','Not needed'],P.exitStatus||'')+'</label>'
+        +'<label class="wide">Private notes<textarea id="off-notes" rows="2" maxlength="2000"'+dis+'>'+hesc(P.notes||'')+'</textarea></label></div>'
+        +(mng?'<div style="text-align:right;margin-top:8px"><button class="btn btn-secondary" onclick="offSavePriv(\''+sid+'\')">Save details</button></div>':'')+'</div>'; }
+    // Checklist
+    if(!run){ h+=mng&&term?'<div class="off-card"><div class="off-ch">Offboarding checklist</div><div class="off-sm" style="margin-bottom:8px">No checklist yet.</div><button class="btn btn-primary" onclick="offStart(\''+sid+'\')">Start offboarding checklist</button></div>':''; el.innerHTML=h; return; }
+    const tasks=run.tasks.map(function(x,i){ return Object.assign({i:i,due:offDue(run.term||term,x)},x); }).filter(function(x){ return !self||x.owner==='Employee'; })
+      .sort(function(a,b){ return (a.done?1:0)-(b.done?1:0)||String(a.due).localeCompare(String(b.due)); });
+    const open=run.status==='open';
+    h+='<div class="off-card"><div class="off-ch">'+(self?'Your checklist':'Offboarding checklist')+'</div><table class="off-t"><thead><tr><th></th><th>Task</th><th>Who</th><th>Due</th><th>Done</th></tr></thead><tbody>'
+      +tasks.map(function(x){ const late=!x.done&&x.due&&x.due<t, can=open&&mng;
+        return '<tr class="'+(x.done?'dn':'')+'"><td><input type="checkbox"'+(x.done?' checked':'')+(can?'':' disabled')+' onchange="offTick(\''+sid+'\','+x.i+',this.checked)" aria-label="Done: '+hesc(x.title)+'"></td>'
+          +'<td><b>'+hesc(x.title)+'</b>'+(x.note?'<div class="off-sm">'+hesc(x.note)+'</div>':'')+'</td><td><span class="off-own">'+hesc(x.owner)+'</span></td>'
+          +'<td class="'+(late?'off-late':'')+'">'+(x.due?usDate(x.due):'—')+(late?' · overdue':'')+'</td><td class="off-sm">'+(x.done?hesc(x.doneBy||'')+(x.doneAt?' · '+usDate(x.doneAt):''):'')+'</td></tr>'; }).join('')
+      +'</tbody></table>'
+      +(open&&mng?'<div class="off-add"><input id="off-newt" placeholder="Add a one-off task for this person…" maxlength="160"><select id="off-newo">'+OFF_OWNERS.map(function(o){ return '<option>'+o+'</option>'; }).join('')+'</select><button class="btn btn-secondary" onclick="offAddTask(\''+sid+'\')">＋ Add</button></div>':'')
+      +'</div>';
+    if(open&&mng) h+='<div class="off-acts"><button class="btn btn-primary" onclick="offComplete(\''+sid+'\')">✓ Complete termination</button><button class="btn btn-secondary" onclick="offCancel(\''+sid+'\')">Cancel offboarding</button>'
+      +'<span class="off-sm">Completing sets their status to Terminated. If it’s past their last day they already show as Terminated everywhere.</span></div>';
+    el.innerHTML=h;
+  }catch(e){ console.error('offPaint',e); el.innerHTML='<div class="hs-none">Couldn’t load offboarding.</div>'; } }
+async function offStart(sid){ try{ const s=(STAFF||[]).find(function(x){ return x._id===sid; }); const r=await offEnsureRun(s); if(!r){ showToast('⚠ Couldn’t start the checklist'); return; } offPaint(sid); }catch(e){ console.error(e); } }
+async function offTick(sid,i,on){ try{ const run=await window.offStore.get(sid); if(!run||!run.tasks[i]) return; const x=run.tasks[i]; x.done=!!on; x.doneBy=on?offMeName():''; x.doneAt=on?offToday():'';
+    if(!(await window.offStore.set(sid,run))){ showToast('⚠ Couldn’t save'); } offPaint(sid); try{ offPaintHr(); }catch(e){} }catch(e){ console.error('offTick',e); } }
+async function offAddTask(sid){ try{ const ti=document.getElementById('off-newt'), ow=document.getElementById('off-newo'); const title=String(ti&&ti.value||'').trim(); if(!title){ showToast('⚠ Type the task first'); return; }
+    const run=await window.offStore.get(sid); if(!run) return; run.tasks.push({id:'x'+Date.now(),title:title,owner:ow?ow.value:'HR',when:'on',days:0,note:'Added for this person',done:false});
+    await window.offStore.set(sid,run); offPaint(sid); }catch(e){ console.error('offAddTask',e); } }
+async function offSavePriv(sid){ try{ const g=function(id){ const e=document.getElementById(id); return e?String(e.value||'').trim():''; };
+    const ok=await window.offPrivStore.set(sid,{type:g('off-type'),reason:g('off-reason'),rehire:g('off-rehire'),exitDate:g('off-exitd'),exitStatus:g('off-exits'),notes:g('off-notes').slice(0,2000),updated:offToday(),by:offMeName()});
+    showToast(ok?'Saved':'⚠ Couldn’t save'); }catch(e){ console.error('offSavePriv',e); } }
+async function offComplete(sid){ try{ const s=(STAFF||[]).find(function(x){ return x._id===sid; }); if(!s) return;
+    const run=await window.offStore.get(sid); const left=run?run.tasks.filter(function(x){ return !x.done; }).length:0;
+    if(!confirm((left?left+' checklist item'+(left===1?' is':'s are')+' not done yet. ':'')+'Complete the termination? '+(s['Clinician']||'They')+' will show as Terminated everywhere.')) return;
+    s['Employee Status']='Terminated'; if(!offISO(s['Term Date'])) s['Term Date']=offToday();
+    await offCloseRun(sid,'done'); persistStaff(); showToast('Termination completed'); try{ renderRosterTabs(); }catch(e){} offPaint(sid); }catch(e){ console.error('offComplete',e); } }
+async function offCancel(sid){ try{ const s=(STAFF||[]).find(function(x){ return x._id===sid; }); if(!s) return;
+    if(!confirm('Cancel offboarding for '+(s['Clinician']||'this person')+'? The term and notice dates are cleared and their status goes back to Active.')) return;
+    s['Term Date']=''; s['Notice Date']=''; s['Employee Status']='Active'; delete s._autoTermed;
+    await offCloseRun(sid,'cancelled'); persistStaff(); showToast('Offboarding cancelled'); try{ rosterDetailTab='demo'; window.PF_SUB='j'; renderRosterTabs(); }catch(e){} }catch(e){ console.error('offCancel',e); } }
+
+// ── HR Dashboard → Offboarding in progress ──
+async function offPaintHr(){
+  const el=document.getElementById('hr-off'); if(!el) return;
+  try{ if(!offCanView()||!window.offStore){ el.innerHTML=''; return; }
+    const runs=(await window.offStore.all()||[]).filter(function(r){ return r.status==='open'; }); const t=offToday();
+    if(!runs.length){ el.innerHTML='<div class="off-card"><div class="off-ch">🚪 Offboarding in progress</div><div class="off-sm">No one is offboarding right now.</div></div>'; return; }
+    runs.sort(function(a,b){ return String(a.term||'').localeCompare(String(b.term||'')); });
+    el.innerHTML='<div class="off-card"><div class="off-ch">🚪 Offboarding in progress <span class="off-sm">'+runs.length+'</span></div><table class="off-t"><thead><tr><th>Name</th><th>Last day</th><th>Checklist</th><th>Overdue</th></tr></thead><tbody>'
+      +runs.map(function(r){ const s=(STAFF||[]).find(function(x){ return x._id===r.__id; })||{}; const dn=r.tasks.filter(function(x){ return x.done; }).length;
+        const od=r.tasks.filter(function(x){ const d=offDue(r.term,x); return !x.done&&d&&d<t; }).length;
+        return '<tr style="cursor:pointer" onclick="offOpenFile(\''+hesc(r.__id)+'\')"><td><b>'+hesc(s['Clinician']||r.name||'')+'</b><div class="off-sm">'+hesc(teamLabel(s['Team']||'')||'')+'</div></td>'
+          +'<td>'+(r.term?usDate(r.term):'—')+(r.term&&r.term<t?' <span class="off-sm">· past</span>':'')+'</td><td>'+dn+' of '+r.tasks.length+'</td><td>'+(od?'<b class="off-late">'+od+'</b>':'<span class="off-sm">0</span>')+'</td></tr>'; }).join('')
+      +'</tbody></table></div>';
+  }catch(e){ console.error('offPaintHr',e); el.innerHTML=''; } }
+function offOpenFile(sid){ try{ openRoster(sid); setTimeout(function(){ try{ switchRosterTab('off'); }catch(e){} },60); }catch(e){ console.error('offOpenFile',e); } }
+
+// ── Control Panel → Offboarding checklist ──
+async function offTplRender(sec){
+  try{ if(!OFF.draft){ await offLoadTpl(); OFF.draft=JSON.parse(JSON.stringify(OFF.tpl)); OFF.dirty=false; }
+    const D=OFF.draft, ro=!offCanManage();
+    const opt=function(arr,v){ return arr.map(function(o){ const k=Array.isArray(o)?o[0]:o, l=Array.isArray(o)?o[1]:o; return '<option value="'+hesc(k)+'"'+(k===v?' selected':'')+'>'+hesc(l)+'</option>'; }).join(''); };
+    sec.innerHTML=offCss()+'<div class="hbm-head"><div><b>Offboarding checklist</b><div class="hbm-sub">The standard tasks added to everyone’s checklist when they move to Off Boarding (a term date is entered). Due dates count from their last day. Changes apply to checklists started after you save — HR can still add one-off tasks on a person’s file.</div></div>'
+      +(ro?'':'<button class="btn btn-primary" onclick="offTplSave()"'+(OFF.dirty?'':' disabled')+'>Save</button>')+'</div>'
+      +'<div class="off-card off-tpl">'
+      +D.tasks.map(function(t,i){ const d=ro?' disabled':'';
+        return '<div class="off-tr"><div class="off-mv">'+(ro?'':'<button title="Move up" onclick="offTplMove('+i+',-1)">↑</button><button title="Move down" onclick="offTplMove('+i+',1)">↓</button>')+'</div>'
+          +'<div class="off-tm"><input class="off-ti" value="'+hesc(t.title)+'" maxlength="160" placeholder="Task" aria-label="Task" oninput="offTplSet('+i+',\'title\',this.value)"'+d+'>'
+          +'<div class="off-tl"><label>Who<select onchange="offTplSet('+i+',\'owner\',this.value)"'+d+'>'+opt(OFF_OWNERS,t.owner)+'</select></label>'
+          +'<label>Due'+(t.when==='on'?'':'<input type="number" min="0" max="90" value="'+(+t.days||0)+'" oninput="offTplSet('+i+',\'days\',this.value)"'+d+'>')
+          +'<select onchange="offTplSet('+i+',\'when\',this.value,true)"'+d+'>'+opt([['before','days before'],['on','on the last day'],['after','days after']],t.when)+'</select></label>'
+          +'<label class="nt">Note<input value="'+hesc(t.note||'')+'" maxlength="200" placeholder="optional" oninput="offTplSet('+i+',\'note\',this.value)"'+d+'></label></div></div>'
+          +'<div>'+(ro?'':'<button class="off-x" title="Delete task" onclick="offTplDel('+i+')">×</button>')+'</div></div>'; }).join('')
+      +(ro?'':'<button class="btn btn-secondary" style="margin-top:10px" onclick="offTplAdd()">＋ Add a task</button>')+'</div>'
+      +'<div class="off-card"><div class="off-ch">Separation reasons</div><div class="off-sm" style="margin-bottom:6px">The choices HR picks from on a person’s Offboarding section. One per line.</div>'
+      +'<textarea rows="6" style="width:100%" oninput="OFF.draft.reasons=this.value.split(\'\\n\').map(function(x){return x.trim();}).filter(Boolean);offTplDirty()"'+(ro?' disabled':'')+'>'+hesc((D.reasons||[]).join('\n'))+'</textarea></div>'
+      +'<div class="off-sm">Who does it: '+OFF_OWNERS.join(' · ')+'. Tasks for “Employee” also show to the person on their own Employee File while they’re offboarding.</div>';
+  }catch(e){ console.error('offTplRender',e); sec.innerHTML='<div class="hs-none">Couldn’t load the offboarding checklist.</div>'; } }
+function offTplDirty(){ OFF.dirty=true; const b=document.querySelector('#hbm-sec .hbm-head .btn-primary'); if(b) b.disabled=false; }
+function offTplSet(i,k,v,re){ try{ const t=OFF.draft.tasks[i]; if(!t) return; t[k]=k==='days'?Math.max(0,Math.min(90,parseInt(v,10)||0)):v; if(k==='when'&&v==='on') t.days=0; offTplDirty(); if(re) offTplRender(document.getElementById('hbm-sec')); }catch(e){ console.error(e); } }
+function offTplMove(i,d){ try{ const a=OFF.draft.tasks, j=i+d; if(j<0||j>=a.length) return; const x=a[i]; a[i]=a[j]; a[j]=x; OFF.dirty=true; offTplRender(document.getElementById('hbm-sec')); }catch(e){} }
+function offTplDel(i){ try{ const t=OFF.draft.tasks[i]; if(!t||!confirm('Delete “'+t.title+'” from the checklist?')) return; OFF.draft.tasks.splice(i,1); OFF.dirty=true; offTplRender(document.getElementById('hbm-sec')); }catch(e){} }
+function offTplAdd(){ try{ OFF.draft.tasks.push({id:'t'+Date.now(),title:'',owner:'HR',when:'before',days:3,note:''}); OFF.dirty=true; offTplRender(document.getElementById('hbm-sec'));
+    const ins=document.querySelectorAll('#hbm-sec .off-tr:last-child .off-ti'); if(ins[0]) ins[0].focus(); }catch(e){} }
+async function offTplSave(){ try{ OFF.draft.tasks=OFF.draft.tasks.filter(function(t){ return String(t.title||'').trim(); });
+    await window.storage.set('app_offboard_tpl',JSON.stringify(OFF.draft)); OFF.tpl=JSON.parse(JSON.stringify(OFF.draft)); OFF.dirty=false; showToast('Offboarding checklist saved'); offTplRender(document.getElementById('hbm-sec'));
+  }catch(e){ console.error('offTplSave',e); showToast('⚠ Couldn’t save'); } }
+function offCss(){ return '<style>'
+ +'.off-sum{display:flex;gap:18px;flex-wrap:wrap;background:#fff;border:1px solid #e5e7eb;border-left:4px solid #F2A54B;border-radius:12px;padding:12px 16px;margin-bottom:12px}.off-k{font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#6b7280}.off-v{font-size:14px;font-weight:700;color:#1d2433;margin-top:2px}'
+ +'.off-sm{font-size:12px;color:#6b7280;font-weight:500}.off-bar{height:7px;background:#eef1f6;border-radius:4px;overflow:hidden;margin-top:6px}.off-bar i{display:block;height:100%;background:#18A9B6}'
+ +'.off-card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:12px 16px;margin-bottom:12px}.off-ch{font-size:13px;font-weight:800;color:#122B67;margin-bottom:8px;display:flex;gap:8px;align-items:center}.off-lock{font-size:11px;font-weight:600;color:#6b7280;margin-left:auto}'
+ +'.off-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}.off-grid label{display:flex;flex-direction:column;gap:4px;font-size:11.5px;font-weight:700;color:#475569}.off-grid label.wide{grid-column:1/-1}.off-grid select,.off-grid input,.off-grid textarea,.off-tpl input,.off-tpl select,.off-add input,.off-add select{font:inherit;font-size:13px;font-weight:500;padding:6px 8px;border:1px solid #d6dae3;border-radius:8px;background:#fff}'
+ +'.off-t{width:100%;border-collapse:collapse;font-size:13px}.off-t th{font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#6b7280;text-align:left;padding:6px 8px;border-bottom:1px solid #e5e7eb}.off-t td{padding:7px 8px;border-bottom:1px solid #f1f3f7;vertical-align:middle}.off-t tr.dn td{color:#9ca3af}.off-t tr.dn b{text-decoration:line-through;font-weight:600}'
+ +'.off-own{display:inline-block;font-size:11px;font-weight:700;background:#eef1f8;color:#122B67;border-radius:999px;padding:1px 8px;white-space:nowrap}.off-late{color:#b91c1c;font-weight:700}'
+ +'.off-add{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}.off-add input{flex:1;min-width:220px}.off-acts{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.off-note{background:#fff8ee;border:1px solid #f6d7a7;border-radius:10px;padding:9px 12px;font-size:13px;margin-bottom:12px}'
+ +'.off-tr{display:grid;grid-template-columns:44px minmax(0,1fr) 30px;gap:8px;align-items:start;padding:9px 0;border-bottom:1px solid #f1f3f7}.off-tm{display:flex;flex-direction:column;gap:6px}.off-ti{width:100%;box-sizing:border-box;font-weight:700!important}'
+ +'.off-tl{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.off-tl label{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#6b7280}.off-tl label.nt{flex:1;min-width:200px}.off-tl label.nt input{flex:1}.off-tl input[type=number]{width:58px}'
+ +'.off-mv button,.off-x{border:0;background:none;cursor:pointer;color:#6b7280;font-size:14px;padding:2px 4px}.off-x{font-size:18px}'
+ +'</style>'; }
+
 function capEfStatusHtml(p){
   const iso=function(v){ return capISO(capDateOf(v)); };
   const today=capISO(capDateOf(new Date()));
@@ -9606,7 +9848,8 @@ function capEfStatusHtml(p){
     +'<div id="ef-return-blk" style="'+box+'"><div style="width:100%;font-size:12px;font-weight:700;color:#334155">↩ Back from leave — the capacity clock restarts on this date</div>'
       +f('ef-leaveret','First day back at work *',today)+'</div>'
     +'<div id="ef-off-blk" style="'+box+'"><div style="width:100%;font-size:12px;font-weight:700;color:#334155">🚪 Offboarding — the capacity goal runs through the term date, then stops</div>'
-      +f('ef-notice','Date notice was given *',iso(p['Notice Date'])||today)+f('ef-term','Term date (last day) *',iso(p['Term Date']))+'</div>';
+      +f('ef-notice','Date notice was given *',iso(p['Notice Date'])||today)+f('ef-term','Term date (last day) *',iso(p['Term Date']),'Clear this to cancel offboarding — status goes back to Active')+'</div>'
+    +'<div id="ef-termadd-blk" style="display:none;margin-top:6px"><button type="button" class="btn btn-secondary" style="font-size:12px;padding:5px 12px" onclick="efTermAdd()">🚪 Add a term date (starts offboarding)</button></div>';
 }
 // Employee File → Weekly Capacity uses the same capacity timeline as Capacity Dashboard → Capacity
 // adjustments: a change must say WHEN it starts (hire date = starting capacity with the ramp, this pay
@@ -9654,10 +9897,10 @@ function capEfSync(){
     const os=grid.dataset.origStatus||'', ow=parseFloat(grid.dataset.origWeekly)||0;
     const ns=es?normStatus(es.value):os, nw=ew?(parseFloat(ew.value)||0):ow;
     const show=function(id,on,disp){ const el=document.getElementById(id); if(el) el.style.display=on?(disp||'flex'):'none'; };
-    const leaveNew=ns==='On Leave'&&os!=='On Leave', back=os==='On Leave'&&ns!=='On Leave', off=(ns==='Off Boarding'||ns==='Terminated')&&ns!==os;
+    const leaveNew=ns==='On Leave'&&os!=='On Leave', back=os==='On Leave'&&ns!=='On Leave', offNow=(ns==='Off Boarding'||ns==='Terminated'), off=offNow&&(ns!==os||ns==='Off Boarding');
     const leaveShow=ns==='On Leave';
-    show('ef-leave-blk',leaveShow); show('ef-return-blk',back); show('ef-off-blk',off);
-    show('ef-st-extra',leaveShow||back||off,'block');
+    show('ef-leave-blk',leaveShow); show('ef-return-blk',back); show('ef-off-blk',off); show('ef-termadd-blk',!!es&&!offNow,'block');
+    show('ef-st-extra',leaveShow||back||off||(!!es&&!offNow),'block');
     try{ const et=grid.querySelector('#ef-team'); show('ef-teamfrom-x',!!(et&&String(et.value||'').trim()!==String(grid.dataset.origTeam||'').trim()),'block'); }catch(e){}
     show('ef-capfrom-x',ew&&String(ew.value).trim()!==''&&nw!==ow,'block');
     const bw=grid.querySelector('#ef-biweekly'); if(bw&&ew&&String(ew.value).trim()!==''&&!isNaN(nw)) bw.value=String(Math.round(nw*2));
@@ -9680,7 +9923,14 @@ function capEfCollect(grid,p){
     if(r.leaveEnd&&r.leaveEnd<r.leaveStart){ showToast('⚠ The leave ends before it starts'); return false; }
   }
   if(os==='On Leave'&&ns!=='On Leave'){ r.ret=v('ef-leaveret'); if(!r.ret){ showToast('⚠ Enter the first day back from leave'); return false; } }
-  if((ns==='Off Boarding'||ns==='Terminated')&&ns!==os){
+  // Dec 2: term date ⇄ Off Boarding both ways. Clearing the term date (or moving them off Off Boarding) cancels offboarding.
+  if(os==='Off Boarding'&&ns==='Off Boarding'&&!v('ef-term')){
+    if(!confirm('Clear the term date and cancel offboarding? Their status goes back to Active and the checklist is closed.')) return false;
+    r.cancelOff=true; r.cancelTo='Active';
+  } else if(os==='Off Boarding'&&ns!=='Off Boarding'&&ns!=='Terminated'){
+    if(!confirm('Change their status from Off Boarding to '+ns+'? This clears the term date and closes the offboarding checklist.')) return false;
+    r.cancelOff=true; r.cancelTo=ns;
+  } else if((ns==='Off Boarding'||ns==='Terminated')&&(ns!==os||ns==='Off Boarding')){
     r.notice=v('ef-notice'); r.term=v('ef-term');
     if(!r.term){ showToast('⚠ Enter the term date (their last day)'); return false; }
     if(ns==='Off Boarding'&&!r.notice){ showToast('⚠ Enter the date notice was given'); return false; }
@@ -9722,6 +9972,9 @@ function capEfApply(p,r){
     p._leaves=(Array.isArray(p._leaves)?p._leaves:[]).map(function(l){ if(!done&&l.start&&(!l.end||l.end>=last)&&l.start<=last){ done=true; return Object.assign({},l,{end:last}); } return l; });
   }
   if(r.term){ p['Term Date']=r.term; p['Notice Date']=r.notice||p['Notice Date']||''; }
+  try{ if(r.cancelOff){ p['Term Date']=''; p['Notice Date']=''; p['Employee Status']=r.cancelTo||'Active'; delete p._autoTermed; offCloseRun(p._id,'cancelled'); }
+    else if(r.term&&r.ns==='Off Boarding'){ setTimeout(function(){ offEnsureRun(p); },0); }
+    else if(r.ns==='Terminated'&&r.os!=='Terminated'){ offCloseRun(p._id,'done'); } }catch(e){ console.error('offboarding sync',e); }
   if(r.hireNorm) p['Date of Hire']=r.hireNorm;
   if(r.teamFrom) staffTeamRecordMove(p,r.oldTeam,r.newTeam,r.teamFrom);
   if(r.capFrom){ if(r.capStart) capSetStartingCapacity(p,r.nw); else capRecordCapacityChange(p,r.ow,r.nw,r.capFrom); }
@@ -11558,6 +11811,7 @@ var PV_PAGE={capacity:['cap'],'ceu-upload':['bulk','manage'],'clin-leadership':[
   roster:['roster'],supplies:['supplies'],'therapy-thrive':['thrive'],'team-dashboard':['__none']};
 function pvPage(pageId){ if(pageId==='home') return true; if(pageId==='admin'){ try{ return hbmSections().length>0; }catch(e){ return false; } }
   const m=PV_PAGE[pageId]; if(!m) return true; if(m[0]==='__none') return false; if(pageId==='clin-leadership'){ try{ return !!clScope(); }catch(e){ return false; } }
+  if(pageId==='intake-finder'){ try{ return pvCan('birds','view')||(pvCan('ip','view')&&pvSc('ip','view')!=='own'); }catch(e){ return false; } }   // Dec 2: Profile status for site leads / supervisors
   return pvCan(m[0],m[1]||'view'); }
 // The Employee File that is open (for profile abilities)
 function pvSetTgt(id){ PV_TGT=id||null; }
@@ -11619,7 +11873,7 @@ function canSeePageBase(role, pageId){
   if(pageId==='meetings-hr') return false;           // meeting-pay management: admin only
   if(pageId==='reviews-hr') return false;            // review management: admin only
   if(pageId==='report-center') return false;         // Insights & Reports: admin only (CTM/CPM later)
-  if(pageId==='intake-finder') return false;
+  if(pageId==='intake-finder') return role==='supervisor';   // supervisors: Profile status for their supervisees only
   if(pageId==='supplies') return false;              // Supply Ordering: admins only (Admin Logistics)         // Intake Finder: admin only (Intake/CTM role later)
   return true;                                        // roster + capacity: scoped, allowed
 }
@@ -12995,7 +13249,7 @@ function rtDelete(kind,from){
 function renderAdmin(){
   const outer=document.getElementById('admin-body'); if(!outer) return;
   const sec=hbmShell(outer); if(!sec) return;
-  try{ if(HBM.sec==='payset'){ sec.innerHTML='<div id="coderules-body" style="width:100%"></div>'; CR.draft=CR.dirty?CR.draft:null; renderCodeRules(); return; } if(HBM.sec==='sugg'){ hbmRenderSugg(sec); return; } if(HBM.sec==='perm2'){ pv2Render(sec); return; } if(HBM.sec==='bulk'){ sec.innerHTML='<div id="ceu-upload-body"></div>'; renderCeuUpload(); return; } if(HBM.sec==='offices'){ hbmRenderOffices(sec); return; } if(HBM.sec==='locations'){ hbmRenderLocations(sec); return; } if(HBM.sec==='groups'){ hbmRenderGroups(sec); return; } if(HBM.sec==='mtgset'){ hbmRenderMtgSet(sec); return; } if(HBM.sec==='hrgoal'){ hrgRender(sec); return; } if(HBM.sec==='ipq'){ ipcRender(sec); return; } if(HBM.sec==='rt'){ sec.innerHTML='<div class="hbm-head"><div><b>Roles &amp; job titles</b><div class="hbm-sub">The roles and job titles you pick from on each employee record. Add, rename or delete them here — renaming or deleting one that people hold asks where to move them and updates their records.</div></div></div>'+rtHtml(); return; } if(HBM.sec==='ins'){ insRender(sec); return; } if(HBM.sec==='ben'){ benRender(sec); return; } if(HBM.sec==='docs'){ polSettingsRender(sec); return; } if(HBM.sec==='alerts'){ hbmRenderAlerts(sec); return; } if(HBM.sec==='news'){ hbmRenderNews(sec); return; } if(HBM.sec==='events'){ hbmRenderEvents(sec); return; } }catch(e){ console.error(e); }
+  try{ if(HBM.sec==='payset'){ sec.innerHTML='<div id="coderules-body" style="width:100%"></div>'; CR.draft=CR.dirty?CR.draft:null; renderCodeRules(); return; } if(HBM.sec==='sugg'){ hbmRenderSugg(sec); return; } if(HBM.sec==='perm2'){ pv2Render(sec); return; } if(HBM.sec==='bulk'){ sec.innerHTML='<div id="ceu-upload-body"></div>'; renderCeuUpload(); return; } if(HBM.sec==='offices'){ hbmRenderOffices(sec); return; } if(HBM.sec==='locations'){ hbmRenderLocations(sec); return; } if(HBM.sec==='groups'){ hbmRenderGroups(sec); return; } if(HBM.sec==='mtgset'){ hbmRenderMtgSet(sec); return; } if(HBM.sec==='hrgoal'){ hrgRender(sec); return; } if(HBM.sec==='ipq'){ ipcRender(sec); return; } if(HBM.sec==='offb'){ offTplRender(sec); return; } if(HBM.sec==='rt'){ sec.innerHTML='<div class="hbm-head"><div><b>Roles &amp; job titles</b><div class="hbm-sub">The roles and job titles you pick from on each employee record. Add, rename or delete them here — renaming or deleting one that people hold asks where to move them and updates their records.</div></div></div>'+rtHtml(); return; } if(HBM.sec==='ins'){ insRender(sec); return; } if(HBM.sec==='ben'){ benRender(sec); return; } if(HBM.sec==='docs'){ polSettingsRender(sec); return; } if(HBM.sec==='alerts'){ hbmRenderAlerts(sec); return; } if(HBM.sec==='news'){ hbmRenderNews(sec); return; } if(HBM.sec==='events'){ hbmRenderEvents(sec); return; } }catch(e){ console.error(e); }
   renderAdminRoles(sec);
 }
 function renderAdminRoles(body){
@@ -13545,11 +13799,11 @@ async function capAdjSetOffboard(id){
   const n=capAskDate('Date they gave notice:',s['Notice Date']||new Date()); if(n===undefined) return;
   const t=capAskDate('Term date (last day — the goal stops after this):',s['Term Date']||''); if(!t) return;
   if(n && t<n){ showToast('⚠ The term date is before the notice date'); return; }
-  s['Notice Date']=n; s['Term Date']=t; await capAdjSave(s);
+  s['Notice Date']=n; s['Term Date']=t; try{ if(normStatus(s['Employee Status'])!=='Terminated') s['Employee Status']='Off Boarding'; }catch(e){} await capAdjSave(s); try{ offEnsureRun(s); }catch(e){}
 }
 async function capAdjClearOffboard(id){
   const s=capAdjStaff(id); if(!s||!confirm('Clear the notice and term dates? Their goal will run to year-end again.')) return;
-  s['Notice Date']=''; s['Term Date']=''; await capAdjSave(s);
+  s['Notice Date']=''; s['Term Date']=''; try{ if(normStatus(s['Employee Status'])==='Off Boarding') s['Employee Status']='Active'; offCloseRun(s._id,'cancelled'); }catch(e){} await capAdjSave(s);
 }
 
 function capPeriodRows(s, c){
@@ -14154,7 +14408,7 @@ function capDrillHTML(s,c){
           <div style="display:flex;align-items:center;gap:6px;font-size:11px;font-weight:700;color:#7c3aed">
             <span style="width:10px;height:10px;border-radius:2px;background:#7c3aed;display:inline-block"></span>Group Clinical Hours (at the rate of .33)</div>
           <div style="font-size:20px;font-weight:800;margin-top:2px">${c.grpWtdYtd} hrs</div>
-          <div style="font-size:11px;color:#888">${c.grpRawYtd?c.grpRawYtd+' older group hrs × '+pct1(GROUP_HOUR_FACTOR)+' + ':''}group sessions (attendees × .33) · ${grpShare}% of total</div>
+          <div style="font-size:11px;color:#888">${c.grpRawYtd?c.grpRawYtd+' older group hrs × '+pct1(GROUP_HOUR_FACTOR)+' + ':''}group sessions (attendees × .33 × hours) · ${grpShare}% of total</div>
         </div>
         <div style="flex:1;min-width:150px">
           <div style="font-size:11px;font-weight:700;color:#555">Total Clinical Hours (YTD)</div>
@@ -14969,7 +15223,7 @@ document.querySelectorAll('#sidebar-logo-img').forEach(img=>img.src=LOGO_SRC);
 function renderHrDashboard(){
   const body=document.getElementById('hr-dashboard-body');
   if(!body)return;
-  try{ body.innerHTML=hrDashHtml(); }catch(e){ console.error('renderHrDashboard',e); body.innerHTML='<div class="hs-none">Couldn’t load the HR Dashboard.</div>'; }
+  try{ body.innerHTML=(offCanView()?offCss()+'<div id="hr-off"></div>':'')+hrDashHtml(); try{ offPaintHr(); }catch(e){} }catch(e){ console.error('renderHrDashboard',e); body.innerHTML='<div class="hs-none">Couldn’t load the HR Dashboard.</div>'; }
 }
 function hrDashHtml(){
   const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -16168,7 +16422,7 @@ const PV2_CAT=[
   ['pd','Private Docs',['See HR-only Private Docs.','Upload and remove Private Docs.'],['none','view','manage'],1,1],
   ['comp','Comp & Benefits (pay rates)',['See pay rates, pay history, increases and benefits enrollment.','Change pay rates, record increases and edit benefits enrollment.'],['none','view','manage'],1,1],
   ['rev','Performance Reviews',['Read performance reviews.','Start, write, complete and share performance reviews.'],['none','view','manage'],1],
-  ['onb','Onboarding & HR Dashboard',['See onboarding checklists and the HR Dashboard (birthdays, anniversaries, milestones).','Start onboarding, check off steps, upload documents and finish onboarding.'],['none','view','manage'],1],
+  ['onb','Onboarding, Offboarding & HR Dashboard',['See onboarding checklists and the HR Dashboard (birthdays, anniversaries, milestones).','Start onboarding, check off steps, upload documents and finish onboarding.'],['none','view','manage'],1],
   ['rec','Recruitment, applicants & interview panels',['See applicants, the hiring pipeline and interview panels.','Move applicants through stages, add notes, ask staff for panel availability and hire into onboarding.'],['none','view','manage'],0],
  ]],
  ['💵 Pay & billing',[
@@ -17549,7 +17803,7 @@ async function newsTypesSave(){
     NTYPE_DRAFT=null; showToast('🏷 Post types saved'); hbmRefresh();
   }catch(e){ console.error('newsTypesSave',e); showToast('⚠ Could not save the types'); } }
 // ══ the page ══
-function hbmSections(){ try{ if(pvOn()) return pvHbmSections(); }catch(e){ return []; } const s=[]; try{ if(isAdminView()) s.push(['groups','👪 Group control panel'],['mtgset','🕒 Meeting & admin time settings'],['hrgoal','🎯 Clinical hours goal'],['ipq','🗂 Clinical profile questions']); }catch(e){} if(hbmCanContent()){ s.push(['alerts','🔔 Notifications'],['news','📣 Announcements'],['events','📅 Events calendar'],['locations','📍 Locations']); } try{ if(hbCan('manage-offices')) s.push(['offices','🚪 Office settings']); }catch(e){} if(hbmCanRoles()){ s.push(['perm2','🔐 Roles & permissions'],['rt','🏷 Roles & job titles']); s.push(['roles','🗂 Current roles (in effect now)']); } try{ if(isSuperAdminView()) s.push(['sugg','📬 Suggestions']); }catch(e){} try{ if(isAdminView()) s.push(['bulk','📂 Bulk record upload']); }catch(e){} try{ if(isSuperAdminView()) s.push(['docs','✍️ Documents & sign-offs'],['ins','🏥 Insurance Catalogue'],['ben','🩺 Benefits & premiums'],['payset','💵 Payroll Settings']); }catch(e){} return s; }
+function hbmSections(){ try{ if(pvOn()) return pvHbmSections(); }catch(e){ return []; } const s=[]; try{ if(isAdminView()) s.push(['groups','👪 Group control panel'],['mtgset','🕒 Meeting & admin time settings'],['hrgoal','🎯 Clinical hours goal'],['ipq','🗂 Clinical profile questions']); }catch(e){} if(hbmCanContent()){ s.push(['alerts','🔔 Notifications'],['news','📣 Announcements'],['events','📅 Events calendar'],['locations','📍 Locations']); } try{ if(hbCan('manage-offices')) s.push(['offices','🚪 Office settings']); }catch(e){} try{ if(isAdminView()) s.push(['offb','🚪 Offboarding checklist']); }catch(e){} if(hbmCanRoles()){ s.push(['perm2','🔐 Roles & permissions'],['rt','🏷 Roles & job titles']); s.push(['roles','🗂 Current roles (in effect now)']); } try{ if(isSuperAdminView()) s.push(['sugg','📬 Suggestions']); }catch(e){} try{ if(isAdminView()) s.push(['bulk','📂 Bulk record upload']); }catch(e){} try{ if(isSuperAdminView()) s.push(['docs','✍️ Documents & sign-offs'],['ins','🏥 Insurance Catalogue'],['ben','🩺 Benefits & premiums'],['payset','💵 Payroll Settings']); }catch(e){} return s; }
 // New permissions: one area per Homebase Control Panel section (Nov 18 2026)
 function pvHbmSections(){ const s=[], C=function(k,l){ return pvCan(k,l||'manage'); };
   if(C('mtg')) s.push(['groups','👪 Group control panel'],['mtgset','🕒 Meeting & admin time settings']);
@@ -17557,6 +17811,7 @@ function pvHbmSections(){ const s=[], C=function(k,l){ return pvCan(k,l||'manage
   if(C('ip')||C('birds')||pvIsSA()) s.push(['ipq','🗂 Clinical profile questions']);
   if(C('pnot')) s.push(['alerts','🔔 Notifications']); if(C('news')) s.push(['news','📣 Announcements']); if(C('cal')) s.push(['events','📅 Events calendar']);
   if(C('loc')) s.push(['locations','📍 Locations']); if(C('obs')) s.push(['offices','🚪 Office settings']);
+  if(C('onb')) s.push(['offb','🚪 Offboarding checklist']);
   if(C('perm','view')) s.push(['perm2','🔐 Roles & permissions']); if(C('perm')||pvIsSA()) s.push(['rt','🏷 Roles & job titles']); if(pvIsSA()) s.push(['roles','🗂 Access levels (old system)']);
   if(C('sugg','view')) s.push(['sugg','📬 Suggestions']); if(C('bulk')) s.push(['bulk','📂 Bulk record upload']); if(C('hbm')) s.push(['docs','✍️ Documents & sign-offs']);
   if(C('ins')) s.push(['ins','🏥 Insurance Catalogue']); if(C('ben')) s.push(['ben','🩺 Benefits & premiums']); if(C('pset')) s.push(['payset','💵 Payroll Settings']);
@@ -17565,7 +17820,7 @@ function hbmShell(body){
   const secs=hbmSections(); if(!secs.length){ body.innerHTML='<div style="padding:24px;text-align:center;color:#9a6212">🔒 Homebase Control Panel is for Admins.</div>'; return null; }
   if(!HBM.sec||!secs.some(function(x){ return x[0]===HBM.sec; })) HBM.sec=secs[0][0];
   // Side navigation (Nov 2026): sections grouped down the left instead of rows of tabs across the top.
-  const GROUPS=[['Communication',['alerts','news','events']],['Sites & offices',['locations','offices']],['Groups & meetings',['groups','mtgset']],['Insights & goals',['hrgoal']],['Intake',['ipq']],['People & access',['perm2','rt','roles']],['Feedback',['sugg']],['Records',['docs','bulk']],['Billing & payroll',['ins','ben','payset']]];
+  const GROUPS=[['Communication',['alerts','news','events']],['Sites & offices',['locations','offices']],['Groups & meetings',['groups','mtgset']],['Insights & goals',['hrgoal']],['Intake',['ipq']],['People & access',['offb','perm2','rt','roles']],['Feedback',['sugg']],['Records',['docs','bulk']],['Billing & payroll',['ins','ben','payset']]];
   const by={}; secs.forEach(function(x){ by[x[0]]=x[1]; });
   const item=function(k){ const lab=by[k]; const m=String(lab).match(/^(\S+)\s+(.*)$/)||[0,'',lab];
     return '<button class="hbm-nl'+(HBM.sec===k?' on':'')+'" aria-current="'+(HBM.sec===k?'page':'false')+'" onclick="hbmGoSec(\''+k+'\')"><span class="ic" aria-hidden="true">'+m[1]+'</span><span>'+hesc(m[2])+'</span></button>'; };
@@ -17587,6 +17842,8 @@ function hbmGoSec(k){
     if(HBM.sec==='ben'&&k!=='ben'&&BEN.dirty&&!confirm('Discard unsaved Benefits changes?')) return;
     if(k!=='ben'){ BEN.dirty=false; BEN.draft=null; }
     if(k!=='docs'){ try{ POL.adm=null; }catch(e){} }
+    if(HBM.sec==='offb'&&k!=='offb'&&OFF.dirty&&!confirm('Discard unsaved offboarding checklist changes?')) return;
+    if(k!=='offb'){ OFF.draft=null; OFF.dirty=false; }
     HBM.sec=k; try{ PERM.edit=null; }catch(e){} renderAdmin();
     const m=document.querySelector('.hbm-content'); if(m&&m.getBoundingClientRect().top<0) m.scrollIntoView({block:'start'});
   }catch(e){ console.error(e); }
@@ -18353,10 +18610,10 @@ function homeTeamRowHtml(code){
       .sort(function(a,b){ return (me&&a._id===me._id?-1:0)-(me&&b._id===me._id?-1:0)||String(a['Clinician']).localeCompare(String(b['Clinician'])); });
     if(!mem.length) return '';
     const show=mem.slice(0,9);
-    return '<div class="ts-sec"><div class="ts-lab" style="display:flex;align-items:center">Your team <span style="margin-left:6px;font-weight:600;text-transform:none;letter-spacing:0;color:#6b7280">· '+mem.length+' '+(mem.length===1?'person':'people')+'</span></div>'
+    return '<div class="ts-sec"><div class="ts-lab" style="display:flex;align-items:center">Your teammates <span style="margin-left:6px;font-weight:600;text-transform:none;letter-spacing:0;color:#6b7280">· '+mem.length+' '+(mem.length===1?'person':'people')+'</span></div>'
       +'<button onclick="orgOpenMine()" title="See everyone on your team" style="display:flex;align-items:center;gap:10px;width:100%;border:1px solid #e5e7eb;background:#fff;border-radius:12px;padding:8px 10px;cursor:pointer;font:inherit;text-align:left">'
       +'<span style="display:flex;flex:0 0 auto">'+show.map(function(s,i){ return '<span style="margin-left:'+(i?'-9px':'0')+';border:2px solid #fff;border-radius:50%;display:inline-flex;position:relative;z-index:'+(20-i)+'">'+avatarHtml(s['Clinician']||'',s._id,30)+'</span>'; }).join('')
-      +(mem.length>show.length?'<span style="margin-left:-9px;border:2px solid #fff;border-radius:50%;width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;background:#eef1f8;color:#122B67;font-size:11px;font-weight:800">+'+(mem.length-show.length)+'</span>':'')+'</span>'
+      +(mem.length>show.length?'<span style="margin-left:-9px;position:relative;border:2px solid #fff;border-radius:999px;min-width:34px;height:30px;padding:0 7px;display:inline-flex;align-items:center;justify-content:center;background:#eef1f8;color:#122B67;font-size:11px;font-weight:800;white-space:nowrap">+'+(mem.length-show.length)+'</span>':'')+'</span>'
       +'<span style="margin-left:auto;font-size:12.5px;font-weight:800;color:#18A9B6;white-space:nowrap">Org chart →</span></button></div>';
   }catch(e){ console.error('homeTeamRowHtml',e); return ''; } }
 // ══ SITE SAFETY: panic buttons & safety protocols (Nov 18 2026) ══
@@ -20753,11 +21010,11 @@ function ppuCompute(rows, rules, corr, links, mtgs, pp, groups){
   grpRecs.forEach(function(m){
     try{
       let E=bySid[m.sid]; if(!E){ E=empOf('staff:'+m.sid,m.name||''); E.sid=m.sid; bySid[m.sid]=E; }
-      const d=String(m.date).slice(0,10), st=PR.minutes(m.start), key='gs'+m.__id, hc=Math.max(0,parseInt(m.headcount,10)||0);
+      const d=String(m.date).slice(0,10), st=PR.minutes(m.start), key='gs'+m.__id, hc=Math.max(0,parseInt(m.headcount,10)||0), gh=grpHrsOf(m);
       const L={key:key,i:key,pid:E.pid,prov:E.prov,date:d,st:st,cc:'',tx:m.code||'',origTx:m.code||'',addons:[],signed:d,docStatus:'Logged group',manual:true,group:m.group||'',headcount:hc,
-        head:'',clin:0,ffs:0,diff:0,addC:0,headC:0,dElig:false,timing:false,status:'counted',why:'Group session logged'+(m.group?' — '+m.group:'')+(hc?' · '+hc+' participants':''),corrected:false,reason:''};
+        head:'',clin:0,ffs:0,diff:0,addC:0,headC:0,dElig:false,timing:false,status:'counted',why:'Group session logged'+(m.group?' — '+m.group:'')+(hc?' · '+hc+' participants':'')+' · '+gh.toFixed(1)+' hr'+(gh===1?'':'s'),hours:gh,corrected:false,reason:''};
       const pending=m.approved===false&&m.enteredBy!=='payroll';
-      E.grpItems=E.grpItems||[]; E.grpItems.push({id:m.__id,date:d,start:m.start||'',end:m.end||'',group:m.group||'',code:m.code||'',headcount:hc,pending:pending,src:m.enteredBy==='payroll'?'payroll':'staff'});
+      E.grpItems=E.grpItems||[]; E.grpItems.push({id:m.__id,date:d,start:m.start||'',end:m.end||'',group:m.group||'',code:m.code||'',headcount:hc,hours:gh,pending:pending,src:m.enteredBy==='payroll'?'payroll':'staff'});
       if(pending){ grpPend++; return; }
       lines.push(L); E.rows++;
       const rule=map[ppuNormId(m.code)];
@@ -20766,14 +21023,14 @@ function ppuCompute(rows, rules, corr, links, mtgs, pp, groups){
       if(ppuIsHeadCode(m.code,S)){
         // Per-participant group codes: capacity credit = attendees × clinical hours per attendee (Payroll
         // Settings, default .33) — not the workbook's per-session value.
-        const per=S.groupClinPer!=null&&S.groupClinPer!==''?+S.groupClinPer:0.33, clin=ppuH(hc*per), c=Math.round(hc*(+S.groupRate||0)*100);
+        const per=S.groupClinPer!=null&&S.groupClinPer!==''?+S.groupClinPer:0.33, clin=ppuH(hc*per*gh), c=Math.round(hc*(+S.groupRate||0)*100);   // Dec 2: × group length in hours
         E.clin+=clin; L.clin+=clin; E.grpClin=(E.grpClin||0)+clin; L.headC=c; E.grpHeadC=(E.grpHeadC||0)+c; E.grpHeadN=(E.grpHeadN||0)+hc; E.grpN=(E.grpN||0)+1;
         if(!hc) warn('Group with no headcount',E.prov||'',usDate(d)+' · '+(m.group||m.code)+' — add the number of participants to pay it');
       } else {
         const before=E.clin; addRule(E,rule,L,false); E.grpN=(E.grpN||0)+1; E.grpHeadN=(E.grpHeadN||0)+hc;
         if(!ppuIsGroupSession(rule.id,S)) E.grpClin=(E.grpClin||0)+(E.clin-before);
         // Any logged group with attendees: capacity credit = attendees × clinical hours per attendee (pay stays by the workbook row)
-        if(hc>0){ const per=S.groupClinPer!=null&&S.groupClinPer!==''?+S.groupClinPer:0.33, dlt=ppuH(hc*per)-ppuH(rule.clin); E.clin+=dlt; L.clin+=dlt; E.grpClin=(E.grpClin||0)+dlt; }
+        if(hc>0){ const per=S.groupClinPer!=null&&S.groupClinPer!==''?+S.groupClinPer:0.33, dlt=ppuH(hc*per*gh)-ppuH(rule.clin); E.clin+=dlt; L.clin+=dlt; E.grpClin=(E.grpClin||0)+dlt; }
       }
     }catch(e){}
   });
@@ -20803,7 +21060,7 @@ function ppuCompute(rows, rules, corr, links, mtgs, pp, groups){
       const here=!a.belongs||a.belongs===pp.id, d=padjDesc(a,S); E.adjItems=(E.adjItems||[]).concat({kind:a.kind,reason:a.reason||'',note:a.note||'',belongs:a.belongs||pp.id,what:d.what,pay:d.pay,cap:d.cap});
       if(a.kind==='group'){ const x=a.group||{}, hc=x.hc||0, per=S.groupClinPer!=null&&S.groupClinPer!==''?+S.groupClinPer:0.33, c=Math.round(hc*(+S.groupRate||0)*100);
         E.grpHeadC=(E.grpHeadC||0)+c; E.grpHeadN=(E.grpHeadN||0)+hc; E.grpN=(E.grpN||0)+1;
-        if(here){ const cl=ppuH(hc*per); E.clin+=cl; E.grpClin=(E.grpClin||0)+cl; } return; }
+        if(here){ const cl=ppuH(hc*per*(+x.hours>0?+x.hours:1)); E.clin+=cl; E.grpClin=(E.grpClin||0)+cl; } return; }
       if(a.kind==='mtg'){ const x=a.mtg||{}, r=prMtgRate({type:x.type}), mins=+x.mins||0;
         E.mtg.items.push({id:a.id,date:x.date||'',start:x.start||'',end:'',type:x.type||'',mins:mins,notes:a.reason||'',group:'',early:x.date<pp.startISO,kind:r===25?'flat':r==='FFS'?'ffs':r==='interim'?'interim':'none',src:'adjustment'});
         if(r===25){ E.mtg.flatMins+=mins; E.mtg.flatC+=Math.round(mins*2500/60); } else if(r==='FFS') E.mtg.ffsMins+=mins; else if(r==='interim') E.mtg.interimMins=(E.mtg.interimMins||0)+mins; else E.mtg.otherMins+=mins; return; }
@@ -21191,7 +21448,7 @@ async function ppuPublishGuide(rules,force){
     if(!force){ try{ const r=await window.storage.get('app_code_guide'); const o=r&&r.value?JSON.parse(r.value):null; if(o&&o.version===rules.version) return; }catch(e){} }
     const S=ppuSettings(rules);
     const rows=rules.rows.filter(function(r){ return ppuNormId(r.id); }).map(function(r){ return {id:r.id,desc:r.desc||'',head:r.head||'',cat:r.cat||'',delivery:r.delivery||'',clin:r.clin,ffs:r.ffs,diff:!!r.diff,diffAny:!!r.diffAny,add:r.add||0}; });
-    await window.storage.set('app_code_guide',JSON.stringify({version:rules.version||1,at:new Date().toISOString(),settings:{diffRate:S.diffRate,eveStart:S.eveStart,weekends:S.weekends!==false,threshold:S.threshold,bonusRate:S.bonusRate,anniv:S.anniv!==false,annivRate:S.annivRate,groupRate:S.groupRate,groupHeadCodes:S.groupHeadCodes},rows:rows}));
+    await window.storage.set('app_code_guide',JSON.stringify({version:rules.version||1,at:new Date().toISOString(),settings:{diffRate:S.diffRate,eveStart:S.eveStart,weekends:S.weekends!==false,threshold:S.threshold,bonusRate:S.bonusRate,anniv:S.anniv!==false,annivRate:S.annivRate,groupRate:S.groupRate,groupHeadCodes:S.groupHeadCodes,groupClinPer:S.groupClinPer},rows:rows}));
   }catch(e){ console.error(e); }
 }
 var CGUIDE={data:null,q:''};
@@ -21265,7 +21522,7 @@ function padjHtml(closed){
       if(K==='group'){ const gs=(typeof grpCurrent==='function'?grpCurrent():[]);
         f='<label class="sp">Group<select id="padj-gname" onchange="padjGroupPicked();padjSync()"><option value="">— choose a group —</option>'+gs.map(function(g){ return '<option value="'+ppuEsc(g.name)+'" data-code="'+ppuEsc(grpCodeOf(g))+'">'+ppuEsc(g.name)+'</option>'; }).join('')+'<option value="__other">Other (not listed)</option></select></label>'
           +'<label class="sp" id="padj-gother-w" style="display:none">Group name<input id="padj-gother" maxlength="80" oninput="padjSync()"></label>'
-          +'<label>Date<input type="date" id="padj-date" onchange="padjSync()"></label><label>Clients who attended<input type="number" id="padj-hc" min="0" step="1" value="0" oninput="padjSync()"></label>'
+          +'<label>Date<input type="date" id="padj-date" onchange="padjSync()"></label><label>Clients who attended<input type="number" id="padj-hc" min="0" step="1" value="0" oninput="padjSync()"></label><label>Group length (hours)<input type="number" id="padj-ghrs" min="0.5" max="8" step="0.1" value="1.0" oninput="padjSync()"></label>'
           +'<label class="sp">In person or virtual<span class="padj-seg"><button type="button" id="padj-g-p" class="on" onclick="padjCode(\'G 90853\')">In person · 90853</button><button type="button" id="padj-g-v" onclick="padjCode(\'GV 90853\')">Virtual · 90853</button></span><input type="hidden" id="padj-code" value="G 90853"><span class="hint">Pay = attendees × $'+(+S.groupRate||0)+' · capacity = attendees × '+(S.groupClinPer!=null&&S.groupClinPer!==''?S.groupClinPer:0.33)+' (Payroll Settings)</span></label>'; }
       else if(K==='mtg'){ const types=(CONFIG.meetingTypes||[]).filter(function(t){ return !t.isGroup; });
         f='<label class="sp">Kind of time<select id="padj-type" onchange="padjSync()">'+types.map(function(t){ const r=t.rate===25||t.rate==='25'?'$25/hr':t.rate==='FFS'?'FFS rate':t.rate==='interim'?'interim rate':'no rate'; return '<option value="'+ppuEsc(t.label)+'">'+ppuEsc(t.label)+' — '+r+'</option>'; }).join('')+'</select></label>'
@@ -21302,7 +21559,7 @@ function padjPayChange(){ try{ const pay=(document.getElementById('padj-pay')||{
 function padjRead(){
   const g=function(id){ const el=document.getElementById(id); return el?String(el.value||'').trim():''; };
   const a={id:'adj_'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),kind:PADJ.kind,sid:g('padj-sid'),belongs:g('padj-bel')||PPU.ppId,reason:g('padj-why'),note:g('padj-note'),by:ppuWho(),at:ppuNow()};
-  if(a.kind==='group'){ const nm=g('padj-gname'); a.group={name:nm==='__other'?g('padj-gother'):nm,code:g('padj-code')||'G 90853',date:g('padj-date'),hc:Math.max(0,parseInt(g('padj-hc'),10)||0)}; }
+  if(a.kind==='group'){ const nm=g('padj-gname'); a.group={name:nm==='__other'?g('padj-gother'):nm,code:g('padj-code')||'G 90853',date:g('padj-date'),hc:Math.max(0,parseInt(g('padj-hc'),10)||0),hours:Math.max(0.5,Math.min(8,Math.round((parseFloat(g('padj-ghrs'))||1)*10)/10))}; }
   else if(a.kind==='mtg') a.mtg={type:g('padj-type'),date:g('padj-date'),start:g('padj-start'),mins:+g('padj-mins')||60};
   else a.custom={pay:g('padj-pay')||'ffs',hrs:+g('padj-hrs')||0,rateC:Math.round((+g('padj-rate')||0)*100),amountC:Math.round((+g('padj-amt')||0)*100),cat:g('padj-cat'),cap:g('padj-cap')||'none',capHrs:+g('padj-caph')||0};
   return a;
@@ -21310,7 +21567,7 @@ function padjRead(){
 // What an adjustment pays and credits, in words
 function padjDesc(a,S){
   const f2=function(v){ return (Math.round(v*100)/100).toFixed(2); }, $=function(c){ return '$'+(c/100).toFixed(2); }, per=S&&S.groupClinPer!=null&&S.groupClinPer!==''?+S.groupClinPer:0.33, rate=+(S&&S.groupRate)||0;
-  if(a.kind==='group'){ const x=a.group||{}; return {what:(x.name||'Group')+' · '+(x.code||'')+(x.date?' · '+usDate(x.date):'')+' · '+x.hc+' attended',pay:x.hc+' × $'+rate+' = '+$(Math.round(x.hc*rate*100)),cap:'+'+f2(x.hc*per)+' group credit'}; }
+  if(a.kind==='group'){ const x=a.group||{}; return {what:(x.name||'Group')+' · '+(x.code||'')+(x.date?' · '+usDate(x.date):'')+' · '+x.hc+' attended · '+(+x.hours>0?+x.hours:1).toFixed(1)+' hrs',pay:x.hc+' × $'+rate+' = '+$(Math.round(x.hc*rate*100)),cap:'+'+f2(x.hc*per*(+x.hours>0?+x.hours:1))+' group credit'}; }
   if(a.kind==='mtg'){ const x=a.mtg||{}, r=prMtgRate({type:x.type}), h=(x.mins||0)/60; return {what:(x.type||'')+(x.date?' · '+usDate(x.date):'')+(x.start?' '+x.start:'')+' · '+f2(h)+' hr'+(h===1?'':'s'),pay:r===25?f2(h)+' hrs × $25 = '+$(Math.round(h*2500)):r==='FFS'?f2(h)+' hrs at FFS rate':r==='interim'?f2(h)+' hrs at interim rate':'No rate — not paid',cap:'—'}; }
   const x=a.custom||{}, cl=PADJ_CATLAB[x.cat]||'';
   const pay=x.pay==='ffs'?f2(x.hrs)+' hrs at FFS rate':x.pay==='admin'?f2(x.hrs)+' hrs × $25 = '+$(Math.round(x.hrs*2500)):x.pay==='interim'?f2(x.hrs)+' hrs at interim rate':x.pay==='hourly'?f2(x.hrs)+' hrs × '+$(x.rateC)+' = '+$(Math.round(x.hrs*x.rateC)):x.pay==='flat'?$(x.amountC):'Not paid';
@@ -21356,7 +21613,7 @@ async function capAdjRebuild(){
     CAP_ADJ_DATA=o; await window.storage.set(capStoreKey('app_clinical_adj'),JSON.stringify(o));
   }catch(e){ console.error(e); }
 }
-function padjCapOf(a){ try{ if(a.kind==='group'){ const S=ppuSettings(ppuRulesForPP(a.belongs)), per=S.groupClinPer!=null&&S.groupClinPer!==''?+S.groupClinPer:0.33; return {hrs:(a.group.hc||0)*per,grp:true}; }
+function padjCapOf(a){ try{ if(a.kind==='group'){ const S=ppuSettings(ppuRulesForPP(a.belongs)), per=S.groupClinPer!=null&&S.groupClinPer!==''?+S.groupClinPer:0.33; return {hrs:(a.group.hc||0)*per*(+a.group.hours>0?+a.group.hours:1),grp:true}; }
     if(a.kind==='custom'&&a.custom.cap!=='none') return {hrs:+a.custom.capHrs||0,grp:a.custom.cap==='grp'}; }catch(e){} return null; }
 async function capAdjLoad(){ try{ const r=await window.storage.get(capStoreKey('app_clinical_adj')); const d=r&&r.value?JSON.parse(r.value):null; if(d&&d.byId) CAP_ADJ_DATA=d; }catch(e){} }
 function ppuTabsHtml(R,closed){
@@ -21381,7 +21638,7 @@ function ppuGroupsHtml(closed){
   const md=function(iso){ const x=String(iso||'').slice(0,10).split('-'); return x.length===3?(+x[1])+'/'+(+x[2]):''; };
   const t12=function(v){ try{ return mtgClock(v); }catch(e){ return v||''; } };
   let h='<div class="ppu-card" style="padding:11px 16px"><b>Group sessions logged by clinicians</b> <span class="muted" style="font-size:12.5px">· Valant can’t export groups, so clinicians log them on Meeting and Admin Time. Approve each one to pay it. '
-    +ppuEsc(ppuHeadCodes(S).join(', '))+' pay $'+(+S.groupRate).toFixed(2)+' × clients attended; other group codes pay by the workbook. Always 1 hour · no differential.</span></div>';
+    +ppuEsc(ppuHeadCodes(S).join(', '))+' pay $'+(+S.groupRate).toFixed(2)+' × clients attended; other group codes pay by the workbook. Capacity credit = clients × '+(S.groupClinPer!=null&&S.groupClinPer!==''?+S.groupClinPer:0.33)+' × group length (hours, one decimal) · no differential.</span></div>';
   let elsewhere='';
   try{ const other={}; (PPU.meetings||[]).forEach(function(m){ if(!m||!(mtgTypeOf(m.type||'')||{}).isGroup||m.status==='PAID') return; const d=String(m.date||'').slice(0,10); if(d<=pp.endISO) return; const i=mtgPPfor(d), q=ALL_PPS[i]; if(q) other[q.id]=(other[q.id]||0)+1; });
     const ks=Object.keys(other).sort(); if(ks.length) elsewhere='<div class="ppu-card" style="background:#eef2fa;border-color:#c9d3ea;font-size:13px;padding:10px 16px">Also logged for later pay periods: '+ks.map(function(k){ const q=ppuPP(k); return '<a href="#" style="color:#122B67;font-weight:800" onclick="ppuSelectPP(\''+k+'\');return false">'+ppuEsc(q?q.short:k)+' ('+other[k]+')</a>'; }).join(' · ')+'</div>'; }catch(e){}
@@ -21397,7 +21654,7 @@ function ppuGroupsHtml(closed){
       return '<tr'+(pending?' class="flag"':'')+'><td class="l" style="white-space:nowrap">'+act+'</td>'
         +'<td class="l" style="white-space:normal;min-width:150px"><b>'+ppuEsc(s['Clinician']||m.name||'(former staff)')+'</b><div style="font-size:12.5px">'+ppuEsc(m.group||'')+'</div>'+(m.notes?'<div class="muted" style="font-size:11.5px">'+ppuEsc(m.notes)+'</div>':'')+'</td>'
         +'<td class="l" style="white-space:nowrap">'+md(m.date)+' · '+t12(m.start)+(String(m.date)<pp.startISO?'<div><span class="pill info" style="font-size:10.5px">earlier period</span></div>':'')+'</td>'
-        +'<td class="l" style="white-space:nowrap"><b>'+ppuEsc(m.code||'—')+'</b>'+(r?'<div class="muted" style="font-size:11px">cap credit '+(head||hc>0?ppuF(ppuH(hc*(S.groupClinPer!=null&&S.groupClinPer!==''?+S.groupClinPer:0.33)))+' <span title="attendees × clinical hours per attendee">('+hc+' × '+(S.groupClinPer!=null&&S.groupClinPer!==''?+S.groupClinPer:0.33)+')</span>':ppuF(ppuH(r.clin)))+'</div>':'<div><span class="pill bad">not in workbook</span></div>')+'</td>'
+        +'<td class="l" style="white-space:nowrap"><b>'+ppuEsc(m.code||'—')+'</b>'+(r?'<div class="muted" style="font-size:11px">cap credit '+(head||hc>0?ppuF(ppuH(hc*(S.groupClinPer!=null&&S.groupClinPer!==''?+S.groupClinPer:0.33)*grpHrsOf(m)))+' · '+grpHrsOf(m).toFixed(1)+' hrs'+' <span title="attendees × clinical hours per attendee × group hours">('+hc+' × '+(S.groupClinPer!=null&&S.groupClinPer!==''?+S.groupClinPer:0.33)+' × '+grpHrsOf(m).toFixed(1)+')</span>':ppuF(ppuH(r.clin)))+'</div>':'<div><span class="pill bad">not in workbook</span></div>')+'</td>'
         +'<td>'+(head||m.headcount!==''&&m.headcount!=null?hc:'—')+'</td>'
         +'<td class="l" style="white-space:nowrap">'+(head?'<b>'+ppuUsd(c)+'</b>':(r?ppuF(ppuH(r.ffs))+' FFS hr':'—'))+'</td>'
         +(closed?'':'<td><button title="Remove this entry" aria-label="Remove" style="border:0;background:none;color:#9ca3af;cursor:pointer;font-size:15px" onclick="ppuMtgDel(\''+ppuEsc(m.__id)+'\')">✕</button></td>')+'</tr>'; }).join('');
@@ -23365,7 +23622,7 @@ function rcRevHtml(){
     const R={rev:0,n:0,clin:0,unrated:{},byCpt:{},bySite:{},byPer:{},byDay:{}};
     const tl=function(t){ return rcTeamLab(String(t||'').trim())||'(no site)'; }, byId={}; D.people.forEach(function(s){ byId[s._id]=s; });
     D.lines.forEach(function(L){
-      const cpt=insCptOf(L.tx); let units=1; if(L.grp&&cpt==='90853') units=Math.max(1,Math.round((L.clin||0)/per));
+      const cpt=insCptOf(L.tx); let units=1; if(L.grp&&cpt==='90853') units=Math.max(1,Math.round((L.clin||0)/(per*(+L.hours>0?+L.hours:1))));   // 90853 bills per attendee per session, whatever the length
       const r=rate[cpt], v=r?r*units:0;
       R.n++; R.clin+=L.clin||0;
       if(!r){ const k=L.tx||'(blank)'; R.unrated[k]=(R.unrated[k]||0)+1; return; }
@@ -23463,11 +23720,11 @@ async function rcEnsure(body,tabs){
 function rcHash(str){ let h=2166136261>>>0; str=String(str||''); for(let i=0;i<str.length;i++){ h^=str.charCodeAt(i); h=Math.imul(h,16777619)>>>0; } return h.toString(36)+'_'+str.length.toString(36); }
 function rcSig(id){
   try{ const p=PPU.periods[id]||{}, pp=ppuPP(id);
-    const grp=(PPU.meetings||[]).filter(function(m){ return m&&m.headcount!=null&&m.date>=pp.startISO&&m.date<=pp.endISO; }).map(function(m){ return [m.__id,m.sid,m.date,m.start,m.code,m.headcount,m.approved].join('|'); }).sort().join(';');
-    return rcHash(JSON.stringify([2,p.importId||'',p.importChunks||0,p.status||'',(p.snapshots||[]).length,p.closedAt||'',p.corrections||{},p.manualGroups||[]])+'#'+rcHash(JSON.stringify(ppuRulesForPP(id)||{}))+'#'+(RC._linkSig||'')+'#'+rcHash(grp));
+    const grp=(PPU.meetings||[]).filter(function(m){ return m&&m.headcount!=null&&m.date>=pp.startISO&&m.date<=pp.endISO; }).map(function(m){ return [m.__id,m.sid,m.date,m.start,m.code,m.headcount,m.mins,m.approved].join('|'); }).sort().join(';');
+    return rcHash(JSON.stringify([3,p.importId||'',p.importChunks||0,p.status||'',(p.snapshots||[]).length,p.closedAt||'',p.corrections||{},p.manualGroups||[]])+'#'+rcHash(JSON.stringify(ppuRulesForPP(id)||{}))+'#'+(RC._linkSig||'')+'#'+rcHash(grp));
   }catch(e){ return 'x'+Date.now(); }
 }
-const RC_PACK=['sid','date','st','en','tx','head','cat','del','fac','clin','grp'];
+const RC_PACK=['sid','date','st','en','tx','head','cat','del','fac','clin','grp','hours'];
 async function rcLoadPP(id){
   const p=PPU.periods[id], pp=ppuPP(id); if(!p||!p.importId){ RC.cache[id]={lines:[]}; return; }
   const sig=rcSig(id);
@@ -23480,7 +23737,7 @@ async function rcLoadPP(id){
   R.lines.forEach(function(L){
     if(L.status!=='counted') return;
     const r=byI[L.key]||{}, rule=map[ppuNormId(L.tx)]||{}, sid=sidOf[L.pid]; if(!sid) return;
-    out.push({pp:id,sid:sid,date:L.date,st:L.st,en:r.en!=null?r.en:(L.st!=null?L.st+60:null),tx:ppuNormId(L.tx),head:L.head||'',cat:rule.cat||'',del:rule.delivery||'',fac:r.fac||'',clin:(L.clin||0)/100,grp:!!L.manual});
+    out.push({pp:id,sid:sid,date:L.date,st:L.st,en:r.en!=null?r.en:(L.st!=null?L.st+Math.round(60*(+L.hours>0?+L.hours:1)):null),tx:ppuNormId(L.tx),head:L.head||'',cat:rule.cat||'',del:rule.delivery||'',fac:r.fac||'',clin:(L.clin||0)/100,grp:!!L.manual,hours:+L.hours>0?+L.hours:null});
   });
   RC.cache[id]={lines:out};
   // Save the summary for next time (no client names: staff ids, dates, times, codes, hours).
@@ -24808,6 +25065,17 @@ window.ipStore = {
       const out = []; snap.forEach(d => out.push({ __id: d.id, ...d.data() })); return out; }
     catch (e) { return null; }
   }
+};
+
+// ── Offboarding (Dec 2 2026): checklist per person (HR + the person can read; HR writes) and HR-only separation details ──
+window.offStore = {
+  get: async (sid) => { try { const d = await getDoc(doc(db, 'offboarding', sid)); return d.exists() ? d.data() : null; } catch (e) { return null; } },
+  set: async (sid, data) => { try { await setDoc(doc(db, 'offboarding', sid), data); return true; } catch (e) { return false; } },
+  all: async () => { try { const snap = await getDocs(collection(db, 'offboarding')); const out = []; snap.forEach(d => out.push({ __id: d.id, ...d.data() })); return out; } catch (e) { return []; } }
+};
+window.offPrivStore = {
+  get: async (sid) => { try { const d = await getDoc(doc(db, 'offboardingPrivate', sid)); return d.exists() ? d.data() : null; } catch (e) { return null; } },
+  set: async (sid, data) => { try { await setDoc(doc(db, 'offboardingPrivate', sid), data); return true; } catch (e) { return false; } }
 };
 
 // ── Manual sign-offs: rounds (Super Admin) + one signature per person per round ──

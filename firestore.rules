@@ -418,6 +418,18 @@ service cloud.firestore {
     // Clinical Profile for Intake: one doc per clinician (id = staff id).
     // Everyone signed in can read (Central Intake matches from these);
     // the clinician edits their own, admins edit anyone's.
+    // Offboarding (Dec 2 2026). Checklist: HR (Onboarding, Offboarding & HR Dashboard) reads/writes; the person can
+    // read their own (they see their "Employee" tasks while offboarding). Separation details (type, reason, rehire,
+    // exit interview, notes) are HR only — never the employee.
+    match /offboarding/{sid} {
+      allow read: if isAdmin() || pvLv('onb') >= 1 || (isDomain() && sid == myStaffId());
+      allow write: if isAdmin() || pvLv('onb') >= 2;
+    }
+    match /offboardingPrivate/{sid} {
+      allow read: if isAdmin() || pvLv('onb') >= 1;
+      allow write: if isAdmin() || pvLv('onb') >= 2;
+    }
+
     match /intakeProfiles/{sid} {
       allow read: if isDomain();
       allow create, update: if (isAdmin() || (isDomain() && sid == myStaffId()) || pvFor('ip', 2, sid))
@@ -523,7 +535,7 @@ service cloud.firestore {
            'app_rc_facmap': 'rc', 'app_code_guide': 'ppu', 'app_practice_stats': 'ppu', 'app_team_stats': 'ppu',
            'app_recruit': 'rec', 'app_comp_checklist': 'npd', 'app_comp_data': 'comp',
            'app_groups': 'mtg', 'app_mtg_recurring': 'mtg', 'app_clinical_goal': 'rc',
-           'app_ip_config': 'ip', 'app_news_types': 'news', 'app_howto': 'hbm'}.get(key, '');
+           'app_ip_config': 'ip', 'app_news_types': 'news', 'app_howto': 'hbm', 'app_offboard_tpl': 'onb'}.get(key, '');
     }
     match /kv/{key} {
       // app_payroll_detail_YYYY = later capacity years' Payroll Processing breakdown (same tier as 2026's)
@@ -548,8 +560,8 @@ service cloud.firestore {
         // Everyone template grants Manage · own on 'ip' (your own intake profile) and 'mtg' (your own meeting
         // time) — pvLv() ignores scope, so without pvAll() every clinician could rewrite the practice's
         // clinical-profile question set, group list and recurring-meeting list. (Will, Nov 26 2026.)
-        || (kvArea(key) != '' && !(key in ['app_comp_data', 'app_comp_checklist', 'app_ip_config', 'app_groups', 'app_mtg_recurring']) && pvLv(kvArea(key)) >= 2)
-        || (key in ['app_comp_data', 'app_comp_checklist', 'app_ip_config', 'app_groups', 'app_mtg_recurring'] && pvAll(kvArea(key), 2))
+        || (kvArea(key) != '' && !(key in ['app_comp_data', 'app_comp_checklist', 'app_ip_config', 'app_groups', 'app_mtg_recurring', 'app_offboard_tpl']) && pvLv(kvArea(key)) >= 2)
+        || (key in ['app_comp_data', 'app_comp_checklist', 'app_ip_config', 'app_groups', 'app_mtg_recurring', 'app_offboard_tpl'] && pvAll(kvArea(key), 2))
         // Report Center can save its office history / KPI rebuilds
         || (key.matches('app_office_hist_.*') && pvLv('rc') >= 2)
         || (key == 'app_practice_stats' && pvLv('rc') >= 2)
