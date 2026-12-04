@@ -1382,3 +1382,173 @@ for it (Valant rows, manual groups, or meeting time), so these tabs work before 
 ## c104 — Client Intake: "Profile status" (Dec 2)
 - "Profiles to update" tab is now "📋 Profile status" (`ifStatusTab(rows,stale)`): everyone (filtered by the team chips), with Show chips Everyone / Needs update / Up to date (`IF_STF`), New Client Request status, clinical profile steps (n/4, what's missing), last updated (stale = older than IP_STALE_DAYS or never set up, ⚠). Name opens their Clinical Profile. Badge = number needing update. New-questions list (`ifNewRevHtml`) still below.
 - Access: Client Intake page now opens for anyone with Client Intake (birds) view OR Clinical Profile for Intake (ip) view beyond "own" (CTM/CPM site, Clinical Supervisor sup) — `pvPage('intake-finder')`; old-role system: supervisors. Those without birds see ONLY the Profile status tab, limited to people in their ip scope (`ifFullView`, `ifCanSee` → pvA('birds'|'ip','view',sid); old system: their supervisees). Team chips list only their teams.
+
+## c105 — Insights & Reports → Homebase User Stats (Dec 3)
+- Tracking (signed-in person only; no notice shown, per Michael): `usStart(sid)` from the auth handler, `usVisit(id)` in showPage, `usTick` every 15 s counts active time only while the tab is visible and there was input in the last 5 min (US_IDLE), `usFlush` every ~60 s / on hide / pagehide. Firestore `usage/{staffId}_{YYYY-MM-DD}` {sid,date,first,last,sessions,active,pages{id:secs},visits{id:n}} via `window.usageStore.bump` (merge + increment). Nothing inside pages is recorded. Employee File modal isn't tracked separately (time stays on the page underneath).
+- Report: RC.tab 'ustats' (`usHtml`): range chips 7/30/90/365 days, team filter, KPIs (people who logged in of active staff, total time, average, sessions), daily active people chart, Top places (time, visits, people), people table (last login, days active, sessions, time, top places; sortable; click to expand every page) and "Haven't logged in" list, name search.
+- Access: new permission area 'ustats' (Homebase User Stats; SLT template gets it via "everything"; Super Admins). Rules: usage read = Super Admin or pvLv('ustats') ≥ 1; each person creates/updates only their own day doc; Super Admin deletes. Retention 12 months: when a Super Admin opens the report, days older than a year are deleted (`usageStore.prune`, ≤450 per open).
+
+## c106 — User Stats: simpler trend chart, change vs previous period, by team (Dec 3)
+- Chart: one bar per day (7-day range), week (30/90, Mon-start, `usBuckets`) or month (12 months); value labelled on each bar, 3 gridlines, current bucket lighter ("so far"); hover = people + time. Full-width card.
+- `usLoad` now fetches this period + the previous one; KPIs show ▲/▼ % vs the previous period (`usDelta`, `usAgg`). 12-month range shows "—" (only 12 months are kept, so there's no earlier year).
+- New "By team" card: logged in / team size (%), time, per person, change in time vs previous period; click a team to filter the whole report (click again to clear).
+
+## c107 — Valant Prospect Pool (Dec 3 2026) — DRAFT, open questions with Michael
+- Client Intake → new rail tab "🧲 Valant Prospect Pool" (IF_TAB 'vpp'). Code: `VPP` state, `vppTab`, `vppDetail`, `vppFile` (CSV via `vppCsv`; .xlsx via SheetJS 0.18.5 lazy-loaded from cdnjs), `vppRow` (THE whitelist of saved fields), `vppSave`, `vppSetStage`, `vppFixCode`, `vppFilters`/`vppTopMatches`/`vppFind` (fills Match a client), `vppTerms` (Valant condition names → Homebase profile terms, alias table).
+- Privacy: the browser turns names into the Valant code (last 3 + first 3, `vppCode`) and discards names, DOB (kept as age + age group), address (kept as state), phone, email, submitter, partner/child contact details, policy/group numbers and Valant Notes. Codes with spaces/hyphens/apostrophes, <3 letters or duplicates get `chk` → "⚠ check code"; Intake confirms/corrects (`codeFix`, `chkOk`), kept across uploads (merge writes).
+- Store (module): `window.prospectStore{all,upsert,patch}` → Firestore `prospects/{CODE_yyyymmddHHMM}`; `prospects/_imports` = upload log (last 40). Rows missing from the latest upload → `gone:true` (hidden unless "Include prospects not in the latest upload").
+- Homebase-only fields: `hb:{stage:new|offered|matched|closed,sid,by,at}`.
+- Permission area 'vpp' (Client Intake group, unscoped). Intake template gets vpp:manage. pvPage('intake-finder') also allows vpp view. Legacy mode: Super Admin only.
+- Rules: `match /prospects/{id}` read SA or pvLv('vpp')>=1; write SA or pvLv('vpp')>=2, size<60, refuses firstName/lastName/dob fields. After deploy a Super Admin must save Roles & permissions once so userPerms carries 'vpp'.
+- c108 (Michael's answer): keep ONLY the Homebase-made code, gender, age and the fields that match the Clinical Profile (treatment types, format, offices, conditions, therapist gender/race/ethnicity/language prefs, named provider, group interest, intern-open, state) plus insurance, Valant status, request date and outreach count. Reason, relationship/custody and referral source were removed; the rules also refuse 'reason'/'notes'. Safety questions are stored together as ONE `safety:{harm,hosp,court}` object (Y/N/null) and shown as one "Safety screen" (`VPP_SAFE`, `vppSafe`, `vppSafeSum`: ⚠ Yes to n of 3 / ✓ No to all 3 / Not answered). Access (Michael): Super Admin, SLT and Intake only. SLT gets it through the slt template's ALL; every other template defaults to none.
+- c108 FIX: vppRow called vppCode(last,first) — the code came out first3+last3. Now vppCode(first,last) → LAST3+FIRST3 (Valant's LASFIR, e.g. Sarah Flores → FLOSAR).
+- The code is an EXPECTED ID only: Valant's own guide shows exceptions (e.g. lower-case name IDs, different IDs for colliding names). UI says "expected" until Intake types the real chart ID (vppFixCode keeps it as typed: letters/digits, any case, ≤20) → "✓ confirmed in Valant". The search is case-insensitive.
+- Preview mock: fictional names run through the real reader (`VPP_MOCK_CSV`).
+
+## c109 — Prospect/Therapist Matches + top tabs + simpler Prospect Pool (Dec 3 2026)
+- Client Intake: the left rail is replaced by coloured block tabs across the top (`.ifb-tabs`, `--n` = tab count; colours: Matches navy, Valant Prospect Pool teal, Openings by team aqua, Openings calendar orange, Profile status slate). "↻ Refresh profiles" now sits under the tabs.
+- "Match a client" → **Prospect/Therapist Matches** for vpp users (`vpmTab`): matching BY THERAPIST. Left: clinicians taking new clients, ordered by `VPM.sort` (VPM_SORTS: hours needed, spots, matching prospects, top match, fits the longest-waiting prospect, team, name). Right: the waiting prospects that fit them (`vpmFor`/`vpmScore`) with % match and ✓ fits / ~ partly / ✗ doesn't fit lines; under 60% and "can't be seen" are folded behind one link. Match → `vpmMatch` (stage matched + clinician) with Undo (`vpmUndo`). "Search clinicians manually →" shows the old `ifMatchTab` (`VPM.manual`). Users without vpp still get the old Match a client.
+- % (VPM_W): client type 25 (not seeing the type = ruled out) · format & office 20 (1 day only = half) · concerns 30 split evenly (`vpmCred`: specialty/certified/high 1, experienced/uses/default ¾, affirming ½, low ¼, not listed 0, "prefers not to treat" = ruled out) · therapist preferences 15 only when Valant prefs map to profile identities (`vpmPrefTerms`) · room 10 (spots + needs hours = full, spots on track = ½). Out-of-state and safety-screen "yes" are shown as "~" notes without changing the %.
+- Valant Prospect Pool = layout A (`vppListTab` + `vppPanel`): stage segments (To place / Reached out / Matched / Not moving forward), ID search, "More filters" dropdown (selects), Upload button; the list on the left and the selected prospect on the right with its top 3 clinicians by %. The old table `vppTab` was removed.
+- Still to decide: tab style (I used coloured blocks); the manual clinician search redesign (gender/language profile questions not added yet).
+
+## c110 — Match → verify & send → clinician answers in 48 h (Dec 3 2026)
+- Flow (prospect `hb.stage`): new/offered → **matched** (Intake clicked Match; it's added to that clinician's "matched prospects" list in Prospect/Therapist Matches) → **sent** (Intake "Verify & send": `vpmSend` sets sentAt, sentBy, due = +48 h `VPM_HRS`) → the clinician answers in Client Intake → My prospects (`vpmMineTab`, `vpmRespond`): **accepted**, or declined → back to **new** with `hb.declined[{sid,at,why}]` (`VPM_DECL` reasons), so that clinician is no longer suggested for it ("Declined …" in can't-be-matched). Intake can "Remove" (matched) or "Take back" (sent) → `vpmUnmatch`. Overdue = sent and past due: flagged only, never auto-returned. Accepted items stay on the clinician's matched list for 30 days.
+- Tabs by permission (renderIntakeFinder): **My prospects** (teal) for every clinician (and anyone else only if something was sent to them); Prospect/Therapist Matches + **Match queue** (`vpmQueueTab`: bird's-eye of every clinician's matched / sent / overdue / accepted / declined-in-14-days, search by clinician or ID, filter by status and team) + Valant Prospect Pool for vpp; Openings by team / calendar for birds; Profile status for birds or ip beyond own. pvPage('intake-finder') and legacy role access now return true for everyone; therapists only get My prospects.
+- Clinician photos: `vpmAv` (avatarHtml) in the clinician list, the clinician header and the queue.
+- My Homebase: `#home-prospalert` (first in Needs your attention), `loadHomeProspAlert`: "📨 New prospect to review: CODE · time left" for the clinician; "🧲 Prospect matches: n to verify & send · n overdue" for vpp managers.
+- Nav: Client Intake moved under My Homebase → My Team.
+- Store: `prospectStore.mine(sid)` = where hb.sid == sid and hb.stage in [sent, accepted]. Rules: clinicians read only their sent/accepted docs and may only change `hb`, only from sent → accepted/new.
+- The `vppPanel` stage select is now limited to To match / Reached out / Not moving forward; "Match with" → vpmMatch. While matched/sent/accepted it shows the status with "Open in Matches →".
+
+## c111 — Therapist Workflow (Dec 3 2026)
+- "My prospects" is renamed **Therapist Workflow** (teal tab; the only Client Intake tab a plain therapist sees). Sub-tabs: In progress · First session booked · Sent back to Intake (`VPM_MT`).
+- Steps per prospect (`vpmMineCard`, step pills `vpmSteps`):
+  1. Take or decline within 48 h (`vpmTake` / `vpmDecline`). Declining needs a reason (`VPM_DECL` radio list); "Other" needs ≥ 8 characters (`vpmPick` / `vpmPickVal`).
+  2. Contact the client within **72 business hours**, i.e. Mon–Fri clock hours with weekends skipped (`vpmBizAdd` / `vpmBizLeft`; `hb.contactDue` is set on take). "I contacted the client" logs the method (`VPM_HOW`); "Log another attempt" adds to `attempts`.
+  3. "Confirmed with the client" (`vpmConfirmed`).
+  4. Enter the first-session date (`vpmBookAsk`) → hard-stop dialog "This client will be added to your Client Tracking Dashboard" (`VPM_HS`, `vpmBook`) → stage booked, `hb.firstSession`, moves to the "First session booked" sub-tab.
+  - "Not moving forward" (`vpmReturn`, `VPM_RET` reasons, required) → stage `returned` with `retWhy`; Intake gets "Back to waiting list" or "Close".
+- Intake: `vpmStatus(p)` gives one status line for every stage (used in the matched lists and Match queue); queue filters cover contacting, returned, booked (30 days) and overdue (respond or contact).
+- Alerts (`loadHomeProspAlert`): the therapist's next step for each prospect (review, contact with business hours left, follow up after 2 days, enter first session); for Intake, counts to send / overdue / returned.
+- Rules: clinicians read their sent…returned docs; they may update only `hb`, only while it's in their hands (sent/accepted/contacted/confirmed), and only to accepted/new/contacted/confirmed/booked/returned.
+- Client Tracking Dashboard does NOT exist yet. Booked clients (`hb.stage` booked + `firstSession`) are the data it will start from.
+
+## c112 — Client Management Dashboard placeholder (Dec 3 2026)
+- New page `client-mgmt` ("🗂️ Client Management", Clinical Corner, under Capacity Dashboard). `renderClientMgmt` shows a placeholder plus the viewer's booked clients (Therapist Workflow stage booked).
+- HIDDEN: `HB_CMD_HIDDEN=true`, and `canSeePage('client-mgmt')` returns true only for Super Admins. Set it to false when the page is finalized.
+- The "Client Tracking Dashboard" wording became "Client Management Dashboard" everywhere (the hard-stop dialog, the booked tab).
+- Pending: pick a simpler Therapist Workflow layout (Claude outputs/therapist-pipeline-options.html: A board, B progress track rows, C pipeline counts + "Do this next").
+
+## c113 — Therapist Workflow as a compact list (Dec 3 2026)
+- Michael picked the to-do list idea, then sent a "compact list" screenshot (stage dropdown in each row, rows stay in place) as inspiration. `vpmMineTab` is now:
+  - Pills: In progress · Booked · Sent back (`VPM_MT` todo/booked/closed), plus "n need you now" (`vpmTodo` rank < 6).
+  - A table (`vpmListRows`, `.vpl`) with columns Client (ID + age/type; click → side panel), Stage (dot + select, `VPM_STG`, `vpmStageOpts`), Next (`vpmDueTxt`: answer by / reach out by / try again / enter date) and Notes (💬 count, new ones highlighted).
+  - Rows are ordered by sentAt, so they stay in place.
+- Changing the Stage select (`vpmStageTo`):
+  - take → accepted
+  - Decline… / Not moving forward… → side panel with the required reason
+  - Waiting to hear back → logs a "tried to reach them" attempt
+  - Reached — book → logs "reached" and opens the panel at the date
+  - Booked… → panel date + time → hard stop → booked
+  - Reach out → back to accepted
+- Side panel (`vpmDrawer`, `.vpd`; also opened by Intake from the Match queue and the matched lists with mode 'i'):
+  - "What happened?" one-tap outcomes (`VPM_OUT`: none/msg/sent/tried/reach → `hb.att[]`)
+  - first-session date + time (`hb.firstSession`, `hb.firstTime`)
+  - contact attempts list
+  - notes thread with Intake (`hb.notes[{by:'t'|'i',name,at,t}]`, unread via `hb.seenT` / `hb.seenI`, `vpmUnread`)
+  - client details and "Not moving forward"
+- "Waiting to hear back" becomes "Try again" after 48 weekday hours with no new attempt. Home alerts reuse `vpmTodo`. Intake's alert also counts prospects with new clinician notes.
+- Rules: clinicians may also keep stage 'sent' (to read or write notes before answering) as long as `hb.due` is unchanged.
+
+## c114 — Therapist Workflow: 1st contact → 2nd contact → final contact → session booked (Dec 3 2026)
+- Row stage keys come from the attempt count (`vpmTKey`): sent · c0 Not contacted yet · c1 1st contact made · c2 2nd contact made · c3 Final contact made · reached · booked · returned (`VPM_STG2`). hb.stage itself still moves accepted → contacted → confirmed → booked.
+- The Stage select (`vpmStageOpts`) offers the next contact ("2nd contact…"), "Session booked…" and "Not moving forward…".
+- Contact pop-up (`VPM_POP`, `vpmPopHtml`, `vpmPopSave`): how you reached out (`VPM_HOW2`), what happened (`VPM_RES`: no answer / left a message / spoke with them), optional note. It's saved as `hb.att[{n,at,how,out,note}]` AND posted to `hb.notes` ("2nd contact · Voicemail · Left a message — note", `log:1`). "Spoke with them" goes straight to the booking pop-up.
+- Booking pop-up (`vpmPopBook`): date, time, format (in person / virtual), note → hard stop (`VPM_HS`) → `vpmBook` saves booked + firstSession/firstTime/firstFmt and posts "Session booked · …" to the notes.
+- Due dates (`vpmDueTxt` / `vpmTodo`): 1st contact within 72 business hours of taking; each next contact 48 weekday hours after the previous one; after the final contact "No reply after 3 contacts — book or close". The side panel's "Next step" holds "Log Nth contact" / "Session booked"; its attempts list shows Nth · how · result · note.
+
+## c115 — Therapist Workflow: take/decline first, then a contact tracker (Dec 3 2026)
+- Michael found the in-row Stage dropdown wonky. `vpmMineTab` (In progress) now has two numbered parts:
+  1. **New from Intake** (`vpmNewCards`): one card per sent referral with summary, safety screen, time left, Details, and big ✓ Take / Decline buttons.
+  2. **Your clients** (`vpmListRows`, `.vpl2`): taken clients only, each with a 4-step tracker (`vpmTrack`: 1st contact · 2nd contact · Final contact · Session booked), the due line and ONE next-step button (`vpmNextBtn`: Log 1st / 2nd / final contact, Enter session), plus Notes.
+- The dropdown and `vpmStageTo` are no longer used by the list (kept). "Not moving forward" lives in the side panel.
+
+## c116 — Therapist Workflow board + nature symbols (Dec 3 2026)
+- Michael picked Option B (nature) symbols and the 3-column board style (from therapist-workflow-simple-options.html). Therapist Workflow is now a board (`vpmBoardHtml`, `.vbd`/`.vbl`/`.vbc`) with four columns: **New from Intake** (cards with ✓ Take / Decline) · **Contact** (c0) · **Waiting to hear back** (c1–c3 + reached "Spoke with them — book the session") · **Booked** (last 30 days).
+- Each card (`vpmCard`): symbol + name, ID, one status line, and a new-notes flag. Clicking a card opens the side panel, where the Next step buttons live. The pills now read Board · All booked · Sent back.
+- "🌿 What the heck does this mean?!" pop-over (`vpmHelpHtml`, `VPM_HELP`) explains the symbols and the board.
+- **Symbols** (`VPM_SYM`: 22 inline-SVG nature pictures; after those run out, colour variants like "Orange leaf"; `vpmSymInfo`, `vpmSymSvg`):
+  - Stored as `hb.sym`, assigned when Intake sends the match (`vpmSend` → `vpmSymPick(sid)`: the lowest index not used by any other prospect in that clinician's lists — sent/accepted/contacted/confirmed/booked/returned), so a clinician never sees a symbol twice. Repeats across clinicians are fine, and they also show on Intake's side.
+  - The clinician side (`vpmSymFill`, `VPM_SYMMAP`) keeps stored symbols and gives older items without one (or a clash) the lowest free index.
+  - Shown on board cards, the side panel header, the contact/booking pop-ups and the Match queue (Intake).
+
+## c117 — Symbols unboxed + unlabeled; "no PHI yet" reminders (Dec 3 2026)
+- `vpmSymSvg` draws the picture only (no tile, viewBox 4 4 32 32, aria-label "Client symbol"). Names are no longer shown anywhere (board cards, side panel, queue). `vpmSymInfo().name` is kept for code only.
+- Michael: **no personal health information in Homebase yet.** Reminders were added:
+  - a page strip on the Valant Prospect Pool, Match queue, Prospect/Therapist Matches and Therapist Workflow tabs (`.vphi-strip`)
+  - a line in the notes section of the side panel (`.vphi`) and in the help pop-over
+  - "no names or health details" in every note/reason placeholder
+
+  The help text says symbols are another layer of protection: clients can be told apart without names or details on screen.
+- ⚠ OPEN: the prospect records themselves (concerns, safety screen, insurance, age/gender + a name-derived code) are likely PHI. Michael was asked whether to strip or hide those fields until a Google BAA / compliance sign-off is in place.
+
+## c118 — "What Intake matched" on the clinician's decision card (Dec 3 2026)
+- Saving the match: when Intake sends a match (`vpmSend`), the % match and the fits / partly / not-a-match lines are saved on the prospect as `hb.match` {pct, fit[], part[], gap[], at} (`vpmMatchSnap(p,sid)`; `vpmScore(row,p,force)` now has a force flag so it still scores when the clinician isn't currently "taking"). Items sent before this fall back to a live score from the clinician's own profile (`vpmMatchOf`).
+- Clinician view:
+  - The board's New-from-Intake card shows a "88% · Strong match" chip and "See what matched →".
+  - The side panel for a new referral opens with **What Intake matched** (`vpmMatchHtml`): a big %, a band (80%+ Strong / 60–79 Good / under 60 Partial, `vpmBand`) and Matched / Partly / Not a match rows. At 80%+ it adds: "This client fits your profile well, so a decline should be for something your profile doesn't show — your reason goes to Intake."
+  - The same block sits above the decline reasons.
+
+## c119 — Intake: put the clinician on the chart in Valant, then send (Dec 3 2026)
+- "Verify & send" is gone. A matched prospect shows two steps in the clinician's matched list (`vpmMatchedItem`, `.vch`):
+  1. **Put <clinician> on the client's chart in Valant** → "✓ Done" (`vpmCharted(id,true)` sets `hb.charted`, `chartedAt`, `chartedBy`; Undo clears them).
+  2. **Send to <clinician> →**, enabled only after step 1 (`vpmSend` refuses while `hb.charted` isn't set).
+- Status lines (`vpmStatus`): "Matched — put the clinician on the chart in Valant" / "On the chart in Valant — ready to send". The Match queue's button is "✓ On chart in Valant", then "Send to <first> →"; filter and alert wording "to put on chart & send". The old confirm strip (`VPM.confirm`) is no longer rendered.
+- The "What Intake matched" box no longer has the "decline should be for something your profile doesn't show" sentence (Michael).
+
+## c120 — "What Intake matched" shows each item side by side (Dec 3 2026)
+- `vpmScore` now also returns `rows[{g,a,y,r}]`: group, what the prospect asked for, the clinician's profile, and ok/pt/no/na. Groups:
+  - Who & type of therapy (age group + Valant treatment types vs ages they see)
+  - Format & office (asked format/offices vs their open hours that fit)
+  - Concern / diagnosis, Modality and Referral type, one row each (the clinician's level from `vpmCred().t`: High experience / Moderate / Low experience / Specialty focus / Experienced / Affirming / Certified / You use it / Not listed / Prefer not to treat)
+  - Valant concerns not on the profile list ("not scored")
+  - Therapist preference
+  - Room on your caseload
+- `hb.match.rows` is saved at send. `vpmMatchHtml` shows a "They asked for | Your profile" table with ✓ / ~ / ✗ / – when rows exist, plus any licensure or safety notes. Older matches show the fits/partly/not lines.
+
+## c121 — 48-hour hold after the final contact, then back to Intake as unresponsive (Dec 3 2026)
+- Saving the 3rd (final) contact without reaching the client sets `hb.holdUntil` = now + 48 h (`VPM_HOLD_H`; `vpmHoldEnd` falls back to last attempt + 48 h). Saving with "Spoke with them" clears it and goes to booking.
+- While holding, the client is NOT pushed toward booking:
+  - Board card: "Holding until … — then back to Intake".
+  - Side panel: "They got back to me" (contact pop-up titled "They got back to you", outcome pre-set to Spoke with them) plus an explanation.
+  - It's off the to-do / alerts list (rank 7).
+- When the hold ends, `vpmAutoReturn` (run in `vpmLoadMine` for the clinician and in `vppLoad` for Intake managers) moves it to stage 'returned' with `unresp:true`, retWhy "Unresponsive — no reply after 3 contacts and a 48-hour hold", and posts a Homebase note. Intake's status reads "Unresponsive — sent back … after 3 contacts and the hold" (Match queue → Returned).
+- Rules already allow both (clinician: contacted → returned; Intake: manage).
+- NOTE: c120 and c121 were built while the computer link was down. Copies are in /mnt/user-data/outputs/c120 and c121; commit c121 (it includes c120).
+
+## c122 — Dates only on cards; "unresponsive" pop-up after the final contact (Dec 3 2026)
+- Deadline lines (`vpmDueTxt`, board card, Intake status) show dates only, no times.
+- Saving a final contact with no reply opens a pop-up (`VPM_UNRESP`): "It looks like this client is unresponsive" — they stay on the board for 48 hours (until <date>) in case the client gets back to them, then Homebase sends them back to Intake to archive; if the client gets in touch first, open the card and tap "They got back to me" to update the workflow. Button: OK, got it.
+- c120–c122 are committed together (the link to the computer was down for c120/c121).
+
+## c123 (Dec 3 2026) — Client Intake split: Client Intake (Clinical Corner) + Intake Traffic Control (Admin Logistics)
+- Nav: `nav-intake-finder` ("Client Intake") moved to the top of Clinical Corner. New `nav-traffic` ("Intake Traffic Control", 🚦) under Admin Logistics → page `traffic` (`#page-traffic` / `#traffic-body`). Both pages render through `renderIntakeFinder()`; `IF_MODE` ('ci' | 'traffic') picks the body and the tab set. `showPage('traffic')` reloads prospects (`VPP.loaded=false`).
+- Access: `trafficCan()` = `ifFullView()||vppCan('view')`, checked first in `canSeePage` and in `pvPage` (overrides custom-role page lists).
+- Client Intake tabs: Therapist Workflow (`mine`, the board — unchanged) + Profile status (`stale`, site leads / supervisors). Tab strip hidden when only one tab. On `mine`, a compact "How your matching is going" strip (`itcCard`, option 1: four stats with full titles + Better / Within / Below practice-average bubble, profile tip under 85% taken) sits above the board; the board is in a teal-outlined panel (`.itc-wfhi`).
+- Traffic Control tabs: `wfs` Therapist Workflow Status (new, `itcWfsTab`: 5 practice KPIs + one row per therapist: New / Contacting / Waiting / Booked 30d / Returned 30d + Took / Answer / Reach out / Booked % coloured vs practice; click a row → their clients with symbols) · `match` Intake Matching (existing `vpmTab`) · `risk` Risk & Screening (placeholder until BAA / compliance sign-off — `itcRiskTab`) · `manual` Manual match (`ifMatchTab` + Openings calendar `ifCalTab`, now with Location chips `IF_CALSITE` via `itcCalSites`, IP / V labels) · `ps` Prospect Status (`itcPsTab`: Needs Intake inbox (layout B) + All prospects (`vppListTab`, incl. CSV upload) / Sent & in progress (`vpmQueueTab`)). Old IF_TAB values map: vpp/queue → ps, teams/cal → manual. Default IF_TAB = 'wfs'.
+- Needs Intake (`itcTodoLists` / `itcTodoHtml` / `itcDo`): returned (unresponsive → Archive as unresponsive / Rematch / Holding list; other returns → Rematch / Holding list / Archive), declined (stage new + last `declined[]` and no `hb.declAck`), therapist didn't answer in 48 h (sent & overdue → Send back to <name> (new `due`, `hb.resent++`) / Find a new therapist (adds a declined entry) / Holding list). New stage `hold` (Holding list, `hb.holdWhy` from `ITC_HOLDR`, `hb.holdAt`); archive = stage `closed` + `archAt/archWhy/archUnresp`. `itcDupTag` flags a prospect whose Valant ID was archived as unresponsive (shown in match rows via `vpmSum`, the pool list and detail).
+- Stats (`itcStats`, last 90 days from hb): sent (incl. declines), took = taken ÷ answered, answer = resp.at − sentAt, reach out = first att − resp.at, booking = booked ÷ taken; per therapist, team, practice. Intake's visit saves `prospects/_stats` + `prospects/_st_<staffId>` (`prospectStore.saveStats`, throttled 6 h); therapists read their own via `prospectStore.myStats` (rules: `id == '_stats' || id == '_st_' + myStaffId()`). `prospectStore.all()` skips ids starting with `_`.
+- Matching: `VPM_FLOOR=75` (suggested matches / "fit" counts); format & site must match when the prospect asked for virtual or in person (no matching openings → ruled out).
+- Not yet built (needs profile fields or compliance sign-off): insurance-accepted as a required match, numeric age ranges with the 2-year margin (current rule = age group must be one the clinician sees), session-time ±2 h, the new priority weights, Risk & Screening review. Mockups: Claude outputs/intake-therapist-first-v2.html, intake-traffic-control.html.
+
+## c124 (Dec 4 2026) — approved screens ported; Client Intake = therapist workflow only
+- Client Intake shows only the Therapist Workflow (Profile status tab removed from this page — not placed elsewhere yet).
+- Manual match (`imsTab`, state `IMS`) now follows the approved preview: left "Client's request" (pick a waiting prospect to prefill via `imsFill`/`vppFilters`, or blank) with tickable rows — Required: insurance (disabled until profiles list accepted insurance), client age group · Priority: format (Virtual only / In person only / Hybrid OK), site, therapist identity, session time ±2 h, modality · Nice to have: who's coming, concerns chips. Right: openings calendar (`imsCalHtml`, heat grid over `IP_DAYS`×`IP_HOURS`, All / IP / V + location, click an hour) + available clinicians + "Close — missing one preference" (never a required miss). Click a clinician with a prospect picked → their side-by-side (`vpmScore(...).rows`) + "Select … for …" (`vpmMatch`) then the existing chart → send steps (`vpmMatchedItem`). `ifMatchTab`/`ifCalTab` remain in the code but are no longer on any tab.
+- Prospect Status (`ipsList`, state `IPS`): default "All clients" simple list (status / therapist / Valant ID search; click → prospect card = `vpmOpenDr(id,'i')`), plus "Upload & prospect pool" (`vppListTab`) and "Sent & in progress" (`vpmQueueTab`) views under the Needs Intake inbox.
+- Intake Matching (existing `vpmTab`) gained the approved pieces: sorts "Needs the most / Waiting the longest (`itmLast`) / Onboarding (`itmOnb`, Date of Hire < 90 days)", matching score + Onboarding tags next to names (`itmBadges`, from `ITM_S`), and Best fit / Better fit on each prospect (`itmFitTag`). Its right-hand panel is still the original layout.
+- PROCESS (agreed Dec 4): the approved mockup is the spec. Port its markup/CSS onto real data rather than re-using older screens; before committing, compare the built page with the approved mockup side by side and list anything that can't match (missing data). Approved mockups: Claude outputs/intake-therapist-first-v2.html (matching, manual match, prospect status, score card), therapist-score-options.html (option B → compact v1 on Client Intake), intake-traffic-control.html.
+
+## c125–c126 (Dec 4 2026) — Intake Matching panel as approved; type of therapy must match
+- c125: `vpmTab`'s right-hand panel is now `itmPanel(cur,can,first)` (approved Dec 3 preview): clinician header (photo, name, score / Onboarding tags, openings, sent & pending) → profile tags (sees, format & sites, openings, modality, identity) → "Matches for <name>" (75%+ only; row = Valant ID, NEW (requested ≤ 3 days, `itmNew`), duplicate tag, summary, Best fit / Better fit, %; click opens steps + `itmChecklist` "They asked for | <name>'s profile" grouped Required / Priority / Nice to have via `ITM_GRP` + "Select … for …" → `vpmMatch`) → "In progress with <name>" (matched / returned, `vpmMatchedItem` chart → send) → "Sent to <name>". Top strip `itmTop`: Upload Valant CSV (→ Prospect Status › Upload & prospect pool) + 🔔 new matches. Styles `itmCss()`. State `ITM.open`. The left clinician list keeps its original look (approved sorts + tags added in c124).
+- c126: `vpmScore` splits the old "Who & type of therapy" into two must-matches against the clinician's "Ages and client types you see" chips (`c.ages`): Type of therapy (couples / families / groups must be selected; individual fits all) and Age group (individual therapy only; skipped for couples / families / groups). Manual match: "Type of therapy" (Individual / Couples / Families / Groups) moved to Required; when it's couples / families / groups the age-group row doesn't apply.

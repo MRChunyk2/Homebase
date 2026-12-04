@@ -430,6 +430,38 @@ service cloud.firestore {
       allow write: if isAdmin() || pvLv('onb') >= 2;
     }
 
+    // Homebase User Stats (Dec 3 2026): usage/{staffId}_{YYYY-MM-DD}. Each person writes only their own day doc;
+    // Super Admins and people with the 'ustats' permission (SLT) read; Super Admins remove days older than 12 months.
+    match /usage/{id} {
+      allow read: if isSuperAdmin() || pvLv('ustats') >= 1;
+      allow create, update: if isDomain() && myStaffId() != '__none__' && request.resource.data.sid == myStaffId()
+        && id == myStaffId() + '_' + request.resource.data.date && request.resource.data.size() < 12;
+      allow delete: if isSuperAdmin();
+    }
+
+    // Valant Prospect Pool (Dec 3 2026): prospects/{code_yyyymmddHHMM} + prospects/_imports (upload log).
+    // Valant code + intake details only — the browser drops names, DOB, address, phone, email and notes before saving.
+    // Therapist Workflow: clinicians read only prospects Intake sent them (hb.sid == me) and may change only `hb`,
+    // only while it's in their hands (sent → accepted → contacted → confirmed), moving it to taken / contacted /
+    // confirmed / booked, back to Intake ('returned'), or declined ('new').
+    match /prospects/{id} {
+      // c123: matching stats — every signed-in clinician reads the practice summary and only their own _st_<staffId> doc
+      allow read: if isSuperAdmin() || pvLv('vpp') >= 1
+        || (isDomain() && (id == '_stats' || id == '_st_' + myStaffId()))
+        || (isDomain() && resource.data.hb.sid == myStaffId()
+            && resource.data.hb.stage in ['sent', 'accepted', 'contacted', 'confirmed', 'booked', 'returned']);
+      allow update: if isDomain() && resource.data.hb.sid == myStaffId()
+        && resource.data.hb.stage in ['sent', 'accepted', 'contacted', 'confirmed']
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hb'])
+        && request.resource.data.hb.stage in ['sent', 'accepted', 'new', 'contacted', 'confirmed', 'booked', 'returned']
+        && (request.resource.data.hb.stage != 'sent' || request.resource.data.hb.get('due', '') == resource.data.hb.get('due', ''))
+        && (request.resource.data.hb.stage == 'new' || request.resource.data.hb.sid == myStaffId());
+      allow create, update: if (isSuperAdmin() || pvLv('vpp') >= 2) && request.resource.data.size() < 60
+        && !('firstName' in request.resource.data) && !('lastName' in request.resource.data) && !('dob' in request.resource.data)
+        && !('reason' in request.resource.data) && !('notes' in request.resource.data);
+      allow delete: if isSuperAdmin();
+    }
+
     match /intakeProfiles/{sid} {
       allow read: if isDomain();
       allow create, update: if (isAdmin() || (isDomain() && sid == myStaffId()) || pvFor('ip', 2, sid))
