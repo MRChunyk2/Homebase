@@ -45,6 +45,17 @@ html,body{margin:0;padding:0}body{overflow:hidden;font-size:13px;-webkit-font-sm
    the strip floated mid-list and drifted as you scrolled. */
 .sidebar{width:236px;flex-shrink:0;background:linear-gradient(180deg,#122b67 0%,#0c1e4a 100%);display:flex;flex-direction:column;height:100%;overflow:hidden;position:relative}
 .sidebar-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;padding-bottom:4px}
+/* Minimise rail (Dec 2 2026) — Admins + Credentialing only, for the wide Insurance Panels grid. */
+#hb-navmin{position:absolute;top:0;right:0;width:18px;height:18px;border:0;padding:0;cursor:pointer;z-index:6;
+  background:#253757;color:#fff;border-radius:0 0 0 6px;font:inherit;font-size:13px;line-height:1;
+  display:flex;align-items:center;justify-content:center;transition:background .12s,color .12s}
+#hb-navmin:hover{background:#18A9B6;color:#fff}
+#hb-navmin:focus-visible{outline:2px solid #18A9B6;outline-offset:1px}
+#hb-navmin span{pointer-events:none;display:block;margin-top:-1px}
+body.hb-navmin .sidebar{width:30px}
+body.hb-navmin .sidebar-scroll{display:none}
+body.hb-navmin #hb-navmin{right:0;background:#253757}
+body.hb-navmin #hb-navmin:hover{background:#18A9B6}
 .sidebar::after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;background:linear-gradient(90deg,var(--coral),var(--orange),var(--gold),var(--teal),var(--aqua))}
 .sidebar-logo{padding:18px 16px 14px}
 .nav-item.hbt-on{position:relative;z-index:99997;background:#F2A54B!important;color:#122B67!important;border-radius:8px}
@@ -868,6 +879,7 @@ h1,h2,h3,.page-title,.nav-sec-label,.hs-h,.ip-name{font-family:var(--font-head)}
 <div class="app-shell">
 <!-- ── SIDEBAR ── -->
 <nav class="sidebar">
+  <button id="hb-navmin" type="button" hidden aria-label="Hide the menu" aria-expanded="true" title="Hide the menu (gives the wide tables more room)" onclick="hbNavMinToggle()"><span>‹</span></button>
   <div class="sidebar-scroll">
     <div class="sidebar-logo">
       <div style="background:#fff;border-radius:12px;padding:10px 12px;display:flex;align-items:center;justify-content:center">
@@ -893,6 +905,7 @@ h1,h2,h3,.page-title,.nav-sec-label,.hs-h,.ip-name{font-family:var(--font-head)}
       <button class="nav-item" id="nav-intake-finder" data-page="intake-finder" onclick="showPage('intake-finder',this)"><span class="nav-icon">🔎</span>Client Intake</button>
       <button class="nav-item" id="nav-capacity" data-page="capacity" onclick="showPage('capacity',this)"><span class="nav-icon">📈</span>Capacity Dashboard</button>
       <button class="nav-item" id="nav-client-mgmt" data-page="client-mgmt" onclick="showPage('client-mgmt',this)"><span class="nav-icon">🗂️</span>Client Management</button>
+      <button class="nav-item" id="nav-insurances" data-page="insurances" onclick="showPage('insurances',this)"><span class="nav-icon">🏥</span>Insurance Panels</button>
       <button class="nav-item" id="nav-discharge" data-page="discharge" onclick="showPage('discharge',this)"><span class="nav-icon">🔁</span>Discharge &amp; Transfer</button>
       <button class="nav-item" id="nav-paperwork" data-page="paperwork" onclick="showPage('paperwork',this)"><span class="nav-icon">📄</span>Paperwork &amp; Templates</button>
       <button class="nav-item" id="nav-ecans" data-page="ecans" onclick="showPage('ecans',this)"><span class="nav-icon">📋</span>eCANS</button>
@@ -1177,6 +1190,7 @@ h1,h2,h3,.page-title,.nav-sec-label,.hs-h,.ip-name{font-family:var(--font-head)}
   <!-- EMERGENCY & SAFETY (Nov 22 2026): numbers + panic buttons + safety policy + crisis guide in one page -->
   <div class="page" id="page-safety" style="overflow-y:auto;background:#f5f6f8"><div id="safety-page"></div></div>
   <div class="page" id="page-org" style="overflow-y:auto;background:#f5f6f8"><div id="org-page"></div></div>
+  <div class="page" id="page-insurances" style="overflow-y:auto;background:#f5f6f8"><div id="tins-page"></div></div>
 
   <!-- PLACEHOLDER PAGES -->
   <div class="page" id="page-home" style="overflow-y:auto;background:#e9edf4">
@@ -13280,7 +13294,7 @@ function pvCap(cap){ const m=PV_CAPMAP[cap]; if(!m) return pvIsSA();
   return pvSees(m[0],m[1],m[2]?PV_TGT:null); }
 // Page → area (View unless noted). Pages not listed are open to everyone signed in.
 var PV_PAGE={capacity:['cap'],'ceu-upload':['bulk','manage'],'clin-leadership':['team'],'clin-policies':['hbm'],coderules:['pset','manage'],discharge:['dt'],
-  ecans:['paper'],paperwork:['paper'],reflib:['paper'],'hr-dashboard':['onb'],'intake-finder':['birds'],'intake-profile':['ip'],meetings:['mtg'],'meetings-hr':['mtg','manage'],
+  ecans:['paper'],paperwork:['paper'],reflib:['paper'],'hr-dashboard':['onb'],'intake-finder':['birds'],'intake-profile':['ip'],insurances:['cap'],meetings:['mtg'],'meetings-hr':['mtg','manage'],
   offices:['ob'],onboarding:['onb'],paysnap:['snap'],ppu:['ppu','manage'],'rec-tasks':['rec'],recruitment:['rec'],'report-center':['rc'],reviews:['rev'],'reviews-hr':['rev','manage'],
   roster:['roster'],supplies:['supplies'],'therapy-thrive':['thrive'],'team-dashboard':['__none']};
 function pvPage(pageId){ if(pageId==='home') return true; if(pageId==='admin'){ try{ return hbmSections().length>0; }catch(e){ return false; } }
@@ -14487,6 +14501,7 @@ function setViewAs(val){
   try{ MTG_MINE=null; }catch(e){}
   if(!canSeePage(pid)){ showPage('roster', document.getElementById('nav-roster')); }
   else if(pid==='capacity'){ capDetailId=null; renderCapacity(); }
+  else if(pid==='insurances'){ tinsRender(); }
   else if(pid){ showPage(pid, activeNav); }   // re-render WHATEVER page is showing
 }
 function refreshViewAsUI(){
@@ -14611,6 +14626,7 @@ function applyRoleVisibility(){
   // Show an "Exit preview" button whenever the admin is impersonating someone.
   const ex=document.getElementById('viewas-exit');
   if(ex) ex.style.display = (ADMIN_SESSION && VIEW_AS_ID) ? 'flex' : 'none';
+  try{ hbNavMinSync(); }catch(e){}   // the minimise rail follows the same access pass
 }
 
 // ── ADMIN PAGE: roles & permissions ──
@@ -16685,6 +16701,7 @@ function showPage(id,btn,_fromHistory){
   if(id==='onboarding')renderOnboarding();
   if(id==='capacity')renderCapacity();
   if(id==='client-mgmt'){ try{ renderClientMgmt(); }catch(e){ console.error(e); } }
+  if(id==='insurances'){ tinsRender(); return; }
   if(id==='recruitment'){renderRecruit();refreshAppsInbox(true);}
   if(id==='rec-tasks'){renderRecTasks();return;}
   if(id==='roster'){
@@ -20125,6 +20142,398 @@ async function safetyLoad(){ try{ const r=await window.storage.get('app_safety_d
 // Emergency & Safety is a page now (Nov 22 2026); safetyOpen(tab) still works from anywhere and goes there.
 async function safetyOpen(tab){ try{ if(tab) SAFETY.tab=tab; SAFETY.edit=false; showPage('safety',document.getElementById('nav-safety')); }catch(e){ console.error(e); } }
 function safetyClose(){ const m=document.getElementById('safety-modal'); if(m) m.classList.remove('open'); }
+// ── Insurance Panels (Dec 2 2026) ────────────────────────────────────────────────────────────────
+// One row per clinician, one column per insurance panel, imported from Credentialing's spreadsheet.
+// WHO YOU SEE is exactly the Capacity Dashboard scope (visibleStaffIds('cap')): your own row, the
+// rows of people you supervise / your site, everything for admins.  EDITING needs Credentialing =
+// Manage (area 'cred') or Super Admin — everyone else sees it read-only.
+// Data: Firestore providerIns/{staffId} = {sid, st:{planKey:status}, start:'YYYY-MM-DD', by, at}
+var TINS={rows:null,loaded:false,q:'',team:'',status:'',only:false,busy:'',compact:true,who:'',at:0};
+// Panels, in the spreadsheet's column order. `k` is the stored key and must never change.
+const TINS_PLANS=[
+  {k:'aetna',       l:'Aetna',                 n:'No Incident 2', s:'AETNA'},
+  {k:'bcbs',        l:'BCBS',                  n:'', s:'BCBS'},
+  {k:'mbhp',        l:'MBHP',                  n:'No Incident 2', s:'MBHP'},
+  {k:'carelon',     l:'Carelon',               n:'Unicare, Wellpoint, Fallon, Beacon Health, Emblem, Partners, Value Options, Be Healthy, Empire, Partners Comm', s:'CARELON'},
+  {k:'wellsense',   l:'WellSense',             n:'', s:'WELLSNS'},
+  {k:'cca',         l:'Commonwealth Care Alliance',  n:'CCA · No Incident to', s:'CCA'},
+  {k:'cigna',       l:'Evernorth Cigna',       n:'Cigna Wellfleet', s:'CIGNA'},
+  {k:'hne',         l:'HNE',                   n:'No Incident to', s:'HNE'},
+  {k:'masshealth',  l:'MassHealth',            n:'', s:'MASSHLT'},
+  {k:'medicareb',   l:'Medicare B',            n:'No incident to', s:'MCARE B'},
+  {k:'optum',       l:'Optum',                 n:'Allways, VACCN, UHC, Health Plans, Oxford, UMR, MGB', s:'OPTUM'},
+  {k:'point32',     l:'Point32',               n:'Tufts Public, Tufts Health Plans, Harvard Pilgrim', s:'POINT32'},
+  {k:'tuftscomm',   l:'Tufts Comm',            n:'', s:'TUFTS C'},
+  {k:'tuftspublic', l:'Tufts Public',          n:'', s:'TUFTS P'},
+  {k:'tricare',     l:'Tricare East',          n:'No Incident to', s:'TRICARE'}
+];
+// Status options + colours, taken from the spreadsheet's own fills. `v` is the stored value.
+const TINS_STATUS=[
+  {v:'Submitted',                                              bg:'#ea33c5', fg:'#ffffff', s:'SUB'},
+  {v:'Not Eligible',                                           bg:'#f2f2f2', fg:'#3d3d3d', s:'N/E'},
+  {v:'Non-Participating Provider',                             bg:'#f7d1cb', fg:'#a22116', s:'N-PAR'},
+  {v:'Start Application',                                      bg:'#fbe74d', fg:'#000000', s:'START'},
+  {v:'Application Approved/Waiting for Contract to be Finalized', bg:'#c6e0f4', fg:'#2452a2', s:'APPRVD'},
+  {v:'Incident to Bill',                                       bg:'#e2d0ef', fg:'#553481', s:'I2'},
+  {v:'Participating Provider',                                 bg:'#bbfd4f', fg:'#000000', s:'PAR'},
+  {v:'Waiting on Waitlist',                                    bg:'#6d3b12', fg:'#ffffff', s:'WAIT'},
+  {v:'Sent License Update',                                    bg:'#2452a2', fg:'#ffffff', s:'LIC'},
+  {v:'Do not Contract',                                        bg:'#3d3d3d', fg:'#ffffff', s:'NO CTR'},
+  {v:'Follow Up Needed',                                       bg:'#a22116', fg:'#ffffff', s:'F/UP'},
+  {v:'App in process',                                         bg:'#ec5a29', fg:'#ffffff', s:'PROC'},
+  {v:'App in process & I2',                                    bg:'#35714e', fg:'#ffffff', s:'PROC+2'},
+  {v:'Stuck',                                                  bg:'#31596a', fg:'#ffffff', s:'STUCK'},
+  {v:'Mailed/Emailed App',                                     bg:'#fbe6a8', fg:'#453924', s:'MAILED'},
+  {v:'App being reviewed',                                     bg:'#75fbee', fg:'#000000', s:'REVIEW'},
+  {v:'Term App Sent',                                          bg:'#5ac4fa', fg:'#000000', s:'TERM'},
+  {v:'Follow up sent',                                         bg:'#553481', fg:'#ffffff', s:'FU SNT'},
+  {v:'Submitted and I2',                                       bg:'#2452a2', fg:'#ffffff', s:'SUB+2'},
+  {v:'Waiting for Medicare/Medicaid',                          bg:'#d5a981', fg:'#000000', s:'M/M'},
+  {v:'Sent Interest Form/Incident to bill',                    bg:'#c79d3b', fg:'#000000', s:'INT+2'},
+  {v:'Medicare Declined',                                      bg:'#e29a98', fg:'#000000', s:'MC DEC'},
+  {v:'Denied/No NCMHCE',                                       bg:'#cadae0', fg:'#31596a', s:'DENIED'}
+];
+var TINS_SMAP=null;
+function tinsSt(v){ if(!TINS_SMAP){ TINS_SMAP={}; TINS_STATUS.forEach(function(s){ TINS_SMAP[s.v]=s; }); } return TINS_SMAP[String(v||'')]||null; }
+// Credentialing = Manage (or Super Admin) may change a status; everyone else is read-only.
+function tinsCanEdit(){ try{ if(pvOn()) return pvIsSA()||pvCan('cred','manage'); return isAdminView(); }catch(e){ return false; } }
+// Everyone whose row the signed-in person may READ — the Capacity Dashboard scope, so this needs no
+// new permission area. Deliberately not filtered to clinicians: `tinsLoad` fetches over this list, and
+// a record that holds panel data must be fetched even if it doesn't look clinical (supervisors, the
+// practice's own row), or it could never be displayed.
+function tinsScope(){
+  try{ const vis=visibleStaffIds('cap');
+    return (STAFF||[]).filter(function(s){
+      if(!s||!s._id) return false;
+      if(!vis||vis.has(s._id)) return true;
+      // Credentialing staff are the people who actually keep this page up to date, and the rules already
+      // let them WRITE a row — so they must be able to read it too. The Credentialing template leaves
+      // Capacity at "own", so scoping reads to capacity alone showed them an empty grid. (Dec 2 2026.)
+      try{ return pvSees('cred','manage',s._id); }catch(e){ return false; }
+    });
+  }catch(e){ console.error(e); return []; }
+}
+// Rows actually shown: clinicians, plus anyone who already has panel data on file.
+function tinsPeople(){
+  try{ const rows=TINS.rows||{};
+    return tinsScope().filter(function(s){
+      if(normStatus(s['Employee Status'])==='Terminated' && !rows[s._id]) return false;
+      return isClinicianRec(s) || !!rows[s._id];
+    }).sort(function(a,b){ return String(a['Clinician']||'').localeCompare(String(b['Clinician']||'')); });
+  }catch(e){ console.error(e); return []; }
+}
+// One read for anyone who can see every row (admins / Capacity "all"); scoped readers fetch only
+// their own ids. Cached for TINS_FRESH_MS so moving around the app doesn't refetch every time —
+// the ↻ Refresh button and any save bypass the cache.
+const TINS_FRESH_MS=60000;
+// Who the cache belongs to. What you may READ depends entirely on the identity in play, so "See it as"
+// must invalidate it — otherwise coming back from a therapist's view keeps their one-row copy and
+// everyone else's statuses read as blank (reported by Will, Dec 2 2026).
+function tinsWho(){
+  try{ const me=homeMe();
+    return [ (me&&me._id)||'', currentRole(), (typeof VIEW_AS_ID!=='undefined'?(VIEW_AS_ID||''):''),
+             (typeof PV_PREVIEW!=='undefined'?(PV_PREVIEW||''):''), pvOn()?'pv':'old' ].join('|');
+  }catch(e){ return 'x'+Date.now(); }
+}
+async function tinsLoad(force){
+  const who=tinsWho();
+  if(TINS.loaded&&!force&&TINS.who===who&&(Date.now()-(TINS.at||0))<TINS_FRESH_MS) return;
+  try{
+    const m={}; let list=null;
+    if(window.tinsStore){
+      let wide=false; try{ wide=pvOn()?(pvIsSA()||pvSc('cap',1)==='all'||(pvCan('cred','manage')&&pvSc('cred',2)==='all'))
+                                       :(currentRole()==='admin'||currentRole()==='superadmin'); }catch(e){}
+      if(wide && tinsStore.all) list=await tinsStore.all();           // ← one request for the whole grid
+      if(list===null||list===undefined) list=await tinsStore.forIds(tinsScope().map(function(s){ return s._id; }));
+    }
+    (list||[]).forEach(function(d){ if(d&&d.sid) m[d.sid]=d; });
+    TINS.rows=m; TINS.loaded=true; TINS.at=Date.now(); TINS.who=who;
+  }catch(e){ console.error(e); TINS.rows=TINS.rows||{}; TINS.loaded=true; TINS.at=Date.now(); TINS.who=who; }
+}
+async function tinsRender(){
+  const host=document.getElementById('tins-page'); if(!host) return;
+  if(!TINS.loaded){ host.innerHTML='<div class="tins-wrap"><div class="hs-none" style="padding:30px">Loading insurance panels…</div></div>'; await tinsLoad(); }
+  tinsPaint();
+}
+function tinsCss(){ return '<style>'
+  +'.tins-wrap{max-width:1700px;margin:0 auto;padding:18px 14px 90px;width:100%}'
+  +'.tins-h{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:0 0 4px}'
+  +'.tins-h h2{margin:0;font-size:21px;color:#122B67;font-family:Montserrat,sans-serif}'
+  +'.tins-sub{font-size:13px;color:#6b7280;margin-bottom:14px;max-width:820px;line-height:1.5}'
+  +'.tins-tb{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:10px 12px;margin-bottom:12px}'
+  +'.tins-tb{flex-wrap:nowrap;overflow-x:auto}'
+  +'.tins-tb input[type=search],.tins-tb select{font:inherit;font-size:13px;padding:6px 8px;border:1px solid #d1d5db;border-radius:8px;background:#fff;color:#122B67}'
+  +'.tins-tb input[type=search]{min-width:150px;flex:0 1 190px}'
+  +'.tins-tb select{max-width:150px;flex:0 0 auto}'
+  +'.tins-tb select.sts{max-width:138px}'
+  +'.tins-tb .tins-ck,.tins-tb .tins-btn{white-space:nowrap;flex:0 0 auto}'
+  +'@media(max-width:1100px){.tins-tb{flex-wrap:wrap;overflow-x:visible}}'
+  +'.tins-tb .sp{flex:1 1 auto}'
+  +'.tins-ck{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#122B67;cursor:pointer}'
+  +'.tins-btn{font:inherit;font-size:12.5px;font-weight:700;border:1px solid #d4dbe6;background:#fff;color:#122B67;border-radius:8px;padding:6px 11px;cursor:pointer}'
+  +'.tins-btn:hover{background:#f3f6fb}'
+  +'.tins-sc{background:#fff;border:1px solid #e5e7eb;border-radius:12px;overflow:auto;max-height:calc(100vh - 290px)}'
+  +'.tins-t{border-collapse:separate;border-spacing:0;font-size:12.5px;table-layout:fixed}'
+  +'.tins-t th,.tins-t td{border-bottom:1px solid #eef0f4;border-right:1px solid #e9ecf2;padding:0;text-align:left;vertical-align:middle;position:relative}'
+  +'.tins-t th:last-child,.tins-t td:last-child{border-right:0}'
+  +'.tins-t thead th{position:sticky;top:0;z-index:3;background:#f3f6fb;color:#122B67;font-weight:800;font-size:11px;letter-spacing:.02em;'
+    +'padding:8px 7px;border-bottom:2px solid #d9e2f0;vertical-align:bottom;width:104px;white-space:normal;line-height:1.25}'
+  +'.tins-t thead th .pn{display:block;font-weight:500;font-size:9.5px;color:#7b8699;margin-top:2px;line-height:1.2;text-transform:none;letter-spacing:0}'
+  // Compact (the default): short status codes and narrow columns so all 15 panels fit on one screen.
+  +'.tins-c .tins-t thead th{font-size:9.5px;padding:6px 2px;width:50px;overflow-wrap:anywhere}'
+  +'.tins-c .tins-t th.nm,.tins-c .tins-t td.nm{width:140px;padding:4px 6px}'
+  +'.tins-c .tins-t thead th.st,.tins-c .tins-t td.st{width:74px}'
+  +'.tins-c .tins-nm b{font-size:11.5px}.tins-c .tins-nm span{font-size:9.5px}'
+  +'.tins-c .tins-pill,.tins-c .tins-sel{font-size:9px;padding:3px 1px;margin:1px;letter-spacing:0}'
+  +'.tins-c .tins-sel{width:calc(100% - 4px)}'
+  +'.tins-c .tins-dt{font-size:10px;padding:3px 2px;margin:2px;width:calc(100% - 4px)}'
+  +'.tins-c .tins-dtv{font-size:10.5px;padding:4px 2px}'
+  +'.tins-t th.nm,.tins-t td.nm{position:sticky;left:0;z-index:2;background:#fff;border-right:2px solid #d9e2f0;width:186px;padding:7px 10px}'
+  +'.tins-t thead th.st,.tins-t td.st{width:96px}'
+  +'.tins-t thead th.nm{z-index:4;background:#f3f6fb}'
+  // Hover cross-hair: the row tints, and the hovered cell paints a tall translucent bar up and down
+  // its own column, so it is obvious which clinician *and* which panel you are about to change.
+  +'.tins-t tbody tr:hover td{background:#eaf7f9}'
+  +'.tins-t tbody tr:hover td.nm{background:#d8eff3}'
+  +'.tins-t tbody td:not(.nm):hover::after{content:"";position:absolute;left:0;top:-200vh;width:100%;height:400vh;'
+    +'background:rgba(24,169,182,.17);pointer-events:none;z-index:0}'
+  +'.tins-t tbody td:not(.nm):hover{box-shadow:inset 0 0 0 2px rgba(24,169,182,.8)}'
+  // The sticky header and the sticky clinician column sit above the column bar, so they are lit by
+  // class instead (tinsHover) — that is what carries the highlight into the top row and the name.
+  +'.tins-t thead th.hl{background:#cfeaee;box-shadow:inset 0 -3px 0 #18A9B6}'
+  +'.tins-t td.nm.hl{background:#d8eff3}'
+  +'.tins-t thead th.nm.hl{background:#cfeaee}'
+  +'.tins-pill,.tins-sel,.tins-dt,.tins-dtv{position:relative;z-index:1}'
+  +'.tins-nm b{display:block;color:#122B67;font-size:13px;font-weight:700;line-height:1.2}'
+  +'.tins-nm span{display:block;font-size:11px;color:#7b8699;margin-top:1px}'
+  +'.tins-pill{display:block;border-radius:6px;padding:5px 6px;font-size:10.5px;font-weight:700;line-height:1.22;white-space:normal;text-align:center;margin:3px;overflow-wrap:anywhere}'
+  +'.tins-pill.none{background:#fff;color:#c2c8d2;border:1px dashed #e0e4ea;font-weight:600}'
+  +'.tins-sel{appearance:none;-webkit-appearance:none;font:inherit;font-size:10.5px;font-weight:700;line-height:1.22;width:calc(100% - 6px);margin:3px;'
+    +'border:0;border-radius:6px;padding:5px 5px;text-align:center;cursor:pointer;white-space:normal;overflow-wrap:anywhere;display:block}'
+  +'.tins-sel:hover{filter:brightness(1.06)}'
+  +'.tins-sel:focus{outline:2px solid #18A9B6;outline-offset:1px}'
+  +'.tins-sel.none{background:#fff;color:#8b93a1;border:1px dashed #cfd5de}'
+  +'.tins-dt{font:inherit;font-size:11.5px;border:1px solid #e0e4ea;border-radius:6px;padding:4px 6px;margin:3px;width:calc(100% - 6px);color:#122B67}'
+  +'.tins-dtv{display:block;padding:5px 7px;font-size:11.5px;color:#4b5563;text-align:center}'
+  +'.tins-only{display:flex;align-items:center;gap:4px;cursor:pointer;margin:0 0 4px;font:inherit;font-size:8px;'
+    +'font-weight:500;letter-spacing:0;line-height:1.1;white-space:nowrap}'
+  +'.tins-only input{margin:0;width:10px;height:10px;flex:0 0 auto;accent-color:#18A9B6;cursor:pointer}'
+  +'.tins-cl{display:block}'
+  +'.tins-lg{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}'
+  +'.tins-lg .tins-pill{margin:0;padding:4px 9px;font-size:10.5px}'
+  +'.tins-note{font-size:12px;color:#7b8699;margin-top:10px;line-height:1.5}'
+  +'.tins-saving{font-size:11.5px;color:#18A9B6;font-weight:700}'
+  +'@media(max-width:860px){.tins-t th.nm,.tins-t td.nm{min-width:150px}}'
+  +'</style>'; }
+// Compact shows the short code (PAR, I2, N/E…) with the full wording on hover and in the legend.
+function tinsLabel(o){ return TINS.compact?(o.s||o.v):o.v; }
+function tinsPillHtml(v,forLegend){
+  const s=tinsSt(v);
+  if(!s) return '<span class="tins-pill none">—</span>';
+  const txt=forLegend?((TINS.compact&&s.s)?s.s+' · '+s.v:s.v):tinsLabel(s);
+  return '<span class="tins-pill" style="background:'+s.bg+';color:'+s.fg+'" title="'+hesc(s.v)+'">'+hesc(txt)+'</span>';
+}
+// An editable cell is a button, not a <select>: a native dropdown shows one clipped line, and the full
+// status wording ("Application Approved/Waiting for Contract to be Finalized") has to wrap inside the cell.
+// Clicking opens tinsPick — the same options, in their own colours.
+function tinsCellHtml(s,plan,canEdit){
+  const row=(TINS.rows||{})[s._id]||{}, v=String((row.st||{})[plan.k]||'');
+  if(!canEdit) return tinsPillHtml(v);
+  const cur=tinsSt(v);
+  const style=cur?('background:'+cur.bg+';color:'+cur.fg):'';
+  return '<button type="button" class="tins-sel'+(cur?'':' none')+'" style="'+style+'" title="'+hesc(v||'Not recorded — click to set')+'"'
+    +' aria-label="'+hesc(plan.l+' — '+(s['Clinician']||'')+(v?': '+v:': not recorded'))+'"'
+    +' onclick="tinsPick(event,\''+hesc(s._id)+'\',\''+plan.k+'\')">'
+    +(cur?hesc(tinsLabel(cur)):'—')+'</button>';
+}
+function tinsPickClose(){ try{ const el=document.getElementById('tins-pick'); if(el) el.remove();
+  document.removeEventListener('mousedown',tinsPickOut,true); document.removeEventListener('keydown',tinsPickKey,true); }catch(e){} }
+function tinsPickOut(e){ const el=document.getElementById('tins-pick'); if(el&&!el.contains(e.target)) tinsPickClose(); }
+function tinsPickKey(e){ if(e.key==='Escape'){ e.preventDefault(); tinsPickClose(); } }
+function tinsPick(ev,sid,key){
+  try{
+    ev.stopPropagation(); tinsPickClose();
+    if(!tinsCanEdit()){ showToast('👁 View only — Credentialing keeps this up to date'); return; }
+    const s=(STAFF||[]).find(function(x){ return x._id===sid; })||{};
+    const cur=String((((TINS.rows||{})[sid]||{}).st||{})[key]||'');
+    const plan=TINS_PLANS.find(function(p){ return p.k===key; })||{l:key};
+    const el=document.createElement('div'); el.id='tins-pick'; el.setAttribute('role','dialog');
+    el.style.cssText='position:fixed;z-index:10000;width:286px;max-height:70vh;overflow:auto;background:#fff;border:1px solid #d4dbe6;'
+      +'border-top:4px solid #18A9B6;border-radius:12px;box-shadow:0 12px 34px rgba(18,43,103,.24);padding:9px 10px';
+    el.innerHTML='<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;margin-bottom:6px">'
+      +'<b style="color:#122B67;font-size:12.5px">'+hesc(plan.l)+'</b>'
+      +'<button onclick="tinsPickClose()" aria-label="Close" style="border:0;background:none;font-size:16px;color:#6b7280;cursor:pointer;line-height:1">×</button></div>'
+      +'<div style="font-size:11.5px;color:#6b7280;margin:-2px 0 7px">'+hesc(s['Clinician']||'')+'</div>'
+      +'<button type="button" onclick="tinsPickSet(\''+hesc(sid)+'\',\''+key+'\',\'\')" style="display:block;width:100%;text-align:left;font:inherit;font-size:11.5px;'
+        +'border:1px dashed #cfd5de;background:#fff;color:#6b7280;border-radius:7px;padding:6px 8px;margin-bottom:5px;cursor:pointer">Clear — nothing recorded</button>'
+      +TINS_STATUS.map(function(o){ const on=o.v===cur;
+        return '<button type="button" onclick="tinsPickSet(\''+hesc(sid)+'\',\''+key+'\',\''+hesc(o.v.replace(/'/g,"\\'"))+'\')"'
+          +' style="display:block;width:100%;text-align:left;font:inherit;font-size:11.5px;font-weight:700;border:0;border-radius:7px;'
+          +'padding:6px 8px;margin-bottom:4px;cursor:pointer;background:'+o.bg+';color:'+o.fg+';'
+          +(on?'outline:2px solid #122B67;outline-offset:1px;':'')+'">'+(on?'✓ ':'')+hesc(o.v)+'</button>'; }).join('');
+    document.body.appendChild(el);
+    const z=parseFloat(getComputedStyle(document.body).zoom)||1;
+    const r=(ev.currentTarget||ev.target).getBoundingClientRect();
+    const W=window.innerWidth/z, H=window.innerHeight/z, h=el.offsetHeight;
+    el.style.left=Math.max(8,Math.min(r.left/z, W-294))+'px';
+    el.style.top=Math.max(8,Math.min((r.bottom/z)+6, H-h-8))+'px';
+    setTimeout(function(){ document.addEventListener('mousedown',tinsPickOut,true); document.addEventListener('keydown',tinsPickKey,true); },0);
+  }catch(e){ console.error(e); }
+}
+async function tinsPickSet(sid,key,val){ tinsPickClose(); await tinsSet(sid,key,val); }
+function tinsPaint(){
+  const host=document.getElementById('tins-page'); if(!host) return;
+  try{
+    const canEdit=tinsCanEdit(), all=tinsPeople();
+    const teams=[]; all.forEach(function(s){ const t=String(s['Team']||'').trim(); if(t&&teams.indexOf(t)<0) teams.push(t); });
+    teams.sort(function(a,b){ return String(teamLabel(a)||a).localeCompare(String(teamLabel(b)||b)); });
+    const q=String(TINS.q||'').trim().toLowerCase();
+    let rows=all.filter(function(s){
+      if(TINS.team && String(s['Team']||'').trim()!==TINS.team) return false;
+      if(q && String(s['Clinician']||'').toLowerCase().indexOf(q)<0) return false;
+      const st=((TINS.rows||{})[s._id]||{}).st||{};
+      if(TINS.status){ if(!TINS_PLANS.some(function(p){ return st[p.k]===TINS.status; })) return false; }
+      if(TINS.only){ if(!TINS_PLANS.some(function(p){ return st[p.k]; })) return false; }
+      return true;
+    });
+    const nWith=all.filter(function(s){ const st=((TINS.rows||{})[s._id]||{}).st||{}; return TINS_PLANS.some(function(p){ return st[p.k]; }); }).length;
+    let h=tinsCss()+'<div class="tins-wrap'+(TINS.compact?' tins-c':'')+'">'
+      +'<div class="tins-h"><h2>🏥 Insurance Panels</h2>'
+        +'<span style="font-size:12.5px;color:#6b7280">'+rows.length+' of '+all.length+' clinician'+(all.length===1?'':'s')+' · '+TINS_PLANS.length+' panels</span>'
+        +(canEdit?'':'<span class="tins-pill" style="background:#eef2f7;color:#5b6474;margin:0">View only</span>')+'</div>'
+      +'<div class="tins-sub">Where each clinician stands with every insurance panel. '
+        +(canEdit?'Pick a status in any cell to change it — it saves straight away.'
+                 :'Credentialing keeps this up to date; if something looks wrong, send them a note.')
+        +' You see your own row plus anyone whose Capacity Dashboard you can open.</div>';
+    // toolbar
+    h+='<div class="tins-tb">'
+      +'<input type="search" placeholder="Find a clinician…" value="'+hesc(TINS.q)+'" oninput="TINS.q=this.value;tinsPaint()" aria-label="Find a clinician">'
+      +(teams.length>1?'<select onchange="TINS.team=this.value;tinsPaint()" aria-label="Team"><option value="">Every team</option>'
+        +teams.map(function(t){ return '<option value="'+hesc(t)+'"'+(TINS.team===t?' selected':'')+'>'+hesc(teamLabel(t)||t)+'</option>'; }).join('')+'</select>':'')
+      +'<select class="sts" onchange="TINS.status=this.value;tinsPaint()" aria-label="Status" title="Filter by status"><option value="">Any status</option>'
+        +TINS_STATUS.map(function(o){ return '<option value="'+hesc(o.v)+'"'+(TINS.status===o.v?' selected':'')+'>'+hesc(o.v)+'</option>'; }).join('')+'</select>'
+      +'<span class="sp"></span>'
+      +'<span id="tins-busy" class="tins-saving">'+(TINS.busy?hesc(TINS.busy):'')+'</span>'
+      +'<button class="tins-btn" onclick="TINS.compact=!TINS.compact;tinsPaint()" title="'
+        +(TINS.compact?'Show the full status wording in every cell':'Shrink the columns using short codes')+'">'
+        +(TINS.compact?'⤢ Full wording':'⤡ Compact')+'</button>'
+      +'<button class="tins-btn" onclick="tinsCsv()">⬇ CSV</button>'
+      +'<button class="tins-btn" onclick="tinsReload()">↻ Refresh</button>'
+      +'</div>';
+    if(!rows.length){
+      h+='<div class="rc-card"><div class="hs-none" style="padding:22px">'
+        +(all.length?'Nothing matches those filters.':'No clinicians to show. You see your own row plus anyone whose Capacity Dashboard you can open.')
+        +'</div></div>';
+    } else {
+      h+='<div class="tins-sc"><table class="tins-t"><thead><tr><th class="nm">'
+        +'<label class="tins-only" title="Hide clinicians with nothing recorded yet">'
+        +'<input type="checkbox"'+(TINS.only?' checked':'')+' onchange="TINS.only=this.checked;tinsPaint()"> Only rows with data</label>'
+        +'<span class="tins-cl">Clinician</span></th>'
+        +TINS_PLANS.map(function(p){ return '<th title="'+hesc(p.l+(p.n?' — '+p.n:''))+'">'+hesc(TINS.compact?(p.s||p.l):p.l)
+          +((p.n&&!TINS.compact)?'<span class="pn">'+hesc(p.n)+'</span>':'')+'</th>'; }).join('')
+        +'<th class="st" title="Start date on the credentialing sheet">Start</th></tr></thead><tbody>';
+      rows.forEach(function(s){
+        const row=(TINS.rows||{})[s._id]||{}, team=String(s['Team']||'').trim();
+        const sub=team?String(teamLabel(team)||team).replace(/ Team$/,''):'';   // location only — the job title crowded the row
+        h+='<tr><td class="nm"><div class="tins-nm"><b>'+hesc(s['Clinician']||'')+'</b>'+(sub?'<span>'+hesc(sub)+'</span>':'')+'</div></td>'
+          +TINS_PLANS.map(function(p){ return '<td>'+tinsCellHtml(s,p,canEdit)+'</td>'; }).join('')
+          +'<td class="st">'+(canEdit
+            ?'<input type="date" class="tins-dt" value="'+hesc(row.start||'')+'" aria-label="Start date — '+hesc(s['Clinician']||'')+'" onchange="tinsSetStart(\''+hesc(s._id)+'\',this.value)">'
+            :'<span class="tins-dtv">'+(row.start?hesc(usDate(row.start)):'—')+'</span>')+'</td></tr>';
+      });
+      h+='</tbody></table></div>';
+    }
+    h+='<div class="tins-lg">'+TINS_STATUS.map(function(o){ return tinsPillHtml(o.v,true); }).join('')+'</div>'
+      +'<div class="tins-note">'+nWith+' of '+all.length+' clinician'+(all.length===1?' has':'s have')+' panel information on file. '
+      +'A blank cell means nothing has been recorded for that panel yet — not that the clinician is off it.</div></div>';
+    host.innerHTML=h; try{ tinsWireHover(); }catch(e){}
+  }catch(e){ console.error(e); host.innerHTML='<div class="tins-wrap"><div class="rc-card">Could not draw the insurance panels. '+hesc((e&&e.message)||'')+'</div></div>'; }
+}
+async function tinsReload(){ tinsBusy('Refreshing…'); await tinsLoad(true); tinsBusy(''); tinsPaint(); }
+// ── Sidebar minimise rail ───────────────────────────────────────────────────────────────────────
+// Only Admins / Super Admins and people with Credentialing = Manage get it: it exists so the wide
+// Insurance Panels grid has room, and those are the people who work in it.
+function hbNavMinAllowed(){
+  try{ if(pvOn()) return pvIsSA()||pvCan('cred','manage');
+    return isAdminView();
+  }catch(e){ return false; }
+}
+function hbNavMinApply(on){
+  try{ document.body.classList.toggle('hb-navmin',!!on);
+    const b=document.getElementById('hb-navmin'); if(!b) return;
+    b.setAttribute('aria-expanded', on?'false':'true');
+    b.setAttribute('aria-label', on?'Show the menu':'Hide the menu');
+    b.title = on?'Show the menu':'Hide the menu (gives the wide tables more room)';
+    const sp=b.querySelector('span'); if(sp) sp.textContent = on?'\u203a':'\u2039';
+  }catch(e){}
+}
+function hbNavMinToggle(){
+  const on=!document.body.classList.contains('hb-navmin');
+  hbNavMinApply(on);
+  try{ localStorage.setItem('hb_nav_min', on?'1':'0'); }catch(e){}
+  try{ if(typeof TINS!=='undefined'&&TINS.rows&&document.getElementById('tins-page')&&document.getElementById('tins-page').children.length) tinsPaint(); }catch(e){}
+}
+// Called whenever roles are (re)applied, so it appears/disappears as access changes.
+function hbNavMinSync(){
+  try{ const b=document.getElementById('hb-navmin'); if(!b) return;
+    const ok=hbNavMinAllowed();
+    b.hidden=!ok;
+    if(!ok){ hbNavMinApply(false); return; }
+    let saved='0'; try{ saved=localStorage.getItem('hb_nav_min')||'0'; }catch(e){}
+    hbNavMinApply(saved==='1');
+  }catch(e){}
+}
+// Light the hovered cell's COLUMN HEADER and its row's clinician cell. Both are sticky and paint
+// above the column bar, so CSS :hover alone can't reach them.
+function tinsHoverClear(){
+  try{ document.querySelectorAll('#tins-page .tins-t .hl').forEach(function(e){ e.classList.remove('hl'); }); }catch(e){}
+}
+function tinsWireHover(){
+  const sc=document.querySelector('#tins-page .tins-sc'); if(!sc||sc.__tinsHover) return;
+  sc.__tinsHover=true;
+  sc.addEventListener('mouseover',function(ev){
+    try{ const td=ev.target&&ev.target.closest?ev.target.closest('td'):null;
+      const tbl=sc.querySelector('.tins-t'); if(!tbl) return;
+      tinsHoverClear(); if(!td||!tbl.contains(td)) return;
+      const tr=td.parentNode, head=tbl.querySelector('thead tr');
+      const nm=tr&&tr.querySelector('td.nm'); if(nm) nm.classList.add('hl');
+      if(head&&head.children[td.cellIndex]) head.children[td.cellIndex].classList.add('hl');
+    }catch(e){}
+  });
+  sc.addEventListener('mouseleave',tinsHoverClear);
+}
+function tinsBusy(t){ TINS.busy=t||''; try{ const el=document.getElementById('tins-busy'); if(el) el.textContent=TINS.busy; }catch(e){} }
+async function tinsSave(sid,patch,what){
+  if(!tinsCanEdit()){ showToast('👁 View only — Credentialing keeps this up to date'); return false; }
+  const s=(STAFF||[]).find(function(x){ return x._id===sid; }); if(!s) return false;
+  const row=(TINS.rows||{})[sid]||{sid:sid,st:{}};
+  const before=JSON.parse(JSON.stringify({st:row.st||{},start:row.start||''}));
+  const next={sid:sid, st:Object.assign({},row.st||{},patch.st||{}), start:(patch.start!==undefined?patch.start:(row.start||'')),
+    by:(function(){ try{ const me=homeMe(); return (me&&me['Clinician'])||''; }catch(e){ return ''; } })(), at:new Date().toISOString()};
+  Object.keys(next.st).forEach(function(k){ if(!next.st[k]) delete next.st[k]; });
+  TINS.rows=TINS.rows||{}; TINS.rows[sid]=next;                       // optimistic
+  tinsBusy('Saving…');
+  let ok=false; try{ ok=!!(window.tinsStore&&await tinsStore.set(sid,next)); }catch(e){ console.error(e); }
+  if(!ok){ TINS.rows[sid]=Object.assign({},next,before); tinsBusy(''); showToast('⚠ Could not save — check your access'); tinsPaint(); return false; }
+  tinsBusy('Saved ✓'); setTimeout(function(){ if(TINS.busy==='Saved ✓') tinsBusy(''); },1600);
+  return true;
+}
+async function tinsSet(sid,key,val){ const p={st:{}}; p.st[key]=val||''; await tinsSave(sid,p); tinsPaint(); }
+async function tinsSetStart(sid,iso){ await tinsSave(sid,{start:iso||''}); tinsPaint(); }
+function tinsCsv(){
+  try{
+    const rows=tinsPeople(), head=['Clinician','Team'].concat(TINS_PLANS.map(function(p){ return p.l; })).concat(['Start date']);
+    const esc=function(v){ v=String(v==null?'':v); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; };
+    const lines=[head.map(esc).join(',')];
+    rows.forEach(function(s){ const r=(TINS.rows||{})[s._id]||{}, st=r.st||{};
+      lines.push([s['Clinician']||'', teamLabel(String(s['Team']||'').trim())||String(s['Team']||'')]
+        .concat(TINS_PLANS.map(function(p){ return st[p.k]||''; })).concat([r.start||'']).map(esc).join(',')); });
+    const blob=new Blob([lines.join('\n')],{type:'text/csv'}), a=document.createElement('a');
+    a.href=URL.createObjectURL(blob); a.download='insurance-panels-'+staffTodayISO()+'.csv'; a.click();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); },2000);
+  }catch(e){ console.error(e); showToast('⚠ Could not build the CSV'); }
+}
+
 async function safetyPageRender(){
   const host=document.getElementById('safety-page'); if(!host) return;
   try{ if(!SAFETY.doc){ host.innerHTML='<div class="hs-none" style="padding:30px">Loading…</div>'; await safetyLoad(); } }catch(e){}
@@ -26432,6 +26841,34 @@ window.capNoteStore = {
       const snap = await getDocs(query(collection(db, 'capNotes'), ...cs)); const out = []; snap.forEach(d => out.push({ __id: d.id, ...d.data() })); return out; } catch (e) { console.warn(e); return []; } },
   add: async (rec) => { try { const ref = doc(collection(db, 'capNotes')); await setDoc(ref, rec); return ref.id; } catch (e) { console.warn(e); return null; } },
   remove: async (id) => { try { await deleteDoc(doc(db, 'capNotes', id)); return true; } catch (e) { return false; } }
+};
+window.tinsStore = {
+  // Insurance panels, one doc per clinician.
+  // `all` is ONE read of the whole collection and is what anyone who can see every row uses.
+  all: async () => {
+    try { const snap = await getDocs(collection(db, 'providerIns')); const out = [];
+      snap.forEach(d => out.push({ __id: d.id, ...d.data() })); return out;
+    } catch (e) { return null; }   // null = not allowed to read the collection; caller falls back to ids
+  },
+  // Scoped readers (own row / supervisees / site) can't query the collection, so fetch their ids —
+  // in PARALLEL. Doing these one await at a time is a round trip per clinician and is painfully slow.
+  forIds: async (ids) => {
+    try {
+      const want = [...new Set((ids || []).filter(Boolean))];
+      if (!want.length) return [];
+      const out = [];
+      for (let i = 0; i < want.length; i += 20) {
+        const part = want.slice(i, i + 20);
+        const got = await Promise.all(part.map(async id => {
+          try { const d = await getDoc(doc(db, 'providerIns', id)); return d.exists() ? { __id: d.id, ...d.data() } : null; }
+          catch (e) { return null; }
+        }));
+        got.forEach(d => { if (d) out.push(d); });
+      }
+      return out;
+    } catch (e) { console.warn(e); return []; }
+  },
+  set: async (sid, rec) => { try { await setDoc(doc(db, 'providerIns', sid), rec); return true; } catch (e) { console.warn('providerIns set', e); return false; } }
 };
 window.officeStore = {
   all: async () => { try { const snap = await getDocs(collection(db, 'officeBookings')); const out = []; snap.forEach(d => out.push({ __id: d.id, ...d.data() })); return out; } catch (e) { console.warn(e); return null; } },

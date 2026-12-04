@@ -507,6 +507,23 @@ service cloud.firestore {
       allow create, update: if isDomain() && sid == myStaffId() && request.resource.data.sid == myStaffId()
         && request.resource.data.keys().hasOnly(['sid', 'ids', 'at']) && request.resource.data.ids is map;
     }
+    // Insurance panels (Dec 2 2026): providerIns/{staffId} = {sid, st:{planKey:status}, start, by, at}.
+    // READ is deliberately the same reach as the Capacity Dashboard — your own row, the rows of people
+    // you supervise / your site, everything for admins — so no new permission area was needed.
+    // WRITE is Credentialing = Manage for that person (pvFor, so a site-scoped credentialer only edits
+    // their own site) or an admin. One doc per clinician, so the scope really applies (unlike a kv blob).
+    match /providerIns/{sid} {
+      // Credentialing = Manage for that person can read too — they are allowed to WRITE the row below,
+      // and read-without-write made no sense for the people who maintain this page. (Dec 2 2026.)
+      allow read: if isDomain() && (isAdmin() || sid == myStaffId() || capLead(sid) || pvFor('cred', 2, sid));
+      allow create, update: if isDomain() && (isAdmin() || pvFor('cred', 2, sid))
+        && request.resource.data.sid == sid
+        && request.resource.data.keys().hasOnly(['sid','st','start','by','at'])
+        && request.resource.data.st is map
+        && request.resource.data.st.size() <= 40
+        && (!('start' in request.resource.data.keys()) || request.resource.data.start is string);
+      allow delete: if isDomain() && isAdmin();
+    }
     match /capNotes/{nid} {
       // (written so the app's two queries are provable: leaders query sid == X; the clinician queries sid == me AND vis == 'all')
       allow read: if isDomain() && (isAdmin()
