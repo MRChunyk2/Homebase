@@ -1820,9 +1820,18 @@ async function loadPersistedData() {
 }
 
 async function persistStaff() {
+  // storage.set catches the Firestore error itself and returns null, so the catch below can
+  // never fire on a refused write. Without this check a failed save looked exactly like a
+  // successful one: STAFF had already been changed in memory, so the editor's own screen
+  // showed the new value, no warning appeared, and nothing reached the database — which is
+  // how people ended up certain they had saved. (Will, Dec 4 2026.)
+  const warn = () => { try { if (typeof showToast === 'function')
+    showToast('⚠ Not saved — that change did not reach the database. Reload the page and try again.'); } catch(e){} };
   try {
-    await window.storage.set('app_staff', JSON.stringify(STAFF));
-  } catch(e) { console.warn('Could not persist staff data', e); }
+    const ok = await window.storage.set('app_staff', JSON.stringify(STAFF));
+    if (ok === null) { warn(); return false; }
+    return true;
+  } catch(e) { console.warn('Could not persist staff data', e); warn(); return false; }
 }
 
 async function persistRecruit() {
@@ -16750,7 +16759,12 @@ function hrDashHtml(){
     STAFF.forEach(s=>{
       if(!isActive(s)) return;
       const raw=s[field]||''; if(!raw) return;
-      const d=new Date(raw); if(isNaN(d)) return;
+      // capDateOf, not new Date: a DOB stored as '2000-12-05' is read by new Date() as midnight UTC,
+      // which is the previous evening in US time, so getDate() returned the day BEFORE the birthday.
+      // 8 of 93 DOBs are stored in that form (the rest are '12/5/2000' or 'Dec 5, 2000', which parse
+      // as local time and were always right). capDateOf reads the dashed form as a plain local date.
+      // (Will, Dec 4 2026 — his own birthday showed Dec 4 here and Dec 5 on the profile.)
+      const d=capDateOf(raw); if(!d||isNaN(d)) return;
       const m=d.getMonth(), day=d.getDate();
       const rec={name:s['Clinician']||'', month:m, day:day, dt:d, team:s['Team']||'', sid:s._id};
       if(m===curM) cur.push(rec);
@@ -26327,12 +26341,38 @@ async function loadStaffArray() {
   return out;
 }
 
+// Work out which FIELDS actually changed in this browser since the page loaded.
+// Why this exists (Will, Dec 4 2026): saves used to replace the whole document with
+// whatever this tab held in memory. Homebase has no live listeners, so a tab holds the
+// data from whenever it loaded — meaning if Nath set a DOB and Kelly then saved the same
+// person from a tab opened earlier, Kelly's stale copy silently wiped Nath's change, and
+// any field the open form didn't include was deleted outright (Thomas Fulop lost his
+// Address that way). Writing only the changed fields, merged, means two people editing
+// different fields of the same person both survive. Returns null when nothing changed.
+function fieldPatch(oldJson, next) {
+  let prev = {};
+  try { if (oldJson) prev = JSON.parse(oldJson) || {}; } catch (e) { prev = {}; }
+  const patch = {};
+  let n = 0;
+  Object.keys(next).forEach(k => {
+    if (JSON.stringify(next[k]) !== JSON.stringify(prev[k])) { patch[k] = next[k]; n++; }
+  });
+  // A field MISSING from `next` is deliberately left alone rather than deleted. Not every form
+  // renders every field, and the old whole-document write is exactly how Thomas Fulop's Address
+  // vanished when someone saved only his DOB. Clearing a field still works, because the editors
+  // write an empty string for a box the user emptied — and the app treats blank and absent the
+  // same way everywhere ("Missing"). Removing a whole person still goes through the del op below.
+  return n ? patch : null;
+}
+
 async function commitOps(ops) {
   for (let i = 0; i < ops.length; i += 400) {
     const batch = writeBatch(db);
+    // merge:true — op.data is a patch of changed fields only (see fieldPatch), so anything
+    // this tab never knew about, including another person's concurrent edit, is left alone.
     ops.slice(i, i + 400).forEach(op =>
       op.del ? batch.delete(doc(db, op.coll, op.id))
-             : batch.set(doc(db, op.coll, op.id), op.data));
+             : batch.set(doc(db, op.coll, op.id), op.data, { merge: true }));
     await batch.commit();
   }
   ops.forEach(op => {
@@ -26350,16 +26390,23 @@ async function saveStaffArray(json) {
     if (!rec || !rec._id) return;
     seen.add(rec._id);
     const { main, priv, cred } = splitRecord(rec);
+    // Each op carries a PATCH of the fields this tab changed, never the whole record.
     const mainJ = JSON.stringify(main);
-    if (_last.staff[rec._id] !== mainJ)
-      ops.push({ coll: 'staff', id: rec._id, data: main, cacheKey: 'staff', json: mainJ });
+    if (_last.staff[rec._id] !== mainJ) {
+      const patch = fieldPatch(_last.staff[rec._id], main);
+      if (patch) ops.push({ coll: 'staff', id: rec._id, data: patch, cacheKey: 'staff', json: mainJ });
+    }
     const privJ = JSON.stringify(priv);
-    if ((Object.keys(priv).length || _last.priv[rec._id]) && _last.priv[rec._id] !== privJ)
-      ops.push({ coll: 'staffPrivate', id: rec._id, data: priv, cacheKey: 'priv', json: privJ });
+    if ((Object.keys(priv).length || _last.priv[rec._id]) && _last.priv[rec._id] !== privJ) {
+      const patch = fieldPatch(_last.priv[rec._id], priv);
+      if (patch) ops.push({ coll: 'staffPrivate', id: rec._id, data: patch, cacheKey: 'priv', json: privJ });
+    }
     if (admin || (window.pvOn && pvOn() && pvCan('caqh','manage'))) {
       const credJ = JSON.stringify(cred);
-      if ((Object.keys(cred).length || _last.cred[rec._id]) && _last.cred[rec._id] !== credJ)
-        ops.push({ coll: 'staffCredentials', id: rec._id, data: cred, cacheKey: 'cred', json: credJ });
+      if ((Object.keys(cred).length || _last.cred[rec._id]) && _last.cred[rec._id] !== credJ) {
+        const patch = fieldPatch(_last.cred[rec._id], cred);
+        if (patch) ops.push({ coll: 'staffCredentials', id: rec._id, data: patch, cacheKey: 'cred', json: credJ });
+      }
     }
   });
   Object.keys(_last.staff).forEach(id => {
