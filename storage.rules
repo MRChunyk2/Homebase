@@ -102,11 +102,17 @@ service firebase.storage {
       allow delete: if isAdmin();
     }
 
-    // A person's own documents (CEU certificates, Employee File): that person and admins.
+    // A person's own documents (CEU certificates, Employee File documents).
+    // Dec 6 2026 (c130): isSelf() needs firestore.get(), which doesn't work in this project's Storage rules (see above), so
+    // "their own folder" never matched — clinicians' own CEU uploads failed and only the hardcoded accounts could upload.
+    // Firestore now decides who can see a file: its staffFiles doc / the Employee File list holds the path, behind the
+    // Employee File and CEU permissions. Storage only checks that the person is signed in with the practice domain.
+    // Paths carry a random id (fileNewId: time + 12 random characters) and can't be listed — get only, no list.
     match /staffFiles/{staffId}/{fileId}/{fileName} {
-      allow read: if isAdmin() || isSelf(staffId);
-      allow create, update: if (isAdmin() || isSelf(staffId)) && under(20);
-      allow delete: if isAdmin() || isSelf(staffId);
+      allow get: if isDomain();
+      allow create: if isDomain() && under(20) && fileId.matches('(ceu|doc)_[a-z0-9]{10,}');
+      allow update: if isAdmin() && under(20);
+      allow delete: if isDomain() && fileId.matches('(ceu|doc)_[a-z0-9]{10,}');
     }
 
     // Everything else: locked.

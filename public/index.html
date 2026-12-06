@@ -17152,7 +17152,7 @@ function fileIcon(type){
 // Older files were saved as base64 inside Firestore docs; fileOpen() still opens those.
 var FILE_MAX_STORAGE = 20*1024*1024;   // matches storage.rules (20 MB per file)
 function fileSafeName(n){ return String(n||'file').replace(/[^\w.\- ]/g,'_').slice(0,120) || 'file'; }
-function fileNewId(prefix){ return (prefix||'f_')+Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
+function fileNewId(prefix){ let r=''; try{ const a=new Uint8Array(12); crypto.getRandomValues(a); a.forEach(function(x){ r+=(x%36).toString(36); }); }catch(e){ r=Math.random().toString(36).slice(2,14); } return (prefix||'f_')+Date.now().toString(36)+r; }   // c130: 12 random characters — Storage paths are the only thing standing between a file and someone who guesses its address
 function fileTooBig(f, max){ max=max||FILE_MAX_STORAGE; if(f && f.size>max){ showToast('⚠ '+f.name+' is '+fmtBytes(f.size)+' — the limit is '+fmtBytes(max)+' per file'); return true; } return false; }
 // Upload a File to Storage at `path`. Returns true/false; never throws.
 async function fileUpload(path, f){
@@ -19333,7 +19333,7 @@ async function newsTypesSave(){
 // ══ the page ══
 function hbmSections(){ try{ if(pvOn()) return pvHbmSections(); }catch(e){ return []; } const s=[]; try{ if(isAdminView()) s.push(['groups','👪 Group control panel'],['mtgset','🕒 Meeting & admin time settings'],['hrgoal','🎯 Clinical hours goal'],['ipq','🗂 Clinical profile questions']); }catch(e){} if(hbmCanContent()){ s.push(['alerts','🔔 Notifications'],['news','📣 Announcements'],['events','📅 Events calendar'],['locations','📍 Locations']); } try{ if(hbCan('manage-offices')) s.push(['offices','🚪 Office settings']); }catch(e){} try{ if(isAdminView()) s.push(['offb','🚪 Offboarding checklist']); }catch(e){} if(hbmCanRoles()){ s.push(['perm2','🔐 Roles & permissions'],['rt','🏷 Roles & job titles']); s.push(['roles','🗂 Current roles (in effect now)']); } try{ if(isSuperAdminView()) s.push(['sugg','📬 Suggestions']); }catch(e){} try{ if(isAdminView()) s.push(['bulk','📂 Bulk record upload']); }catch(e){} try{ if(isSuperAdminView()) s.push(['docs','✍️ Documents & sign-offs'],['ins','🏥 Insurance Catalogue'],['ben','🩺 Benefits & premiums'],['payset','💵 Payroll Settings']); }catch(e){} return s; }
 // New permissions: one area per Homebase Control Panel section (Nov 18 2026)
-function pvHbmSections(){ const s=[], C=function(k,l){ return pvCan(k,l||'manage'); };
+function pvHbmSections(){ const s=[], C=function(k,l){ return pvCan(k,l||'manage')&&pvSc(k,l||'manage')==='all'; };   // c127: Control Panel = practice-wide settings — 'manage their own' (e.g. a therapist's own profile or meetings) doesn't count
   if(C('mtg')) s.push(['groups','👪 Group control panel'],['mtgset','🕒 Meeting & admin time settings']);
   if(C('rc')) s.push(['hrgoal','🎯 Clinical hours goal']);
   if(C('ip')||C('birds')||pvIsSA()) s.push(['ipq','🗂 Clinical profile questions']);
