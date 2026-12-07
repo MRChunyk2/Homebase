@@ -100,11 +100,11 @@ service cloud.firestore {
     // the new permissions are on.
     function selfStaffOK() {
       return request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['Legal Name', 'Preferred Name', 'Pronouns', 'Clinician', '_ceus', '_files', 'Employee Status'])
+          .hasOnly(['Legal Name', 'Preferred Name', 'Pronouns', 'Gender', 'Clinician', '_ceus', '_files', 'Employee Status'])
         && (!('Employee Status' in request.resource.data.diff(resource.data).affectedKeys())
             || request.resource.data['Employee Status'] == 'Active')
         && (oldRoles() || pvLv('selfdemo') >= 2
-            || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['Legal Name', 'Preferred Name', 'Pronouns', 'Clinician']));
+            || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['Legal Name', 'Preferred Name', 'Pronouns', 'Gender', 'Clinician']));
     }
 
     match /staff/{sid} {

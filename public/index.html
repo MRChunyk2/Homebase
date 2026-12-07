@@ -1906,6 +1906,7 @@ const CONFIG_DEFAULTS = {
     {key:'Google Number',      label:'Phone'},
     {key:'Alternate Email',    label:'Alternate email', private:true},
     {key:'Alternate Phone',    label:'Alternate phone', private:true},
+    {key:'Gender',             label:'Gender'},   // c158: required; Intake matching uses it for the client's therapist-gender preference
     {key:'Date of Hire',       label:'Date of Hire'},
     {key:'Team',               label:'Team'},
     {key:'Title',              label:'Title'},
@@ -2077,6 +2078,7 @@ function cfgApply(stored){
   if(Array.isArray(next.requiredProfileFields)) next.requiredProfileFields=next.requiredProfileFields.map(f=>(f&&(f.key==='Format'||f.key==='Capacity Tier')&&!f.clinical&&!f.licensed)?Object.assign({},f,{clinical:true}):f);
   // Alternate email / phone are required (Nov 16) — add them to a saved list that predates them.
   try{ if(Array.isArray(next.requiredProfileFields)) (CONFIG_DEFAULTS.requiredProfileFields||[]).filter(f=>f.private).forEach(f=>{ if(!next.requiredProfileFields.some(x=>x&&x.key===f.key)){ const i=next.requiredProfileFields.findIndex(x=>x&&x.key==='Google Number'); next.requiredProfileFields.splice(i>=0?i+1:next.requiredProfileFields.length,0,Object.assign({},f)); } }); }catch(e){}
+  try{ if(Array.isArray(next.requiredProfileFields)&&!next.requiredProfileFields.some(x=>x&&x.key==='Gender')){ const i=next.requiredProfileFields.findIndex(x=>x&&x.key==='Date of Hire'); next.requiredProfileFields.splice(i<0?next.requiredProfileFields.length:i,0,{key:'Gender',label:'Gender'}); } }catch(e){}   // c158
   ['teamLabels'].forEach(k=>{ next[k]=Object.assign({}, CONFIG_DEFAULTS[k]||{}, next[k]||{}); });
   CONFIG = next;
 }
@@ -2596,7 +2598,7 @@ function pfDemoHtml(p){
     let hire=''; try{ const h=capHireDate(p); if(h){ const y=(Date.now()-h.getTime())/864e5/365.25, yy=Math.floor(y), mm=Math.round((y-yy)*12);
       hire=hesc(usDate(capISO(h)))+' <span class="pa-sub">('+(yy?yy+' yr'+(yy===1?'':'s')+(mm?' '+mm+' mo':''):Math.max(0,mm)+' mo')+')</span>'; } }catch(e){}
     const personal=(priv?pfF('Legal name',hesc(p['Legal Name']||staffLegalName(p)||''),{keep:true}):'')+pfF('Preferred name',hesc(p['Preferred Name']||''),{keep:priv})
-      +pfF('Pronouns',hesc(staffPronouns(p)),{keep:priv})+(priv?pfF('Date of birth',pfDob(p['DOB']),{keep:true})+pfF('Home address',addrViewHtml(p),{keep:true,wide:true}):'');
+      +pfF('Pronouns',hesc(staffPronouns(p)),{keep:priv})+pfM(p,'Gender','Gender')+(priv?pfF('Date of birth',pfDob(p['DOB']),{keep:true})+pfF('Home address',addrViewHtml(p),{keep:true,wide:true}):'');
     const emerg=priv?pfF('Name',hesc(p['Emergency Contact Name']||''),{keep:true})+pfF('Relationship',hesc(p['Emergency Contact Relationship']||''),{keep:true})
       +pfF('Phone',pfLink('tel',p['Emergency Contact Phone']),{keep:true})+pfF('Alternate phone',pfLink('tel',p['Emergency Contact Alt Phone']),{keep:true})
       +pfF('Email',pfLink('mail',p['Emergency Contact Email']),{keep:true}):'';
@@ -6556,7 +6558,7 @@ function itxScore(row,p){
       const hit=want.filter(function(w){ return mine.indexOf(w)>=0||slotS.indexOf(w)>=0; });
       add('loc','Location','Must match',!want.length?[3,'Client didn’t pick a location']:hit.length?[1,hit.map(ifSiteName).join(', ')+(hit.some(function(w){ return slotS.indexOf(w)>=0&&mine.indexOf(w)<0; })?' (calendar opening)':'')]:p.fmt==='inperson'?[0,'Works at '+(mine.map(ifSiteName).join(', ')||'no site')+' — client picked '+want.map(ifSiteName).join(', ')]:[3,'No in-person site match — virtual still works']); }
     const T=itxIdTerms(p), L=(c.ident&&c.ident.list)||[];
-    { const gw=itxGenderWant(p), tg=itxTherGender(s,c); add('gen','Therapist gender','Nice to have',!gw.length?[2,'No preference']:!tg?[3,'Pronouns not on file']:gw.indexOf(tg)>=0?[1,'Matches the client’s preference ('+tg+')']:[0,'Client prefers '+gw.join(' or ')]); }
+    { const gw=itxGenderWant(p), tg=itxTherGender(s,c); add('gen','Therapist gender','Nice to have',!gw.length?[2,'No preference']:!tg?[3,'Gender not on their Employee File']:gw.indexOf(tg)>=0?[1,'Matches the client’s preference ('+tg+')']:[0,'Client prefers '+gw.join(' or ')]); }
     add('ident','Identity','Nice to have',!T.length?[2,'No preference given']:T.every(function(t){ return L.indexOf(t)>=0; })?[1,'Identities match what the client asked for']:T.some(function(t){ return L.indexOf(t)>=0; })?[3,'Some identities match']:[0,'Not shared on their profile']);
     const lg=String(p.lang||'').trim(), pl=(p.pLang||[]).filter(function(x){ return !/english/i.test(x); }).concat(lg&&!/english/i.test(lg)?[lg]:[]);
     const lt=(L.join(' ')+' '+String((c.ident&&c.ident.other)||'')).toLowerCase();
@@ -6595,8 +6597,7 @@ function itxIdTerms(p){ try{ const T=vpmPrefTerms(p).slice(), g=String(p.gid||''
     const m=/trans/.test(g)?'Transgender':/non.?binary|genderqueer|gender.?fluid/.test(g)?'Nonbinary / genderqueer':'';
     if(m&&opts.indexOf(m)>=0&&T.indexOf(m)<0) T.push(m); return T; }catch(e){ return []; } }
 // c150: therapist gender (from pronouns + identities on the profile) and the client's gender preference (Valant), for matching + filters.
-function itxTherGender(s,c){ try{ const pr=String(s&&s['Pronouns']||'').toLowerCase(), id=((c&&c.ident&&c.ident.list)||[]).join(' ').toLowerCase();
-    if(/nonbinary|non-binary|genderqueer/.test(id)||/^\s*they\b/.test(pr)) return 'nonbinary'; if(/\bshe\b|\bher\b/.test(pr)) return 'female'; if(/\bhe\b|\bhim\b/.test(pr)) return 'male'; return ''; }catch(e){ return ''; } }
+function itxTherGender(s,c){ try{ const g=String(s&&s['Gender']||'').trim().toLowerCase(); return g==='female'?'female':g==='male'?'male':/non.?binary/.test(g)?'nonbinary':''; }catch(e){ return ''; } }   // c158: Employee File → Gender only
 function itxGenderWant(p){ const out=[]; (p.pGen||[]).forEach(function(g){ const x=String(g).toLowerCase(); const k=/non.?binary|genderqueer|trans/.test(x)?'nonbinary':/female|woman|women/.test(x)?'female':/male|man|men/.test(x)?'male':''; if(k&&out.indexOf(k)<0) out.push(k); }); return out; }
 function itxCredOf(s){ try{ const r=staffRolesOf(s).join(' ')+' '+String(staffTitleOf(s)||''); return /Psychotherapist II\b/.test(r)?'p2':/Psychotherapist I\b/.test(r)?'p1':'other'; }catch(e){ return 'other'; } }
 function itxNoI2(p){ try{ return itxClientIns(p).some(function(n){ return itxKeysFor(n).some(function(k){ return /no incident/i.test(String((itxPlan(k)||{}).n||'')); }); }); }catch(e){ return false; } }
@@ -7996,7 +7997,7 @@ function renderPlaceholder(id){
 // OWN record only — never capacity, pay, title, team, status or anything else. Private fields (address, DOB, personal
 // phone/email, emergency contact) save to staffPrivate (self + admins). Admins keep the full edit form.
 const SELF_FIELDS=[
-  ['Legal Name','Legal name','text'],['Preferred Name','Preferred name (shown across Homebase)','text'],['Pronouns','Pronouns','pron'],
+  ['Legal Name','Legal name','text'],['Preferred Name','Preferred name (shown across Homebase)','text'],['Pronouns','Pronouns','pron'],['Gender','Gender','gender'],
   ['DOB','Date of birth','date'],['Address','Home address','addr'],['Alternate Phone','Alternate phone','tel'],['Alternate Email','Alternate email','email'],
   ['Emergency Contact Name','Emergency contact — name','text'],['Emergency Contact Relationship','Emergency contact — relationship','text'],['Emergency Contact Phone','Emergency contact — phone','tel'],['Emergency Contact Alt Phone','Emergency contact — alternate phone','tel'],['Emergency Contact Email','Emergency contact — email','email']];
 function selfEditAllowed(p){
@@ -8021,9 +8022,10 @@ function selfEditOpen(id){
     const isSup=(STAFF||[]).some(function(o){ return o!==p&&[o['Supervisor'],o['Reports To']].some(function(x){ return String(x||'').trim().toLowerCase()===String(p['Clinician']||'').trim().toLowerCase(); }); });
     hbmModal('Update my information','<div style="font-size:12.5px;color:#4b5563;margin-bottom:10px">You can update your personal details here. Everything else on your record (title, team, capacity, pay…) is managed by HR.'+(isSup?' Because others list you as their supervisor, ask HR to change your preferred name.':'')+'</div>'
       +(function(){ // layout B (Nov 30 2026): the same fields, grouped into cards with bold headers and the label beside each field
-        const G=[['🪪','Personal',['Legal Name','Preferred Name','Pronouns','DOB','Address']],['✉️','Personal contact',['Alternate Phone','Alternate Email']],['🚑','Emergency contact',['Emergency Contact Name','Emergency Contact Relationship','Emergency Contact Phone','Emergency Contact Alt Phone','Emergency Contact Email']]];
+        const G=[['🪪','Personal',['Legal Name','Preferred Name','Pronouns','Gender','DOB','Address']],['✉️','Personal contact',['Alternate Phone','Alternate Email']],['🚑','Emergency contact',['Emergency Contact Name','Emergency Contact Relationship','Emergency Contact Phone','Emergency Contact Alt Phone','Emergency Contact Email']]];
         return G.map(function(g){ return '<section class="efb-card" style="margin-bottom:12px;overflow:hidden"><div class="efb-ch"><span aria-hidden="true">'+g[0]+'</span>'+g[1]+'</div><div class="efb-rows" style="padding:6px 14px">'
           +SELF_FIELDS.filter(function(f){ return g[2].indexOf(f[0])>=0; }).map(function(f){ const dis=isSup&&f[0]==='Preferred Name';
+            if(f[2]==='gender') return '<div class="efb-row" style="display:grid;grid-template-columns:40% minmax(0,1fr);gap:10px;align-items:center;padding:5px 0;border-bottom:1px dashed #eef0f4"><label for="se-Gender" style="font-size:12.5px;font-weight:700;color:#374151">Gender <span style="color:#b91c1c">*</span></label><select id="se-Gender" data-k="Gender" style="'+F+'">'+['','Female','Male','Non-binary'].map(function(o){ return '<option value="'+o+'"'+(String(p['Gender']||'')===o?' selected':'')+'>'+(o||'— select —')+'</option>'; }).join('')+'</select></div>';
             if(f[2]==='addr') return '<div class="efb-row" style="padding:6px 0;border-bottom:1px dashed #eef0f4"><div style="font-size:12.5px;font-weight:700;color:#374151;margin-bottom:4px">Home address</div>'+addrInputsHtml(p,'se-addr','data-k','')+'</div>';
             return '<div class="efb-row" style="display:grid;grid-template-columns:40% minmax(0,1fr);gap:10px;align-items:center;padding:5px 0;border-bottom:1px dashed #eef0f4"><label for="se-'+f[0].replace(/\W+/g,'')+'" style="font-size:12.5px;font-weight:700;color:#374151">'+f[1].replace(/^Emergency contact — /,'').replace(/^(.)/,function(c){ return c.toUpperCase(); })+'</label>'
               +'<input id="se-'+f[0].replace(/\W+/g,'')+'" data-k="'+hesc(f[0])+'" type="'+(f[2]==='pron'?'text':f[2])+'"'+(f[2]==='pron'?' list="se-pron"':'')+' style="'+F+(dis?';background:#f3f4f6':'')+'" value="'+hesc(val(f[0]))+'"'+(dis?' disabled':'')+'></div>'; }).join('')+'</div></section>'; }).join('');
@@ -8043,6 +8045,7 @@ async function selfEditSave(id){
       if(String(p[k]||'')!==v){ if(v) p[k]=v; else delete p[k]; changed.push(k); } });
     try{ if(document.getElementById('se-addr-street')&&addrApply(p)) changed.push('Address'); }catch(e){ console.error(e); }
     if(!String(p['Legal Name']||'').trim()){ Object.assign(p,JSON.parse(before)); showToast('⚠ Enter your legal name'); return; }
+    if(!String(p['Gender']||'').trim()){ Object.assign(p,JSON.parse(before)); showToast('⚠ Choose your gender'); return; }   // c158: required
     if(!changed.length){ hbmClose(); showToast('Nothing changed'); return; }
     // display name follows preferred/legal name (no carrying to other records — only HR edits those)
     const disp=String(p['Preferred Name']||'').trim()||String(p['Legal Name']||'').trim(); if(disp) p['Clinician']=disp;
@@ -11442,6 +11445,7 @@ function buildRosterEditForm(p){
       {id:'ef-legal',    label:'Legal name',         html:inp('ef-legal','Legal Name').replace('value=""','value="'+hesc(staffLegalName(p))+'"').replace('<input ','<input placeholder="As on payroll and legal documents" '), key:'Legal Name'},
       {id:'ef-pref',     label:'Preferred name — shown across Homebase', html:inp('ef-pref','Preferred Name').replace('<input ','<input placeholder="Leave blank to use the legal name" '), key:'Preferred Name'},
       {id:'ef-pron',     label:'Pronouns',           html:inp('ef-pron','Pronouns').replace('<input ','<input list="pron-opts" placeholder="e.g. she/her" ')+'<datalist id="pron-opts"><option value="she/her"><option value="he/him"><option value="they/them"><option value="she/they"><option value="he/they"></datalist>', key:'Pronouns'},
+      {id:'ef-gender',   label:'Gender',       html:sel('ef-gender','Gender',['','Female','Male','Non-binary']), key:'Gender'},
       {id:'ef-dob',      label:'Date of birth',      html:inp('ef-dob','DOB'),               key:'DOB'},
       {id:'ef-addr',     label:'Home address',            html:addrInputsHtml(p,'ef-addr','data-key',REQ_MISS.has('Address')?'background:#fef2f2;border-color:#fca5a5':''), full:true, key:'Address'},
     ]},

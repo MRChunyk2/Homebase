@@ -1803,3 +1803,12 @@ for it (Valant rows, manual groups, or meeting time), so these tabs work before 
 - firestore.indexes.json: composite index prospects (hb.sid ASC, hb.stage ASC) for the therapist query (== + in) — deploy with
   `firebase deploy --only firestore:indexes`. If a therapist's real sign-in still shows nothing, check the console for
   "prospectStore.mine" and use "Viewing as → Why…" to rule out a duplicate staff record (Intake sends to the record with the Clinical Profile).
+
+## c158 (Dec 7 2026) — Employee File "Gender" (required) drives therapist-gender matching
+- New staff field 'Gender' (Female / Male / Non-binary). Required for everyone (CONFIG requiredProfileFields + migration for saved
+  lists) → shows as Missing in red to HR/admins. Admin edit form (ef-gender select, Personal section after Pronouns), profile view,
+  and "Update my information" (required select; selfEditSave blocks a blank). firestore.rules selfStaffOK allows 'Gender'.
+- itxTherGender now reads ONLY s['Gender'] (no pronoun/identity inference). It is the only Intake matching input outside the Clinical
+  Profile for Intake: client "Preferred Provider Genders" (itxGenderWant) vs therapist Gender — scoring (nice to have) + Manual search
+  (Therapist gender, "Matches the client's gender preference").
+- Client availability: Valant's availability answer is not in the CSV export (Michael checking with Valant) — no availability matching yet.
