@@ -1565,3 +1565,223 @@ for it (Valant rows, manual groups, or meeting time), so these tabs work before 
 - `fileNewId()` now adds 12 crypto-random characters (was 5 from Math.random) so file addresses can't be guessed.
 - Deploy storage rules too: `firebase deploy --only hosting,firestore:rules,storage --project advance-intranet`.
 - Real fix later: put role / staffId in an auth custom claim (Cloud Function) so Storage rules can check "their own folder" without Firestore.
+
+## c131 (Dec 7 2026) — Insurance Settings page + recurring reminders / audience picker for Notifications
+- Rebased on Will's Dec 4 save fixes (fieldPatch / persistStaff / capDateOf). The c128 "Add a prospect + override" work was DROPPED
+  at Michael's request (Intake Traffic Control is being overhauled from a new spec).
+- Insurance Settings (Admin Logistics, page `inssettings`, `#iss-body`): read-only APP Behavioral Health Insurance Catalogue (MA 2026)
+  embedded as `<script type="application/json" id="hb-ins-data">` (public payer/product reference data — no client data).
+  Tabs: plan catalogue, BH routing, card names/aliases, verify queue, 2026 changes, sources, data dictionary. `issCan()` = Intake
+  (trafficCan) or Insurance Catalogue viewers. Functions: issData, issRender, issDetail, issCss.
+- Control Panel → Notifications:
+  - Recurring reminders: `a.rep = {f:'none'|'weekday'|'weekly'|'biweekly'|'monthly', days:[0-6], dom:'1'..'28'|'last', len:1-7}`.
+    Series runs start → end (optional); each time it comes round it shows for `len` days. Helpers: hbmRepOn, hbmFires, hbmRepShowing,
+    hbmRepNext, hbmRepText, hbmRepHtml/Read/Switch. hbmStatus gains 'between' (list pill "Repeating", shows next date).
+  - Audience: `aud.type='pick'` = {teams, roles (staffRolesOf), titles (staffTitleOf), groups (HBM_GROUPS), people (staff _id)};
+    anyone matching ANY pick gets it. Old 'teams'/'groups' audiences still match and open in the picker. Live "Goes to N people" line
+    (hbmAudCountLive). Stored in the same kv `app_practice_alerts` — no rules change.
+
+## c132 (Dec 7 2026) — Intake Traffic Control overhaul (Michael's sketches + CSV rules)
+- Tabs: Therapist Workflow Status · Intake Matching · Risk & Screening (Manual match / Prospect Status retired; old IF_TAB values map to
+  'match'; "⬆ Upload Valant export" = hidden tab 'upload' → itcPsTab pool). Module `itx*` (state ITX).
+- Intake Matching (layout C, chosen Dec 7): status tabs All · To match · Review first · No match yet · Put on chart · Ready to send ·
+  Sent back · On hold · Unresponsive / archived (All excludes archived). Columns: Prospect (click → details + editable Valant code via
+  vppFixCode, manage only) · Status (pill + one note line, itxNote) · Waiting · Client chips · Matches (faces + first name + %) · Next step.
+  Statuses: itxPst / ITX_PST. Sort by header (itxSortBy).
+- Scoring itxScore (weights ins25 age15 type15 fmt10 loc10 | ident7 lang6 cond7 slot5; must-match fail = excluded; floor VPM_FLOOR=75;
+  the client's requested clinician (prefSid) always shows, greyed ✕ if failing — Intake only).
+  - Insurance: Insurance Panel (TINS.rows, providerIns) is the source of truth. PAR always ok; ITX_I2 statuses ok only if the plan's note
+    isn't "No Incident to" (so a Psych I on HNE/MBHP etc. must be PAR). All of ins1/2/3 must pass. Card name → panel via ITX_ALIAS,
+    TINS_PLANS carve-out notes, and the Insurance Settings catalogue BH routing (itxKeysFor). tinsLoad is wide for vpp viewers.
+  - Age: prefTypes ("Taking new clients") bands, else clinical `ages` (partial); ±2 years except across the 18 line.
+  - Type: prefTypes full, clinical `ages` partial. Format/location from slots + Team/offices/extraSites.
+  - Conditions: ITX_VCOND maps Valant's condition list → best related Clinical Profile term (dx/pops/modalities); counts only on screen.
+- Therapist Workflow Status: KPI cards (from itcWfsTab) + one row per prospect: Prospect · Therapist · status pill + step bar + detail ·
+  In pipeline. Expand = details + Intake actions (itcDo resend/newther/rematch/hold/archive, Notes, Take back).
+- vppRow now also keeps ins3, contact (preference only), lang, refCat. Never Reason / free-text safety answers.
+- firestore.rules: providerIns read adds pvLv('vpp') >= 1.
+
+## c133 (Dec 7 2026) — Intake Matching statuses follow the real workflow + full prospect details
+- Workflow: upload → ranked automatically → Needs match (Intake approves) → Chart & send (step 1 put therapist on the chart in Valant,
+  step 2 send) → With therapist (their Client Intake workflow) → Booked. Therapist declines or client unresponsive → Kicked back → Reassign.
+- Tabs/ITX_PST: All active (excludes Booked + archived) · Needs match · Chart & send · With therapist · Kicked back · On hold · Booked (30 days)
+  · Unresponsive / archived. itxPst maps hb.stage; "Review first"/"No match yet" are now notes on Needs match.
+- Kicked back: the returning therapist is left out of the new ranking; "Reassign X to Y" (itxReassign) records them in hb.declined then vpmMatch.
+- Prospect details (itxInfo0) grouped like Michael's CSV: Request · Insurance (1/2/3, secondary, out of pocket, intern) · Client (age, gender
+  identity, language, state) · What they're asking for (treatment types, appointment type, locations, conditions) · Therapist preferences
+  (genders, races, ethnicities, languages, requested therapist — Intake only) · Safety screen (Yes/No). Reason + free-text safety answer are
+  still not imported (firestore.rules blocks 'reason'; no-PHI rule) — waiting on Michael.
+
+## c134 (Dec 7 2026) — Intake next-step actions + Intake notes
+- Next step cell = primary button + "More…" menu (itxMenu → itxDo): 🔎 Find another match (ITX.find → itxFindHtml: everyone taking new
+  clients, closest first incl. below 75% and must-match fails with the reason; "Match with X" → itxPick → itxReassign, confirm on a fail),
+  ⏸ Hard to place — Insurance / Limited availability (prospect) / Requirements too specific / Other (stage 'hold', holdWhy "Hard to place — …";
+  tab renamed Hard to place), ✎ Add a note, Archive.
+- Intake notes: prospects/{id}.inNotes = [{t ≤500, by, at}] (last 50), Intake-only, shown in the prospect details on both tabs (itxNotesHtml /
+  itxNoteAdd) with a ✎ count by the code. Field name avoids 'notes' (blocked by rules for Valant's notes).
+- itxSites: extraSites are {site, avail, freq} objects — use e.site.
+
+## c135 (Dec 7 2026) — one Action dropdown per prospect + card-style status tabs
+- Next step column → "Action": one <select class="itx-act"> per row on every tab (itxMenu(p,k,ms) → itxDo), grouped with optgroups by status:
+  Needs match (review best match / find another / hard to place ×4) · Kicked back (reassign to best / find another / hard to place) ·
+  Chart & send (on the chart / send / not on chart yet / undo / find another) · With therapist (resend + new therapist when overdue, notes
+  thread, take back) · Hard to place (back to Needs match / find another / change reason) · Archived (reopen) · always See details, Add a note,
+  Archive. itxNext is no longer used in the matching table.
+- Status tabs are cards (count + label, coloured top border = status colour), 8 across (4 under 1100px). Old tab CSS renamed .itx-old*.
+
+## c136 (Dec 7 2026) — identical action list on every row + Intake's own tab categories
+- Tabs (itxCat): All prospects in pipeline (everything but archived) · Ready to be placed (needs match / kicked back with a 75%+ option) ·
+  Hard to match (no clinician ≥75%) · Needs screening (hb.stage 'screen', or safety-screen yes until screenOk) · Holding pattern ('hold') ·
+  Unresponsive / archived ('closed'). The Status pill still shows the detailed step (Kicked back, With therapist, Chart & send, Booked…).
+- itxMenu: the SAME list for every prospect on Intake Matching AND Therapist Workflow Status (new Action column): Place (match with best,
+  find another / reassign, mark on chart, send, undo / take back) · Therapist follow-up (send back 48h, notes with therapist) · Screening
+  (send to screening, screening done) · Holding pattern (Insurance / Limited availability / Requirements too specific / Other) · Prospect
+  (details, note, reopen, archive). Always clickable; impossible steps explain themselves (toast). Hold/screen/archive/reassign on a client
+  who is with a therapist confirms once, then takes it back (records hb.declined {why:'Taken back by Intake'}) — itxPatch / itxOkPull.
+- New stage 'screen' (Intake-only; therapists can't read it — rules unchanged).
+
+## c137 (Dec 7 2026) — Traffic Control locked: tab order, upload on top, matching criteria audit
+- Tabs: Intake Matching (default on entering the page) · Therapist Workflow Status · Screening (was "Risk & Screening").
+- Valant upload panel at the top of Intake Matching (itxUploadHtml → vppFile / vppSave "Save and rank matches"); old Upload tab only via ifTab('upload').
+- Criteria audit vs Michael's CSV: every "Include = TRUE" column parses (tested with the exact headers). Added: client Gender Identity → therapist
+  identities (itxIdTerms: trans / nonbinary terms); in-person openings at a clinician's extra sites count for format + location (itxExtraSlots).
+  Requested clinician: greyed ✕ only when insurance fails; insurance OK but something else off → highlighted "★ asked".
+  ITX_ALIAS tightened (generic "Partners" no longer maps to Carelon).
+- Not built yet: Risk & Screening ranking from the four safety questions; Reason / free-text safety answer (PHI — awaiting decision).
+
+## c138 (Dec 7 2026) — More filters + "requested" wording
+- Intake Matching bar: search · insurance · format · "⚙ More filters" (ITX.more) → compact panel of selects (ITX.f): Location (incl. Virtual only),
+  Age group, Therapy type, Waiting (7/14/30/60+), Condition, Language, Clinician (a ≥75% match or the assigned therapist), Flag (requested
+  therapist / safety yes / Intake notes / code to double-check / open to an intern). Active filters show as removable chips + Clear all.
+- Wording: the client's requested clinician is "requested" everywhere (★ requested, "requested Alex", legend).
+
+## c139 (Dec 7 2026) — multi-select filters, clinician-openings search, Screening tab
+- Intake Matching filters are pill dropdowns (<details class="itx-dd">, ITX.dd = open one; click outside closes) with checkboxes — OR inside a
+  filter, AND across (ITX.m = {key:[values]}; itxTog). Filters: Insurance, Format, Location, Age group, Therapy type, Waiting (ranges),
+  Condition, Language, Therapist preference (genders/races/ethnicities), Gender identity, Clinician, Status, Referral source, Flags.
+  "🗓 Clinician openings": Days, Time of day (IF_TIMES), Opening format, Opening location — keeps prospects with a ≥75% match (or assigned
+  therapist) who has an opening in those windows, and the Matches faces show only those clinicians. Chips + Clear all. ITX.ins/ITX.fmt retired.
+- Screening tab (traffic 'risk' → itxScreenTab): prospects whose itxPst is 'screen' (safety "yes" until cleared, or sent by Intake).
+  Shows the three Yes/No answers, screening status (Intake to review / With the screener), waiting, the same action list. Intake reads the
+  client's elaboration in Valant (not imported — Michael, Dec 7). New actions: Refer to the screener (hb.screenRef), Screening done.
+
+## c140 (Dec 7 2026) — Manual search criteria (collapsible), add a prospect by hand, delete
+- The filter pills sit behind one "🔎 Manual search criteria" toggle (ITX.crit); active chips stay visible when collapsed.
+- "＋ Add a prospect by hand" (itxAddOpen / itxAddSave): same fields as the Valant export, grouped like Michael's CSV (Valant code only, no
+  names/DOB/contact). Saved via prospectStore.patch(id,row) with manual:true (+addedBy/addedAt; st 'Manual entry'); vppSave / vppFile never
+  mark manual prospects "not in latest upload". ITX_VLIST = Valant's condition list.
+- Delete permanently (action list → itxDelete, confirm; blocked while with a therapist): prospectStore.remove → deleteDoc.
+  firestore.rules prospects delete: isSuperAdmin() || pvLv('vpp') >= 2.
+
+## c141 (Dec 7 2026) — Intake override: match with any clinician
+- Action list → Place → "Match with any clinician (override)" (itxDo 'any' → ITX.find + ITX.findAll): every active clinician (incl. not taking
+  new clients), name search (ITX.fq), score or must-match reason shown. "Find another match" can switch to "Show every clinician" too.
+- Below 75% or a must-match miss → itxPick asks for a reason (ITX_OVR: Client requested this clinician / Continuity of care / Clinical
+  judgment / Only option with an opening / Other) and stores hb.override {why,pct,by,at} after the match; Chart & send status shows
+  "Intake override (reason)". The therapist who currently has / returned the client is left out of the list.
+
+## c142 (Dec 7 2026) — Intake tasks tab + Super Admin "start over"
+- Tabs: All prospects in pipeline · Intake tasks · Ready to be placed · Hard to match · Needs screening · Holding pattern · Unresponsive / archived.
+  itxCat(k,ms,p): Intake tasks = Chart & send (matched: put therapist on chart → send), Kicked back (declined / unresponsive / returned), and
+  sent-but-overdue therapist answers. New prospects stay in Ready to be placed / Hard to match.
+- Live-data reset: Super Admin sees "Start over (delete all prospects)" in the upload panel (itxClearAll, type DELETE) → prospectStore.clearAll
+  deletes every prospects/* doc (incl. _imports, _stats, _st_*) in batches. Rules already allow Super Admin delete. Then upload a fresh export.
+
+## c143 (Dec 7 2026) — Intake Matching tabs reorganized to Michael's sketch
+- Tabs (ITX_TABS / itxCat → [tab, sub]; sub-pills ITX_SUBS / ITX.sub):
+  Prospect upload — all prospects (every prospect ever, any status incl. booked, archived, not in latest upload) ·
+  Needs assignment (New & reassigns = Needs match + Chart & send + therapist overdue to answer · Kicked back prospects) ·
+  Needs screening · Refer out · Holding pattern / Archive (Hard to place — waiting list · Archived / unresponsive).
+  Intake tasks / Ready to be placed / Hard to match tabs retired (the "nobody at 75%+" note stays on the row).
+- Refer out: new hb.stage 'referout' (itxPst 'refer'). Actions: Refer out · Open referral email draft (mailto: with subject/body
+  ITX_REFER_SUBJ / ITX_REFER_BODY, NO address — Intake adds it from Valant) · Mark referral email sent (hb.referSentAt/By).
+
+## c144 (Dec 7 2026) — kicked-back therapist shown crossed out, never re-offered
+- Kicked back rows: the therapist who returned / declined the client shows first in Matches, greyed with a red ✕ badge, name struck
+  through, "✕ kicked back" (.itx-face.kb, not clickable).
+- itxMatchesFor and Find another match leave out everyone in hb.declined plus the returning therapist (incl. a requested clinician who
+  declined). The override "any clinician" list still shows them, with "Declined this client" as the reason.
+
+## c145 (Dec 7 2026) — "With therapist" tab replaces Therapist Workflow Status
+- Intake Traffic Control page tabs: Intake Matching · Screening (the Therapist Workflow Status page tab is gone; old IF_TAB 'wfs' opens
+  Intake Matching on the With therapist tab).
+- Intake Matching tabs: Prospect upload · Needs assignment · With therapist · Needs screening · Refer out · Holding pattern / Archive.
+  With therapist sub-tabs: Waiting on therapist · Overdue answer · Taken — contacting · Booking · Booked (30 days). Practice KPI cards
+  (from itcWfsTab) show above the list; the Status cell shows the step bar (Sent → Answered → 1st → 2nd → 3rd attempt → Booked).
+  Overdue answers now live here (sub-tab, red), no longer under Needs assignment. itxWfsTab is kept but not routed.
+
+## c146 (Dec 7 2026) — client history follows them + automatic return from the holding pattern
+- itxPast(p): every therapist the client has been with (hb.declined + a returned/held sid), oldest first. Shown crossed out (.itx-face.kb,
+  label kicked back / unresponsive / no answer / taken back) at the front of Matches on EVERY tab, and excluded from new match options and
+  Find another match. Holding/archiving/screening a returned client now records the returning therapist in hb.declined (itxPatch).
+- Prospect details gain a History section (itxHistHtml): request, each therapist and why, override, screening, hold, back from holding,
+  refer out / email sent, archived, current therapist step.
+- Auto un-hold (itxAutoUnhold, after each Intake Matching draw, manage only): a 'hold' prospect moves to stage 'new' (Needs assignment)
+  when a clinician who wasn't a 75%+ match at hold time becomes one (hb.holdMatches recorded on hold; lazily initialised for older holds).
+  Sets unholdAt/unholdSid/unholdWhy; row note "↩ Back from holding — X is now a match"; toast.
+
+## c147 (Dec 7 2026) — action lists per stage + Remind therapist
+- itxMenu: With therapist (k 'ther') → Take client back · Remind therapist · See details · Add a note (Booked → details + note only).
+  Kicked back (k 'back') → Place = Find another match / reassign · Match with any clinician (override); then Screening, Refer out, Holding
+  pattern, Prospect (no "match with best", chart/send, or therapist follow-up). Other stages keep the full list.
+- Remind (itxRemind): appends an Intake note to hb.notes worded for the step (ITX_REMIND) → the therapist's Client Intake card shows
+  "💬 new from Intake"; logged in hb.reminders (shown in the status note + History; asks before a second reminder within 12 h).
+
+## c148 (Dec 7 2026) — toolbar per tab
+- "＋ Add a prospect by hand" only on the Prospect upload tab (left, where Manual search sits elsewhere). "🔎 Manual search criteria"
+  (and its filters/chips) only on Needs assignment; filters and the clinician-openings filter apply only there (onAssign). Other tabs:
+  Valant-code search only.
+
+## c149 (Dec 7 2026) — row layout + holding-pattern actions
+- Intake Matching columns (percent widths): Prospect · Status · Waiting · Client (condensed: insurance bold, then age · type, then
+  format · locations) · Previously with (itxPast, oldest first, small greyed avatar + struck name + "✕ kicked back/unresponsive/…") ·
+  Matches · Action (dropdown placeholder "Actions"). Past therapists no longer sit inside Matches.
+- Holding pattern + archived action lists = Place: Reassign — find another match · Match with any clinician (override) · Back to Needs
+  assignment / Reopen; then Screening, Refer out, Change hold reason (hold only), Prospect (details, note, archive, delete).
+
+## c150 (Dec 7 2026) — Manual search criteria: clinician profile + incident-to insurance + gender preference
+- Prospect row of filters: Insurance now starts with "Incident To payers (Psych I can take)" / "No Incident To payers (Psych II /
+  credentialed only)" (itxNoI2: any client insurance maps to a TINS_PLANS plan noted "No Incident to"), then companies.
+  "Client wants therapist gender" (Female / Male / Non-binary / No preference; itxGenderWant from Valant pGen) replaces Therapist
+  preference + Gender identity.
+- New "Clinician profile" row (narrows the Matches faces and keeps prospects with ≥1 such clinician, like Openings; itxProfOk):
+  For this client (matches the client's gender preference / treats their listed conditions), Therapist gender (itxTherGender from
+  Pronouns + nonbinary identity), Credential (Psych I / II / other via staffRolesOf+title), Modalities (incl. certified), Specialties &
+  populations (c.pop), Diagnoses (c.dx; not "prefer not to treat"), Ages & client types (prefTypes/ages), Identities; then 🗓 Openings.
+- Scoring adds "Therapist gender" (nice to have, weight 6): client's gender preference vs therapist pronouns.
+
+## c151 (Dec 7 2026) — Previously with / Current matches as aligned rows
+- Both columns render one row per clinician (avatar left, full name + one status line right), stacked and left-aligned (.itx-mr / .itx-pwr).
+  Previously with: struck-through full name + "✕ kicked back / unresponsive / …". Current matches (header renamed): name (★ if requested)
+  + "77% match", or for a requested clinician "Requested · 82% match" or "Requested" + red "✕ does not match" (any must-match fail, not
+  just insurance — requested ≠ match). Assigned clinician (chart/with therapist/booked) shows "Matched/Assigned/Booked · %".
+
+## c152 (Dec 7 2026) — one-word kick-back reason
+- Previously with shows "✕ <reason>" (itxPastLabel): Schedule, Scope, Insurance, Caseload, Conflict, Unresponsive, Other provider,
+  Withdrew, Cost, Other, No answer (48 h), Taken back; falls back to "Kicked back". Full reason stays in the hover text and History.
+
+## c153 (Dec 7 2026) — chart → send in one step
+- Action "Mark therapist on the chart → send" (itxDo 'chart'): marks charted, then a confirm "✓ X is on the chart in Valant. Ready to send
+  CODE to X now?" → vpmSend. Cancel leaves it charted (Ready to send; Send stays in the action list).
+
+## c154 (Dec 7 2026) — Chart & send actions
+- k 'chart' action list: "<Name> is on the chart → send" (or "Send to <Name>" once charted) · "Reassign — find another match" · See details · Add a note.
+
+## c155 (Dec 7 2026) — therapist workflow ↔ Intake Traffic Control integration audit (therapist side unchanged)
+- Verified end to end (preview): Intake match → chart → send → therapist's Client Intake board (+1, Remind shows as unread Intake note) →
+  take → decline/return → Intake sees Kicked back with the one-word reason, therapist excluded from new matches → reassign → Intake take back.
+- Fixes: itxPst compares the latest decline with hb.declAck (a 2nd decline after an earlier acknowledged one now shows as Kicked back);
+  itxReassign keeps history fields (screening, hold, refer, archive, unhold, reminders, therapist↔Intake notes) across vpmMatch's fresh hb;
+  Intake "Undo / take back" uses itxPatch (records "Taken back by Intake", keeps history) instead of vpmUnmatch.
+- Intake notes moved to their own docs prospects/_n_<id> {list} (prospectStore.setNotes; all() attaches them as inNotes; remove() deletes
+  both). Therapists can read their assigned prospect doc, but not _n_ docs (rules: read needs vpp ≥ 1 for docs without hb). Old inNotes on
+  prospect docs are still read as a fallback until overwritten.
+- Still readable by the assigned therapist at the data level (not shown in their UI): prefSid (requested clinician) and hb.declined history.
+
+## Go-live checklist for Intake Traffic Control (Dec 7 2026, Michael's decision: START OVER)
+1. Commit + push everything (index.html, firestore.rules, CLAUDE.md). Delete public/index-2.html (stray copy) first.
+2. `firebase deploy --only hosting,firestore:rules --project advance-intranet` (rules: Intake reads the Insurance Panel; Intake can delete prospects).
+3. Michael (Super Admin) → Admin Logistics → Intake Traffic Control → Intake Matching → upload panel → "Start over (delete all prospects)" → type DELETE.
+   Clears every prospect, Intake notes, upload log and matching stats; any client on a therapist's Client Intake board disappears (tell therapists).
+4. Upload a fresh Valant prospect export → "Save and rank matches".
+5. Check: Insurance Panel statuses are current; therapists' Clinical Profiles + "Taking new clients" + Pronouns are filled in (gender matching).
