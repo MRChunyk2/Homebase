@@ -980,6 +980,7 @@ h1,h2,h3,.page-title,.nav-sec-label,.hs-h,.ip-name{font-family:var(--font-head)}
               style="width:100%;padding:8px 11px;border:1px solid #e0ddd6;border-radius:8px;font-size:13px;font-family:inherit;background:#f9fafb">
           </div>
           <div id="viewas-list" style="max-height:340px;overflow-y:auto;padding:5px"></div>
+          <button id="viewas-why" onclick="closeViewAsMenu();pvWhyOpen()" style="display:none;width:100%;border:0;border-top:1px solid #f0eee8;background:#f8fafc;padding:9px 12px;font:inherit;font-size:12.5px;font-weight:700;color:#122B67;cursor:pointer;text-align:left">🔍 Why does this person see what they see?</button>
         </div>
       </div>
       <span class="count-chip" id="count-chip">—</span>
@@ -5976,10 +5977,16 @@ async function vpmAutoReturn(list){
         notes:((h.notes)||[]).concat([{by:'t',name:'Homebase',at:new Date().toISOString(),t:'Sent back to Intake as unresponsive: no reply after the final contact and the '+VPM_HOLD_H+'-hour hold.',log:1}]).slice(-50)});
       if(await window.prospectStore.patch(p.id,{hb:hb})){ p.hb=hb; n++; } }
     return n; }catch(e){ console.error('vpmAutoReturn',e); return 0; } }
+var VPM_MINE_SID='';
 async function vpmLoadMine(force){
   try{ const sid=vpmMe(); if(!sid||!window.prospectStore||!window.prospectStore.mine){ VPM_MINE=[]; return VPM_MINE; }
-    if(VPM_MINE&&!force&&Date.now()-VPM_MINE_AT<60000) return VPM_MINE;
-    VPM_MINE=(await window.prospectStore.mine(sid))||[]; VPM_MINE_AT=Date.now(); await vpmAutoReturn(VPM_MINE); }catch(e){ VPM_MINE=[]; }
+    if(VPM_MINE&&!force&&VPM_MINE_SID===sid&&Date.now()-VPM_MINE_AT<60000) return VPM_MINE;   // c157: cache is per person (Viewing as switches people)
+    let got=await window.prospectStore.mine(sid);
+    // c157: Intake / Super Admins (who can read every prospect) build the board from the full list too — so "Viewing as" a therapist always
+    // shows exactly what Intake sent them, even if the therapist-only query is blocked or still indexing.
+    try{ if(vppCan('view')){ if(!VPP.loaded) await vppLoad(); const fromAll=(VPP.rows||[]).filter(function(p){ return p.hb&&p.hb.sid===sid&&VPM_THER.indexOf(p.hb.stage)>=0; });
+      if(!Array.isArray(got)||fromAll.length>got.length){ if(got===null) console.warn('prospectStore.mine failed — using the full prospect list'); got=fromAll.map(function(p){ return JSON.parse(JSON.stringify(p)); }); } } }catch(e){}
+    VPM_MINE=got||[]; VPM_MINE_SID=sid; VPM_MINE_AT=Date.now(); await vpmAutoReturn(VPM_MINE); }catch(e){ console.error('vpmLoadMine',e); VPM_MINE=[]; }
   return VPM_MINE; }
 function vpmPick(id,k,list,btn,fn){ // required reason picker (+ required words for "Other")
   return '<div class="vpm-conf" style="flex-direction:column;align-items:stretch"><b style="font-size:13px">'+(k==='decline'?'Why can’t you take this client?':'Why isn’t this client moving forward?')+' <span class="vpm-sm" style="font-weight:400">(required)</span></b>'
@@ -15202,15 +15209,30 @@ function setViewAs(val){
   // If current page is now off-limits, bounce to roster.
   // The identity change invalidates any per-person caches.
   try{ MTG_MINE=null; }catch(e){}
+  try{ VPM_MINE=null; VPM_MINE_AT=0; ITC_MY=null; }catch(e){}   // c157: therapist board belongs to the person being viewed
   if(!canSeePage(pid)){ showPage('roster', document.getElementById('nav-roster')); }
   else if(pid==='capacity'){ capDetailId=null; renderCapacity(); }
   else if(pid==='insurances'){ tinsRender(); }
   else if(pid){ showPage(pid, activeNav); }   // re-render WHATEVER page is showing
 }
+// c156: "Why does this look different?" — explains a viewed person's access (Super Admin level, templates, custom role, duplicate records).
+function pvWhyOpen(){ try{ const v=currentViewer(); if(!v){ showToast('Pick a person under “Viewing as” first'); return; }
+    const lv=roleOf(v), sa=lv==='superadmin', em=String(v['Email Address']||'').trim().toLowerCase(), nm=String(v['Clinician']||'').trim().toLowerCase(), roles=staffRolesOf(v);
+    const dups=(STAFF||[]).filter(function(s){ return s._id!==v._id&&((em&&String(s['Email Address']||'').trim().toLowerCase()===em)||(nm&&String(s['Clinician']||'').trim().toLowerCase()===nm)); });
+    const rows=[]; const add=function(ok,t,d){ rows.push('<div style="display:flex;gap:10px;padding:8px 0;border-top:1px solid #eef0f3"><span style="font-weight:900;color:'+(ok?'#0f6f78':'#b91c1c')+'">'+(ok?'✓':'✕')+'</span><div><b>'+t+'</b>'+(d?'<div style="font-size:12.5px;color:#475569">'+d+'</div>':'')+'</div></div>'); };
+    add(sa,'Sign-in level: '+((ROLES[lv]||{}).label||lv),sa?'Super Admin — sees everything, same as you.':'Not a Super Admin. Being in Senior Leadership (a job role) does NOT make someone a Super Admin — set it in their Employee File → Sign-in level.');
+    if(roles.some(function(r){ return /senior leadership/i.test(r); })) add(true,'Job role: Senior Leadership',sa?'':'Gets the Senior Leadership template only (see Roles & permissions), not full access.');
+    try{ if(pvOn()&&!sa){ const T=pv2TplOf(v,PV2.live).filter(function(x){ return x!=='every'; }); add(true,'Permission templates: '+(T.length?T.map(function(x){ return (PV2.live.tpl[x]||{}).n||x; }).join(' + '):'Everyone only'),'What they can open comes from these templates. Capacity: '+(pvCan('cap','view')?'view '+pvSc('cap','view'):'own only')+'.'); } }catch(e){}
+    try{ const cr=permRoleFor(v); if(cr&&!pvOn()) add(false,'Custom role: '+(cr.n||cr.name||cr.id),'The old custom role limits their pages.'); }catch(e){}
+    add(!!em,'Email on their record',em?hesc(em)+' — this is what their sign-in matches.':'No email — their sign-in can’t be matched to this record.');
+    if(dups.length) add(false,dups.length+' other record'+(dups.length===1?'':'s')+' with the same name or email',dups.map(function(s){ return hesc((s['Clinician']||'')+' · '+String(s['Email Address']||'no email')+' · level: '+((ROLES[roleOf(s)]||{}).label||roleOf(s))+' · '+String(s['Employee Status']||'')); }).join('<br>')+'<br>Their sign-in uses the first record with their email — make sure that one is the Super Admin, and remove the duplicate.');
+    hbmModal('Why '+hesc(v['Clinician']||'this person')+' sees what they see','<div style="font-size:13.5px">'+rows.join('')+'</div>','hbmClose()','Close');
+  }catch(e){ console.error('pvWhyOpen',e); } }
 function refreshViewAsUI(){
   const cur=document.getElementById('viewas-current'); if(!cur) return;
   const v=currentViewer();
   cur.textContent = PV_PREVIEW ? ('Template: '+pvPreviewName()) : v ? (v['Clinician']||v._id) : 'Admin';
+  try{ const w=document.getElementById('viewas-why'); if(w) w.style.display=(v&&!PV_PREVIEW)?'block':'none'; }catch(e){}
   const role=currentRole();
   const badge=document.getElementById('viewas-role');
   if(badge && pvOn()){
@@ -27517,7 +27539,7 @@ window.prospectStore = {
   mine: async (sid) => {
     try { const snap = await getDocs(query(collection(db, 'prospects'), where('hb.sid', '==', sid), where('hb.stage', 'in', ['sent', 'accepted', 'contacted', 'confirmed', 'booked', 'returned'])));
       const out = []; snap.forEach(x => out.push({ ...x.data(), id: x.id })); return out; }
-    catch (e) { return []; }
+    catch (e) { console.error('prospectStore.mine', e); return null; }   // c157: null = the query failed (not "no clients")
   }
 };
 

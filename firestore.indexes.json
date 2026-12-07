@@ -1,4 +1,13 @@
 {
-  "indexes": [],
+  "indexes": [
+    {
+      "collectionGroup": "prospects",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "hb.sid", "order": "ASCENDING" },
+        { "fieldPath": "hb.stage", "order": "ASCENDING" }
+      ]
+    }
+  ],
   "fieldOverrides": []
 }

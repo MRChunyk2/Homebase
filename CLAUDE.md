@@ -1785,3 +1785,21 @@ for it (Valant rows, manual groups, or meeting time), so these tabs work before 
    Clears every prospect, Intake notes, upload log and matching stats; any client on a therapist's Client Intake board disappears (tell therapists).
 4. Upload a fresh Valant prospect export → "Save and rank matches".
 5. Check: Insurance Panel statuses are current; therapists' Clinical Profiles + "Taking new clients" + Pronouns are filled in (gender matching).
+
+## c156 (Dec 7 2026) — "Why does this person see what they see?" (permissions diagnostic)
+- Investigated "SLT members listed as Super Admin see less when viewed as". In code a Super Admin (roleOf = ROLE_MAP 'superadmin') viewed
+  through "Viewing as" gets exactly the god view (tested pv on + legacy: same pages, Control Panel sections, Capacity = all). Being in the
+  Senior Leadership JOB ROLE only adds the SLT template — it is not Super Admin. So the difference must come from live data: the person's
+  sign-in level isn't Super Admin on the record being viewed, a duplicate staff record, or no/mismatched email.
+- Added pvWhyOpen(): "Viewing as" menu → "🔍 Why does this person see what they see?" — shows sign-in level, Senior Leadership role,
+  permission templates (+ Capacity scope), old custom role, email on record, and any duplicate records (same name/email) with their levels.
+
+## c157 (Dec 7 2026) — therapist board didn't show a client Intake sent (live test, Bri Richard)
+- vpmLoadMine cached the board for 60 s regardless of WHO (VPM_MINE) → "Viewing as" a therapist right after another view showed the
+  previous person's (empty) board. Cache is now per person (VPM_MINE_SID) and setViewAs clears it (+ ITC_MY).
+- prospectStore.mine swallowed query errors (returned []); it now logs and returns null. When the viewer can read every prospect
+  (Intake / Super Admin, vppCan('view')), the board is also built from VPP.rows (hb.sid === them, stage sent→returned), so Viewing as
+  always matches what Intake sent.
+- firestore.indexes.json: composite index prospects (hb.sid ASC, hb.stage ASC) for the therapist query (== + in) — deploy with
+  `firebase deploy --only firestore:indexes`. If a therapist's real sign-in still shows nothing, check the console for
+  "prospectStore.mine" and use "Viewing as → Why…" to rule out a duplicate staff record (Intake sends to the record with the Clinical Profile).
