@@ -6835,7 +6835,7 @@ async function itxReassign(id,sid){ try{ const p=(VPP.rows||[]).find(function(x)
     const keep={}; ['screenOk','screenAt','screenRefAt','holdAt','holdWhy','referAt','referSentAt','referSentBy','archAt','unholdAt','unholdSid','unholdWhy','reminders','notes'].forEach(function(k){ if(p.hb&&p.hb[k]!==undefined) keep[k]=p.hb[k]; });
     ITX.open=''; await vpmMatch(id,sid); const q=(VPP.rows||[]).find(function(x){ return x.id===id; }); if(q&&q.hb&&q.hb.stage==='matched'&&Object.keys(keep).length){ await vpmPatchHb(q,Object.assign({},keep,q.hb)); renderIntakeFinder(); } }catch(e){ console.error('itxReassign',e); } }
 function itxTog(k,v){ try{ const M=ITX.m||(ITX.m={}), a=M[k]||(M[k]=[]), i=a.indexOf(v); if(i>=0) a.splice(i,1); else a.push(v); renderIntakeFinder(); }catch(e){} }
-document.addEventListener('click',function(e){ try{ if(ITX.dd&&!(e.target.closest&&e.target.closest('.itx-dd'))){ ITX.dd=''; if(document.getElementById('traffic-body')) renderIntakeFinder(); } }catch(_){} });
+document.addEventListener('click',function(e){ try{ if((ITX.dd||(window.ITF&&ITF.dd))&&!(e.target.closest&&e.target.closest('.itx-dd'))){ ITX.dd=''; if(window.ITF) ITF.dd=''; if(document.getElementById('traffic-body')) renderIntakeFinder(); } }catch(_){} });
 // c146: a prospect in the holding pattern moves itself back to Needs assignment when a NEW clinician becomes a 75%+ match (a profile,
 // opening or Insurance Panel change). hb.holdMatches = the matches that already existed when they were held, so a hold placed for the
 // client's own reasons doesn't bounce straight back. Runs after the list draws, for Intake (manage) only.
@@ -6846,6 +6846,75 @@ async function itxAutoUnhold(L,M){ try{ if(window._itxAuto||!vppCan('manage')||!
       if(fresh.length){ const t=new Date().toISOString(); if(await vpmPatchHb(p,Object.assign({},h,{stage:'new',at:t,declAck:t,unholdAt:t,unholdSid:fresh[0],unholdWhy:h.holdWhy||'',holdMatches:null}))) moved++; } }
     if(moved){ showToast('↩ '+moved+' prospect'+(moved===1?'':'s')+' moved from the holding pattern to Needs assignment — a new match opened up'); renderIntakeFinder(); }
   }catch(e){ console.error('itxAutoUnhold',e); } finally{ window._itxAuto=0; } }
+// ── c159 (Dec 8 2026): Find a therapist — search therapists by matching criteria, no prospect involved ─────────────────
+// Intake Traffic Control → "Find a therapist". Same criteria as matching (Insurance Panel, age, therapy type, format, location, gender,
+// credential, Clinical Profile terms, openings). A therapist must meet every criterion picked (any value inside one criterion).
+var ITF={m:{},age:'',dd:'',q:'',open:'',all:false};
+function itfTog(k,v){ try{ const a=ITF.m[k]||(ITF.m[k]=[]), i=a.indexOf(v); if(i>=0) a.splice(i,1); else a.push(v); renderIntakeFinder(); }catch(e){} }
+function itfSlots(c){ try{ return ifSlots(c).concat(itxExtraSlots(c)); }catch(e){ return []; } }
+function itfCheck(r){ // → {ok, hits:[...], miss:[...]}
+  const s=r.s, c=r.p||{}, M=ITF.m, has=function(k){ return (M[k]||[]).length; }, hit=[], miss=[];
+  const chk=function(ok,lab){ (ok?hit:miss).push(lab); return ok; };
+  try{
+    if(!ITF.all&&c.status!=='open') return {ok:false,hit:[],miss:['Not taking new clients']};
+    if(has('ins')){ const st=((TINS.rows||{})[s._id]||{}).st||{};
+      M.ins.forEach(function(v){ if(v==='@i2'||v==='@par'){ return; } const pl=itxPlan(v); chk(!!pl&&itxStOk(st[v],pl),(pl?pl.l:v)+(st[v]?' — '+st[v]:' — no status')); });
+      if(M.ins.indexOf('@par')>=0) chk(TINS_PLANS.some(function(pl){ return st[pl.k]==='Participating Provider'; }),'Participating on at least one panel');
+      if(M.ins.indexOf('@i2')>=0) chk(itxCredOf(s)==='p1','Psych I (bills incident to)'); }
+    if(ITF.age!==''&&!isNaN(+ITF.age)){ const a=itxAge(c,{age:+ITF.age,tx:['Individual Therapy']}); chk(a[0]===1||a[0]===3,'Age '+ITF.age+': '+a[1]); }
+    if(has('type')) M.type.forEach(function(t){ const map={Individual:'Individual Therapy',Couples:'Couples / Relationship Therapy',Families:'Family Therapy',Groups:'Group Therapy (only)'}; const x=itxType(c,{tx:[map[t]]}); chk(x[0]===1||x[0]===3,t+': '+x[1]); });
+    const sl=itfSlots(c);
+    if(has('fmt')) chk(M.fmt.some(function(f){ return sl.some(function(x){ return x.mode===f; }); }),'Format: '+M.fmt.map(function(f){ return f==='v'?'virtual':'in person'; }).join(' or '));
+    if(has('loc')){ const mine=itxSites(s,c), ps=sl.filter(function(x){ return x.mode==='p'; }).map(function(x){ return x.site; }); chk(M.loc.some(function(l){ return mine.indexOf(l)>=0||ps.indexOf(l)>=0; }),'Location: '+M.loc.map(ifSiteName).join(' or ')); }
+    if(has('cg')) chk(M.cg.indexOf(itxTherGender(s,c))>=0,'Gender: '+(itxTherGender(s,c)||'not on Employee File'));
+    if(has('cc')) chk(M.cc.indexOf(itxCredOf(s))>=0,'Credential');
+    if(has('cm')) chk(M.cm.some(function(m){ return (c.modalities||[]).indexOf(m)>=0||(c.modCert||[]).indexOf(m)>=0; }),'Modalities');
+    const lvl=function(bag,t){ const v=(bag||{})[t]; return v!==undefined&&v!=='no'; };
+    if(has('cp')) chk(M.cp.some(function(t){ return lvl(c.pop,t); }),'Specialties & populations');
+    if(has('cd')) chk(M.cd.some(function(t){ return lvl(c.dx,t); }),'Diagnoses');
+    if(has('vc')) chk(M.vc.some(function(t){ const v=itxCondCred(c,t); return v&&v.k>=.75; }),'Client conditions (Valant list)');
+    if(has('ca')) chk(M.ca.some(function(t){ return (c.prefTypes||[]).indexOf(t)>=0||(c.ages||[]).indexOf(t)>=0; }),'Ages & client types');
+    if(has('ci')) chk(M.ci.some(function(t){ return ((c.ident&&c.ident.list)||[]).indexOf(t)>=0; }),'Identities');
+    if(has('od')||has('ot')||has('of')||has('ol')){ const ok=sl.some(function(x){ return (!has('od')||M.od.indexOf(x.d)>=0)&&(!has('ot')||M.ot.indexOf(ifTimeOf(x.h))>=0)&&(!has('of')||M.of.indexOf(x.mode)>=0)&&(!has('ol')||(x.mode==='p'&&M.ol.indexOf(x.site)>=0)); }); chk(ok,'Openings in that window'); }
+  }catch(e){ console.error('itfCheck',e); }
+  return {ok:!miss.length,hit:hit,miss:miss}; }
+function itfTab(rows){
+  try{ const M=ITF.m, flatId=[].concat.apply([],IP_IDENTS.map(function(g){ return g[1]; })), dxAll=[].concat.apply([],Object.keys(IP_DX).map(function(k){ return IP_DX[k]; }));
+    const R=(rows||[]).filter(function(r){ return r.s&&r.s._id&&isClinicianRec(r.s)&&normStatus(r.s['Employee Status'])!=='Terminated'; });
+    const sites=[]; R.forEach(function(r){ itxSites(r.s,r.p||{}).concat(itfSlots(r.p||{}).filter(function(x){ return x.mode==='p'; }).map(function(x){ return x.site; })).forEach(function(x){ if(x&&sites.indexOf(x)<0) sites.push(x); }); }); sites.sort();
+    const D=[['ins','Insurance',[['@par','Participating on any panel'],['@i2','Psych I — bills incident to']].concat(TINS_PLANS.map(function(p){ return [p.k,p.l+(p.n&&/no incident/i.test(p.n)?' (no incident to)':'')]; }))],
+      ['type','Therapy type',[['Individual','Individual'],['Couples','Couples'],['Families','Families'],['Groups','Groups']]],
+      ['fmt','Format',[['v','Virtual'],['p','In person']]],['loc','Location',sites.map(function(x){ return [x,ifSiteName(x)]; })],
+      ['cg','Therapist gender',[['female','Female'],['male','Male'],['nonbinary','Non-binary']]],['cc','Credential',[['p1','Psychotherapist I'],['p2','Psychotherapist II'],['other','Other']]],
+      ['vc','Client conditions',ITX_VLIST.map(function(x){ return [x,x]; })],['cm','Modalities',IP_MODALITIES.map(function(x){ return [x,x]; })],['cp','Specialties & populations',IP_POPS.map(function(x){ return [x,x]; })],
+      ['cd','Diagnoses',dxAll.map(function(x){ return [x,x]; })],['ca','Ages & client types',IP_AGES.map(function(x){ return [x,x]; })],['ci','Identities',flatId.map(function(x){ return [x,x]; })]];
+    const OD=[['od','Days',IP_DAYS.map(function(d){ return [d,d]; })],['ot','Time of day',IF_TIMES.map(function(t){ return [t.k,t.l+' ('+t.sub+')']; })],['of','Opening format',[['v','Virtual'],['p','In person']]],['ol','Opening location',sites.map(function(s){ return [s,ifSiteName(s)]; })]];
+    const esc=function(v){ return String(v).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'&quot;'); };
+    const dd=function(key,label,groups){ const n=groups.reduce(function(a,g){ return a+(M[g[0]]||[]).length; },0), open=ITF.dd===key;
+      return '<details class="itx-dd'+(n?' on':'')+'"'+(open?' open':'')+'><summary onclick="event.preventDefault();ITF.dd=(ITF.dd===\''+key+'\'?\'\':\''+key+'\');renderIntakeFinder()">'+label+(n?' <b>'+n+'</b>':'')+' ▾</summary><div class="itx-ddp">'
+        +groups.map(function(g){ return (groups.length>1?'<div class="itx-ddh">'+g[1]+'</div>':'')+(g[2].length?g[2].map(function(o){ return '<label><input type="checkbox"'+((M[g[0]]||[]).indexOf(o[0])>=0?' checked':'')+' onchange="itfTog(\''+g[0]+'\',\''+esc(o[0])+'\')"> '+hesc(o[1])+'</label>'; }).join(''):'<div class="vpm-sm">Nothing to pick</div>'); }).join('')+'</div></details>'; };
+    const chips=D.concat(OD).map(function(d){ return (M[d[0]]||[]).map(function(v){ const o=d[2].find(function(x){ return x[0]===v; })||[v,v]; return '<button class="itx-fc" onclick="itfTog(\''+d[0]+'\',\''+esc(v)+'\')">'+d[1]+': <b>'+hesc(o[1])+'</b> ✕</button>'; }).join(''); }).join('')+(ITF.age!==''?'<button class="itx-fc" onclick="ITF.age=\'\';renderIntakeFinder()">Age: <b>'+hesc(ITF.age)+'</b> ✕</button>':'');
+    let h=vpmCss()+'<div class="itx-scr-note" style="background:#f3fbfc;border-color:#cfe9ed;color:#0b4f56">🔎 Search therapists directly — pick what the client needs; nothing here is tied to a prospect. A therapist must meet every criterion you pick.</div>'
+      +'<div class="itx-bar"><input id="itf-q" placeholder="Search therapist name…" value="'+hesc(ITF.q)+'" oninput="ITF.q=this.value;clearTimeout(window._itfQ);window._itfQ=setTimeout(function(){ renderIntakeFinder(); const e=document.getElementById(\'itf-q\'); if(e){ e.focus(); e.setSelectionRange(e.value.length,e.value.length); } },250)">'
+      +'<label class="itf-age">Client age <input type="number" min="0" max="110" value="'+hesc(ITF.age)+'" onchange="ITF.age=this.value;renderIntakeFinder()" placeholder="e.g. 16"></label>'
+      +'<label class="vpm-sm" style="display:flex;gap:6px;align-items:center"><input type="checkbox" style="width:auto"'+(ITF.all?' checked':'')+' onchange="ITF.all=this.checked;renderIntakeFinder()"> Include therapists not taking new clients</label></div>'
+      +'<div class="itx-fbar"><span class="itx-fgl">Criteria</span>'+D.map(function(d){ return dd(d[0],d[1],[[d[0],d[1],d[2]]]); }).join('')+dd('open','🗓 Openings',OD)+'</div>'
+      +(chips?'<div class="itx-fcs">'+chips+'<button class="itx-fclr" onclick="ITF.m={};ITF.age=\'\';ITF.dd=\'\';renderIntakeFinder()">Clear all</button></div>':'');
+    const q=ITF.q.trim().toLowerCase();
+    const L=R.filter(function(r){ return !q||String(r.s['Clinician']||'').toLowerCase().indexOf(q)>=0; }).map(function(r){ return {r:r,c:itfCheck(r)}; }).filter(function(x){ return x.c.ok; })
+      .sort(function(a,b){ return (+((b.r.p||{}).openings)||0)-(+((a.r.p||{}).openings)||0)||String(a.r.s['Clinician']).localeCompare(String(b.r.s['Clinician'])); });
+    h+='<div class="vpm-sm" style="margin:2px 2px 8px"><b style="color:#122B67;font-size:14px">'+L.length+'</b> therapist'+(L.length===1?'':'s')+' match'+(L.length===1?'es':'')+'</div>';
+    if(!L.length) return h+'<div class="ifb-empty">No therapist meets all of these. Try removing a criterion.</div>';
+    h+='<div class="itx-card"><table class="itx-t fx"><colgroup><col style="width:29%"><col style="width:11%"><col style="width:21%"><col><col style="width:11%"></colgroup><thead><tr><th>Therapist</th><th>Taking clients</th><th>Insurance (accepted)</th><th>Openings</th><th></th></tr></thead><tbody>';
+    L.forEach(function(x){ const s=x.r.s, c=x.r.p||{}, st=((TINS.rows||{})[s._id]||{}).st||{}, sp=+c.openings||0;
+      const ins=TINS_PLANS.filter(function(pl){ return itxStOk(st[pl.k],pl); }).map(function(pl){ return pl.s||pl.l; });
+      let runs=[]; try{ runs=ifRuns(itfSlots(c)).slice(0,4).map(function(z){ return z.d+' '+z.txt+(z.v?' · virtual':(z.label.indexOf('·')>0?' · '+z.label.split('·')[1].trim():'')); }); }catch(e){}
+      const g=itxTherGender(s,c), cr=itxCredOf(s);
+      h+='<tr><td style="white-space:normal;overflow:hidden"><div class="itx-mr" style="padding:0;white-space:normal">'+vpmAv(s,30)+'<span style="min-width:0;display:flex;flex-direction:column"><b>'+hesc(s['Clinician']||'')+'</b><em style="color:#64748b;font-weight:600;font-style:normal;font-size:12px;white-space:normal">'+hesc([cr==='p1'?'Psych I':cr==='p2'?'Psych II':'',g?g.charAt(0).toUpperCase()+g.slice(1).replace('binary','-binary'):'',String(teamLabel(s['Team'])||'').replace(/ Team$/,'')].filter(Boolean).join(' · '))+'</em></span></div></td>'
+        +'<td>'+(c.status==='open'?'<span class="itx-pill" style="background:#e3f5f6;color:#0b4f56">'+sp+' spot'+(sp===1?'':'s')+'</span>':'<span class="itx-pill" style="background:#eef0f3;color:#4b5563">Not taking</span>')+'</td>'
+        +'<td><div class="itx-cl"><span>'+(ins.length?hesc(ins.join(', ')):'—')+'</span></div></td><td><div class="itx-cl">'+(runs.length?runs.map(function(z){ return '<span>'+hesc(z)+'</span>'; }).join(''):'<span>No openings entered</span>')+'</div></td>'
+        +'<td><button class="vpm-btn" onclick="ipOpenFor(\''+s._id+'\')">Clinical profile</button></td></tr>'; });
+    return h+'</tbody></table></div>'; }catch(e){ console.error('itfTab',e); return '<div class="ifb-empty">Couldn’t build the therapist search.</div>'; } }
 function itxMatchTab(rows){
   try{ if(!VPP.loaded) return '<div class="ifb-empty">Loading prospects…</div>';
     let L=(VPP.rows||[]).slice();   // c143: the first tab is every prospect of all time, any status
@@ -7044,6 +7113,7 @@ function itxCss(){ return '<style>.itx-bar{display:flex;gap:8px;align-items:cent
   +'.itx-hist{background:#fff;border:1px solid #e3e8f0;border-radius:10px;padding:9px 12px;margin-top:10px}.itx-hist h5{margin:0 0 6px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#122B67}.itx-hist div{font-size:13px;padding:3px 0;border-top:1px solid #f0f2f5;display:flex;gap:12px}.itx-hist div span{color:#64748b;min-width:56px}'
   +'.itx-t.fx td .vpm-sm{white-space:nowrap!important}.itx-act{font-size:12.5px!important;padding-left:9px!important}.itx-ml2,.itx-pw{display:flex;flex-direction:column;gap:6px;align-items:stretch}.itx-mr,.itx-pwr{display:flex;gap:8px;align-items:center;text-align:left;font:inherit;background:none;border:0;padding:2px 4px;border-radius:8px;width:100%}button.itx-mr{cursor:pointer}button.itx-mr:hover{background:#f3f6fb}.itx-mr.on{background:#e6f6f8}.itx-mr>span,.itx-pwr>span{display:flex;flex-direction:column;line-height:1.2;min-width:0}.itx-mr b{font-size:12.5px;color:#1d2433;white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis}.itx-mr em,.itx-pwr em{font-style:normal;font-size:11.5px;font-weight:700;color:#0f6f78;white-space:nowrap!important}.itx-mr em.no{color:#b91c1c!important}.itx-t.fx .itx-mr em,.itx-t.fx .itx-pwr em,.itx-t.fx .itx-mr b,.itx-t.fx .itx-pwr s{white-space:nowrap!important}.itx-mr.bad>*:first-child{filter:grayscale(1);opacity:.55}.itx-mr.cur em{color:#122B67}.itx-star{font-style:normal;color:#F2A54B}.itx-pwr s{font-size:12.5px;color:#94a3b8;font-weight:700;white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis}.itx-pwr em{color:#b91c1c}'
   +'.itx-cl{display:flex;flex-direction:column;gap:1px;font-size:12px;line-height:1.3;color:#475569}.itx-cl b{font-size:12.5px;color:#122B67}.itx-pw{display:flex;flex-direction:column;gap:4px}.itx-pwr{display:flex;gap:6px;align-items:center}.itx-pwr>*:first-child{filter:grayscale(1);opacity:.5;flex-shrink:0}.itx-pwr span{display:flex;flex-direction:column;line-height:1.15;font-size:11.5px;white-space:nowrap!important}.itx-pwr em,.itx-pwr s{white-space:nowrap!important}.itx-pwr s{color:#94a3b8;font-weight:700}.itx-pwr em{font-style:normal;color:#b91c1c;font-weight:700;font-size:11px}'
+  +'.itf-age{display:flex;gap:6px;align-items:center;font-size:13px;font-weight:700;color:#122B67}.itf-age input{width:80px;font:inherit;font-size:13px;border:1px solid #cfd8e3;border-radius:8px;padding:6px 8px}'
   +'.itx-mf{font:inherit;font-size:13px;font-weight:700;color:#122B67;background:#fff;border:1px solid #cfd8e3;border-radius:8px;padding:7px 12px;cursor:pointer}.itx-mf.on{border-color:#122B67;background:#eef2f8}.itx-mf b{display:inline-block;background:#18A9B6;color:#fff;border-radius:999px;padding:0 7px;margin-left:4px;font-size:11.5px}'
   +'.itx-fp2{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px 12px;background:#fff;border:1px solid #e3e8f0;border-radius:10px;padding:10px 12px;margin:-2px 0 10px}.itx-fl{display:flex;flex-direction:column;gap:3px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:#64748b}.itx-fl select{font:inherit;font-size:13px;font-weight:600;text-transform:none;letter-spacing:0;color:#1d2433;border:1px solid #cfd8e3;border-radius:7px;padding:6px 8px;background:#fff}.itx-fl select.on{border-color:#18A9B6;background:#f3fbfc}'
   +'.itx-fcs{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:-2px 0 10px}.itx-fc{font:inherit;font-size:12.5px;color:#122B67;background:#e8edf7;border:0;border-radius:999px;padding:4px 10px;cursor:pointer}.itx-fc:hover{background:#dbe3f2}.itx-fclr{font:inherit;font-size:12.5px;color:#475569;background:none;border:0;text-decoration:underline;cursor:pointer}'
@@ -7430,6 +7500,7 @@ async function renderIntakeFinder(){
       try{ await tinsLoad(); }catch(e){}   // c132: Insurance Panel = source of truth for insurance matching
       const nTodo=vppOk?itcTodoLists().n:0; if(vppOk&&VPP.loaded) itcSaveStats(itcStats(VPP.rows));
       tabs=[["match","Intake Matching",vppOk?(nToSend||nOver?[nToSend?nToSend+" to send":"",nOver?nOver+" overdue":""].filter(Boolean).join(" · "):"Therapists needing clients"):"Find clinicians for a client","#18A9B6"]]
+        .concat([["find","Find a therapist","Search by criteria","#122B67"]])   // c159
         .concat(vppOk?[["risk","Screening","Safety screening","#F2A54B"]]:[]);   // c137 order: Intake Matching · Therapist Workflow Status · Screening
       if(IF_TAB==='upload') tabs=tabs.concat([["upload","Upload Valant export","Prospect file","#5EBAC8"]]);
     } else {
@@ -7453,6 +7524,7 @@ async function renderIntakeFinder(){
       +' <span class="ifb-spots" style="color:#0b4f56">✓ enough</span> <span class="ifb-spots" style="color:#b91c1c">⚠ not enough</span><span style="color:#9ca3af">(1 new client ≈ 1 hr/week)</span></div></div>';
     const T={wfs:['Therapist Workflow Status','Every client in a therapist’s pipeline, where they’re at, and how long they’ve been waiting — plus how matching is going across the practice (last 90 days). Click a Valant code to see everything.'],
       upload:['Upload Valant export','Upload Valant’s prospect export. Names become the Valant code and are thrown away with DOB, address, phone, email and notes.'],
+      find:['Find a therapist','Search therapists by what the client needs — insurance, age, therapy type, format, location, gender, clinical profile and openings. Not tied to any prospect.'],
       risk:['Screening','Prospects who answered yes on the safety screen, or that Intake sent to screening. Review their Valant submission, then refer to the screener or clear them for placement.'],
       manual:['Manual match','Pick a client to fill in their request, then tick what to filter by. The openings calendar and the clinicians who fit update as you go.'],
       ps:['Prospect Status','Clients that need a decision from Intake, then every prospect and where they are.'],
@@ -7469,6 +7541,7 @@ async function renderIntakeFinder(){
     else if(IF_MODE==='traffic'&&IF_TAB==="match"&&vppOk) main=itxMatchTab(IF_DATA);
     else if(IF_TAB==="upload"){ ITC.ps='pool'; main=itcPsTab(); }
     else if(IF_TAB==="wfs") main=itcWfsTab(rows);
+    else if(IF_MODE==='traffic'&&IF_TAB==="find") main=itfTab(IF_DATA);
     else if(IF_TAB==="risk") main=IF_MODE==='traffic'&&vppOk?itxScreenTab(IF_DATA):itcRiskTab();
     else if(IF_TAB==="manual") main=imsTab(rows);
     else if(IF_TAB==="ps") main=itcPsTab();
@@ -17419,7 +17492,7 @@ function showPage(id,btn,_fromHistory){
   if(id==='intake-profile'){renderIntakeProfile();return;}
   if(id==='intake-finder'){IF_DATA=null;IF_MODE='ci';ITC_MY=null;renderIntakeFinder();return;}
   if(id==='inssettings'){ issRender(); return; }
-  if(id==='traffic'){IF_DATA=null;IF_MODE='traffic';try{ if(IF_TAB==='wfs'){ IF_TAB='match'; ITX.plate='ther'; } if(['match','risk'].indexOf(IF_TAB)<0||!window._itxSeen){ IF_TAB='match'; window._itxSeen=1; } VPP.loaded=false; ITC.open=''; ITC.hold=''; }catch(e){} renderIntakeFinder();return;}   // fresh prospect list on every visit
+  if(id==='traffic'){IF_DATA=null;IF_MODE='traffic';try{ if(IF_TAB==='wfs'){ IF_TAB='match'; ITX.plate='ther'; } if(['match','risk','find'].indexOf(IF_TAB)<0||!window._itxSeen){ IF_TAB='match'; window._itxSeen=1; } VPP.loaded=false; ITC.open=''; ITC.hold=''; }catch(e){} renderIntakeFinder();return;}   // fresh prospect list on every visit
   if(id==='report-center'){renderReportCenter();return;}
   if(PLACEHOLDERS[id]){renderPlaceholder(id);return;}
   if(id==='reviews'){renderReviews();return;}

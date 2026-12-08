@@ -1812,3 +1812,9 @@ for it (Valant rows, manual groups, or meeting time), so these tabs work before 
   Profile for Intake: client "Preferred Provider Genders" (itxGenderWant) vs therapist Gender — scoring (nice to have) + Manual search
   (Therapist gender, "Matches the client's gender preference").
 - Client availability: Valant's availability answer is not in the CSV export (Michael checking with Valant) — no availability matching yet.
+
+## c159 — Intake Traffic Control: "Find a therapist" tab
+- New page tab between Intake Matching and Screening (`IF_TAB==='find'` → `itfTab(IF_DATA)`). Therapist-only search, never touches prospects.
+- State `ITF={m,age,dd,q,open,all}`; `itfCheck(r)` applies every picked criterion (AND): insurance (Insurance Panel via `itxStOk`, plus Participating-any / Incident-to groups), client age, therapy type, format, location, therapist gender (Employee File Gender), credential, Valant conditions, modalities, specialties/populations, diagnoses, ages & client types, identities, openings (day / time of day / format / location, incl. extra sites).
+- Defaults to therapists taking new clients; checkbox includes the rest. Row: avatar, credential·gender·team, spots, accepted plans, openings, Clinical profile button (`ipOpenFor`).
+- Outside-click closes `ITF.dd` dropdowns along with `ITX.dd`.
