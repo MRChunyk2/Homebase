@@ -2592,7 +2592,7 @@ function pfbTabs(tabs){ // tabs: [[key,label,html]]; empty panels are skipped
 function pfDemoHtml(p){
   try{
     const adm=pvA('privdet','view',p._id), self=p._id===window.AUTH_STAFF_ID, priv=adm||self;
-    const contact=pfM(p,'APP email','Email Address',pfLink('mail',p['Email Address']))+pfM(p,'APP Google Voice','Google Number',pfLink('tel',p['Google Number']),{keep:true})
+    const contact=pfM(p,'APP email','Email Address',pfLink('mail',p['Email Address']))+pfM(p,'APP Google Voice','Google Number',pfLink('tel',p['Google Number']),{keep:true})+(String(p['Emergency Cell']||'').trim()?pfF('Emergency cell (shown to staff)',pfLink('tel',p['Emergency Cell']),{keep:true}):'')
       +(adm?pfM(p,'Alternate email','Alternate Email',pfLink('mail',p['Alternate Email']),{keep:true})+pfM(p,'Alternate phone','Alternate Phone',pfLink('tel',p['Alternate Phone']),{keep:true})
         :pfF('Alternate email',pfLink('mail',p['Alternate Email']),{keep:priv})+pfF('Alternate phone',pfLink('tel',p['Alternate Phone']),{keep:priv}));
     let hire=''; try{ const h=capHireDate(p); if(h){ const y=(Date.now()-h.getTime())/864e5/365.25, yy=Math.floor(y), mm=Math.round((y-yy)*12);
@@ -9321,7 +9321,7 @@ function renderMeetings(){
         +(isG
           ? F('Group',mtgGroupSelHtml('mtg-gsel','mtg-gname',st0.isGroup?(E.group||''):'',true),true)
             +F('Date','<input type="date" id="mtg-date" class="me-in" min="'+lo+'" max="'+hi+'" value="'+hesc(dflt)+'" onchange="mtgDurPreview()">')
-            +F('Clients who attended','<div class="mf-step"><button type="button" onclick="mtgHcStep(-1)" aria-label="One fewer">−</button><input id="mtg-ghc" type="number" min="0" max="60" step="1" inputmode="numeric" value="'+hesc(E.headcount!=null&&E.headcount!==''?String(E.headcount):'')+'" placeholder="0" oninput="if(/[^0-9]/.test(this.value))this.value=String(parseInt(this.value,10)||0);mtgDurPreview()"><button type="button" onclick="mtgHcStep(1)" aria-label="One more">+</button></div>')
+            +F('Clients who attended','<div class="mf-step"><button type="button" onclick="mtgHcStep(-1)" aria-label="One fewer">−</button><input id="mtg-ghc" type="text" inputmode="decimal" autocomplete="off" style="width:64px;text-align:center" value="'+hesc(E.headcount!=null&&E.headcount!==''?String(E.headcount):'')+'" placeholder="0" oninput="var v=this.value.replace(/,/g,\'.\').replace(/[^0-9.]/g,\'\'),i=v.indexOf(\'.\');if(i>=0)v=v.slice(0,i+1)+v.slice(i+1).replace(/\\./g,\'\').slice(0,2);if(v!==this.value)this.value=v;mtgDurPreview()"><button type="button" onclick="mtgHcStep(1)" aria-label="One more">+</button></div>')
             +F('Group length (hours)','<div class="mf-step"><button type="button" onclick="mtgGhrsStep(-0.5)" aria-label="Half an hour less">−</button><input id="mtg-ghrs" type="number" min="0.5" max="8" step="0.1" inputmode="decimal" value="'+(E.mins>0?(Math.round(E.mins/6)/10).toFixed(1):'1.0')+'" oninput="mtgDurPreview()" onblur="this.value=mtgGroupHrs().toFixed(1);mtgDurPreview()"><button type="button" onclick="mtgGhrsStep(0.5)" aria-label="Half an hour more">+</button></div><span class="mf-h">One decimal, e.g. 1.5</span>')
             +F('In person or virtual','<input type="hidden" id="mtg-gcode" value="'+hesc(/^GV/i.test(E.code||'')?'GV 90853':E.code?'G 90853':'')+'"><div class="mf-seg">'
               +'<button type="button" class="me-gfmt'+(/^G 90853/i.test(E.code||'')?' on':'')+'" data-c="G 90853" onclick="mtgSetGCode(\'G 90853\')">In person</button>'
@@ -9496,7 +9496,9 @@ function mtgFormCss(){ return '<style>.mf-wrap{display:grid;grid-template-column
   +'.mf-card{border:1px solid #e2e6ee;border-radius:12px;padding:14px 16px;background:#fbfcfe;position:sticky;top:10px}.mf-ct{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#8a8f9e;margin-bottom:6px}'
   +'.mf-ln{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:6px 0;border-top:1px solid #eef1f5}.mf-ln span{color:#6b7280}.mf-ln b{color:#122B67;text-align:right}.mf-ln.todo b{color:#b45309;font-weight:600}.mf-tot b{font-size:15px}'
   +'.mf-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.mf-edit{background:#fff4e6;border:1px solid #F2A54B;color:#7c2d12;border-radius:10px;padding:8px 12px;font-size:13px;margin:8px 0}</style>'; }
-function mtgHcStep(d){ try{ const el=document.getElementById('mtg-ghc'); if(!el) return; el.value=String(Math.max(0,Math.min(60,(parseInt(el.value,10)||0)+d))); mtgDurPreview(); }catch(e){} }
+/* c160: group attendees can be fractional (split groups, e.g. 1.5) — 2 decimals max. strict → NaN when unreadable. */
+function grpHc(v,strict){ const n=parseFloat(String(v==null?'':v).replace(',','.')); if(!isFinite(n)||n<0) return strict?NaN:0; return Math.min(60,Math.round(n*100)/100); }
+function mtgHcStep(d){ try{ const el=document.getElementById('mtg-ghc'); if(!el) return; el.value=String(Math.max(0,Math.min(60,Math.round(((parseFloat(el.value)||0)+d)*100)/100))); mtgDurPreview(); }catch(e){} }
 function mtgSumCard(rows){ return rows.map(function(r){ return '<div class="mf-ln'+(r[2]?' '+r[2]:'')+'"><span>'+r[0]+'</span><b>'+r[1]+'</b></div>'; }).join(''); }
 // Meetings tab: kind of time is a dropdown (Nov 22)
 function mtgPickTypeSel(sel){ try{ const t=mtgTypeOf(sel.value)||{}; const d=document.getElementById('mtg-type-d'); if(d) d.textContent=t.ex||t.desc||'';
@@ -9566,7 +9568,7 @@ function mtgDurPreview(){
     const mo=document.getElementById('mtg-more'); if(mo) mo.classList.toggle('on',!!mo.value);
     const i=d?mtgPPfor(d):-1, pp=ALL_PPS[i], day=d?(function(){ const x=new Date(d+'T12:00:00'); return x.toLocaleDateString('en-US',{weekday:'short'})+' '+usDate(d); })():'';
     const todo=function(lab,msg){ return [lab,msg,'todo']; }, rows=[];
-    if(t.isGroup){ const code=(document.getElementById('mtg-gcode')||{}).value||'', hc=parseInt((document.getElementById('mtg-ghc')||{}).value,10)||0, GS=mtgGroupSettings(), nm=((document.getElementById('mtg-gname')||{}).value||'').trim();
+    if(t.isGroup){ const code=(document.getElementById('mtg-gcode')||{}).value||'', hc=grpHc((document.getElementById('mtg-ghc')||{}).value), GS=mtgGroupSettings(), nm=((document.getElementById('mtg-gname')||{}).value||'').trim();
       rows.push(nm?['Group',hesc(nm)]:todo('Group','choose the group'));
       rows.push(d?['Date',hesc(day)]:todo('Date','pick the date'));
       rows.push(code?['Code','90853 · '+(/^GV/.test(code)?'virtual':'in person')]:todo('Code','in person or virtual?'));
@@ -9603,13 +9605,14 @@ async function mtgSubmit(again){
     if(mt.role){ try{ if(staffRolesOf(v).indexOf(mt.role)<0){ showToast('⚠ '+type+' is only for '+mt.role+'s'); return; } }catch(e){} }
     let grp=mt.askGroup?((document.getElementById('mtg-group')||{}).value||'').trim().slice(0,120):'', gcode='', ghc='';
     if(!mt.isGroup){ const rn=mtgRecmName(); if(rn) grp=rn.slice(0,120); }   // recurring meeting picked (Nov 22) → saved as the entry's name
-    if(mt.isGroup){ grp=((document.getElementById('mtg-gname')||{}).value||'').trim().slice(0,120); gcode=(document.getElementById('mtg-gcode')||{}).value||''; ghc=parseInt((document.getElementById('mtg-ghc')||{}).value,10);
+    if(mt.isGroup){ grp=((document.getElementById('mtg-gname')||{}).value||'').trim().slice(0,120); gcode=(document.getElementById('mtg-gcode')||{}).value||''; ghc=String((document.getElementById('mtg-ghc')||{}).value||'').trim()===''?NaN:grpHc((document.getElementById('mtg-ghc')||{}).value,true);
       if(!grp){ showToast('Add the group’s name'); return; } if(!gcode){ showToast('Choose in person or virtual'); return; }
       if(isNaN(ghc)||ghc<0){ if(mtgIsHeadCode(gcode)){ showToast('Add how many clients were marked as attending'); return; } ghc=''; } }
     const notes=((document.getElementById('mtg-notes')||{}).value||'').trim().slice(0,500);
     const rec={sid:v._id, name:v['Clinician']||'', type:type, date:date, start:st, end:en, mins:mins, pp:ppIdx, group:grp, approved:false,   // every staff entry is approved by payroll before it's paid
       notes:notes, rate:mtgRateFor(type), status:'UNPAID', payDate:'', payMethod:'', createdAt:(MTG_EDIT&&MTG_EDIT.createdAt)||new Date().toISOString()};
     if(mt.isGroup){ rec.code=gcode; rec.headcount=ghc; delete rec.payDate; delete rec.payMethod; }
+    if(MTG_EDIT&&Array.isArray(MTG_EDIT.adjLog)&&MTG_EDIT.adjLog.length){ rec.adjLog=MTG_EDIT.adjLog; rec.adjNote=MTG_EDIT.adjNote||''; }   /* c160: keep payroll's adjustment history */
     if(!window.mtgStore){ showToast('⚠ Could not submit — try again'); return; }
     const id=await window.mtgStore.add(rec);
     if(!id){ showToast('⚠ Could not submit — try again'); return; }
@@ -9647,7 +9650,7 @@ async function mtgLoadMine(){
       +allowed.slice().reverse().map(function(i){ const p=ALL_PPS[i]; return '<button class="me-tab'+(i===MTG_VIEW_PP?' on':'')+'" onclick="MTG_VIEW_PP='+i+';mtgLoadMine()">'+(i===cur?'This period':'Previous period')+' · '+hesc(p.short||p.label)+'</button>'; }).join('')+'</div></div>';
     h+=rows.length?'<div style="overflow-x:auto"><table class="me-tbl"><thead><tr><th>Date</th><th>What</th><th>Time</th><th>Hours</th><th>Status</th><th></th></tr></thead><tbody>'
       +rows.map(function(r){ const can=r.status!=='PAID'&&mtgSelfOpen()&&r.enteredBy!=='payroll';
-        return '<tr><td style="white-space:nowrap">'+hesc(usDate(String(r.date||'')))+'</td><td>'+hesc(r.type||'')+(r.group?' <span class="me-pill sub" style="background:#f3f4f6;color:#374151">'+hesc(r.group)+'</span>':'')+(r.code?'<div class="muted" style="font-size:11.5px">'+hesc(r.code)+(r.headcount!==''&&r.headcount!=null?' · '+hesc(String(r.headcount))+' attended':'')+'</div>':'')+(r.notes?'<div class="muted" style="font-size:11.5px">'+hesc(r.notes)+'</div>':'')+(r.enteredBy==='payroll'?'<div class="muted" style="font-size:11px">Entered by payroll</div>':'')+'</td>'
+        return '<tr><td style="white-space:nowrap">'+hesc(usDate(String(r.date||'')))+'</td><td>'+hesc(r.type||'')+(r.group?' <span class="me-pill sub" style="background:#f3f4f6;color:#374151">'+hesc(r.group)+'</span>':'')+(r.code?'<div class="muted" style="font-size:11.5px">'+hesc(r.code)+(r.headcount!==''&&r.headcount!=null?' · '+hesc(String(r.headcount))+' attended':'')+'</div>':'')+(r.notes?'<div class="muted" style="font-size:11.5px">'+hesc(r.notes)+'</div>':'')+(r.enteredBy==='payroll'?'<div class="muted" style="font-size:11px">Entered by payroll</div>':'')+(r.adjNote?'<div style="font-size:11.5px;color:#7c4a03;background:#fff7e8;border-radius:6px;padding:3px 7px;margin-top:3px">✎ Adjusted by payroll'+(r.adjustedAt?' · '+usDate(String(r.adjustedAt).slice(0,10)):'')+': '+hesc(r.adjNote)+'</div>':'')+'</td>'
           +'<td style="white-space:nowrap">'+hesc(r.start||'')+(r.end?'–'+hesc(r.end):'')+'</td><td><b>'+mtgHrs(r.mins)+'</b></td><td>'+mtgStatusPill(r)+'</td>'
           +'<td style="white-space:nowrap;text-align:right">'+(can?'<button class="me-x" onclick="mtgEditMine(\''+r.__id+'\')">Edit</button><button class="me-x" style="color:#b91c1c" onclick="mtgDeleteMine(\''+r.__id+'\')">Delete</button>':'')+'</td></tr>'; }).join('')
       +'</tbody><tfoot><tr><td colspan="3" style="font-weight:800">Total</td><td><b>'+mtgHrs(sumMins(rows))+'</b></td><td colspan="2" class="muted">'+(nm?'':'$'+(sumC(rows)/100).toFixed(2)+' at $25/hr')+'</td></tr></tfoot></table></div>'
@@ -11513,6 +11516,7 @@ function buildRosterEditForm(p){
       {id:'ef-phone',    label:'APP Google Voice', html:inp('ef-phone','Google Number'), key:'Google Number'},
       {id:'ef-aemail',   label:'Alternate email',    html:inp('ef-aemail','Alternate Email'), key:'Alternate Email'},
       {id:'ef-aphone',   label:'Alternate phone',    html:inp('ef-aphone','Alternate Phone'), key:'Alternate Phone'},
+      {id:'ef-ecell',    label:'Emergency cell — shown to ALL staff on Emergency & Safety (CTMs & leadership)', html:inp('ef-ecell','Emergency Cell').replace('<input ','<input placeholder="Leave blank unless this person should be called in an emergency" '), key:'Emergency Cell'},
     ]},
     {label:'Personal', note:'Only the employee and HR see date of birth and address', fields:[
       {id:'ef-legal',    label:'Legal name',         html:inp('ef-legal','Legal Name').replace('value=""','value="'+hesc(staffLegalName(p))+'"').replace('<input ','<input placeholder="As on payroll and legal documents" '), key:'Legal Name'},
@@ -19963,18 +19967,38 @@ var PALERTS={items:null}, NEWS={items:null};
 async function hbmLoad(key,obj){ try{ const r=await window.storage.get(key); const o=r&&r.value?JSON.parse(r.value):null; obj.items=(o&&o.items)||[]; }catch(e){ obj.items=obj.items||[]; } return obj.items; }
 async function hbmSave(key,obj){ try{ await window.storage.set(key,JSON.stringify({items:obj.items,updatedAt:new Date().toISOString()})); return true; }catch(e){ console.error(e); return false; } }
 function hbmStatus(a){ const t=hbmToday(); if(a.start&&a.start>t) return 'scheduled'; if(a.end&&a.end<t) return 'ended'; if(hbmRepOn(a)){ if(hbmRepShowing(a,t)) return 'active'; return hbmRepNext(a)?'between':'ended'; } return 'active'; }
+
+// ── c162: each person can clear a practice notification once it's done ──
+// alertClears/{staffId} = {sid, ids:{key:ISO}, at}. key = notification id, or id@occurrence-date for a
+// repeating reminder, so a cleared reminder comes back the next time it comes round.
+var ACLR={sid:null, ids:{}, loaded:false}, ACLR_ALL=null;
+function palOccur(a){ try{ if(!hbmRepOn(a)) return ''; const len=Math.max(1,Math.min(14,+((a.rep||{}).len)||1)), d=hbmIsoD(hbmToday());
+    for(let k=0;k<len;k++){ const x=new Date(d); x.setDate(x.getDate()-k); const iso=hcalIso(x); if(hbmFires(a,iso)) return iso; } }catch(e){} return ''; }
+function palKey(a){ const o=palOccur(a); return String(a.id||a.title||'')+(o?'@'+o:''); }
+async function palClearsLoad(){ try{ const me=homeMe(), sid=me&&me._id; if(!sid) return ACLR; if(ACLR.loaded&&ACLR.sid===sid) return ACLR;
+    ACLR={sid:sid, ids:{}, loaded:true}; if(window.alertClearStore){ const d=await window.alertClearStore.mine(sid); if(d&&d.ids&&typeof d.ids==='object') ACLR.ids=d.ids; } }catch(e){ console.warn(e); } return ACLR; }
+async function palDone(id){
+  try{ const a=(PALERTS.items||[]).find(function(x){ return x.id===id; }); if(!a) return; await palClearsLoad(); if(!ACLR.sid){ showToast('⚠ Sign in with your staff account to clear notifications'); return; }
+    const k=palKey(a), keep={}; const cut=new Date(); cut.setDate(cut.getDate()-400); const cutIso=cut.toISOString();
+    Object.keys(ACLR.ids).forEach(function(x){ if(String(ACLR.ids[x])>=cutIso) keep[x]=ACLR.ids[x]; }); keep[k]=new Date().toISOString();
+    const ok=window.alertClearStore&&await window.alertClearStore.set(ACLR.sid,{sid:ACLR.sid,ids:keep,at:new Date().toISOString()});
+    if(!ok){ showToast('⚠ Could not clear it — try again'); return; } ACLR.ids=keep;
+    showToast(hbmRepOn(a)?'✓ Cleared — it’ll come back next time it repeats':'✓ Cleared'); homeLoadPracticeAlerts(); }catch(e){ console.error(e); showToast('⚠ Could not clear it'); }
+}
+function palDoneCount(a){ try{ if(ACLR_ALL===null) return null; const k=palKey(a), ppl={}; (STAFF||[]).forEach(function(s){ if(normStatus(s['Employee Status'])!=='Terminated'&&hbmAudMatches(a.aud,s)) ppl[s._id]=1; });
+    let n=0; ACLR_ALL.forEach(function(r){ if(ppl[r.sid]&&r.ids&&r.ids[k]) n++; }); return {done:n,total:Object.keys(ppl).length}; }catch(e){ return null; } }
 // ── homepage: practice alerts in Needs your attention ──
 async function homeLoadPracticeAlerts(){
   const el=document.getElementById('home-practicealerts'); if(!el) return;
   try{
-    const me=homeMe(); const items=(await hbmLoad('app_practice_alerts',PALERTS)).filter(function(a){ return hbmStatus(a)==='active'&&hbmAudMatches(a.aud,me); });
+    const me=homeMe(); await palClearsLoad(); const items=(await hbmLoad('app_practice_alerts',PALERTS)).filter(function(a){ return hbmStatus(a)==='active'&&hbmAudMatches(a.aud,me)&&!ACLR.ids[palKey(a)]; });
     const rank={critical:0,important:1,info:2}; items.sort(function(a,b){ return rank[a.level]-rank[b.level]; });
     if(!document.getElementById('home-practicealerts')) return;
     el.innerHTML=items.map(function(a){ const L=saLevel(a.level);
       return '<div class="hs-alert '+L[2]+(a.level==='critical'?' crit':'')+'" data-crit="'+(a.level==='critical'?1:0)+'"><span class="hs-aic" aria-hidden="true">📣</span>'
         +'<div class="hs-atx"><div class="t">'+(a.level==='critical'?'<span class="hs-crit">Critical</span> ':a.level==='important'?'<span class="hs-imp">Important</span> ':'')+hesc(a.title)+'</div>'
         +'<div class="hs-when">'+(hbmRepOn(a)?'🔁 Reminder':'Notification')+(a.aud&&a.aud.type!=='all'?' · '+hesc(hbmAudText(a.aud)):'')+(a.end&&!hbmRepOn(a)?' · until '+usDate(a.end):'')+'</div>'
-        +(a.msg?'<div class="s">'+hesc(a.msg)+'</div>':'')+'</div>'+(a.link?'<a class="hs-abtn" href="'+hesc(a.link)+'" target="_blank" rel="noopener" style="text-decoration:none">Open ↗</a>':'')+'</div>'; }).join('');
+        +(a.msg?'<div class="s">'+hesc(a.msg)+'</div>':'')+'</div><div class="sa-acts">'+(a.link?'<a class="hs-abtn ghost" href="'+hesc(a.link)+'" target="_blank" rel="noopener" style="text-decoration:none">Open ↗</a>':'')+(me?'<button class="hs-abtn" title="Clear it from your list once it’s done" onclick="palDone(\''+hesc(a.id)+'\')">Done ✓</button>':'')+'</div></div>'; }).join('');
   }catch(e){ console.error(e); }
 }
 // ── homepage + Announcements page: news (blog layout, Nov 30 2026 — option A) ──
@@ -20249,16 +20273,17 @@ function hbmL(t,inner,wide){ return '<label style="display:flex;flex-direction:c
 async function hbmRenderAlerts(el){
   el.innerHTML='<div class="hs-none">Loading…</div>';
   const items=await hbmLoad('app_practice_alerts',PALERTS);
+  try{ if(window.alertClearStore&&alertClearStore.all) ACLR_ALL=(await alertClearStore.all())||[]; }catch(e){ ACLR_ALL=null; }
   let indiv=null; try{ if(window.alertStore&&alertStore.all&&hbCan('issue-alerts')) indiv=((await alertStore.all())||[]).filter(function(a){ return a.status!=='done'; }); }catch(e){}
   if(!document.getElementById('hbm-sec')) return;
   const order={active:0,between:1,scheduled:2,ended:3};
   const list=items.slice().sort(function(a,b){ return order[hbmStatus(a)]-order[hbmStatus(b)]||String(b.start||'').localeCompare(String(a.start||'')); });
-  let h='<div class="hbm-head"><div><b>Notifications</b><div class="hbm-sub">Show at the top of <b>Needs your attention</b> for everyone they’re aimed at, from the start date until the end date. Critical ones are red and pinned. <b>Reminders</b> repeat on a schedule (weekly, monthly…) and show each time they come round.</div></div><div style="display:flex;gap:8px"><button class="btn btn-secondary" onclick="hbmAlertEdit(null,1)">🔁 New reminder</button><button class="btn btn-primary" onclick="hbmAlertEdit()">+ New notification</button></div></div>';
+  let h='<div class="hbm-head"><div><b>Notifications</b><div class="hbm-sub">Show at the top of <b>Needs your attention</b> for everyone they’re aimed at, from the start date until the end date. Critical ones are red and pinned. Each person clicks <b>Done ✓</b> to clear it from their own list. <b>Reminders</b> repeat on a schedule (weekly, monthly…) and come back each time they come round, even if cleared last time.</div></div><div style="display:flex;gap:8px"><button class="btn btn-secondary" onclick="hbmAlertEdit(null,1)">🔁 New reminder</button><button class="btn btn-primary" onclick="hbmAlertEdit()">+ New notification</button></div></div>';
   h+=list.length?'<div class="hbm-list">'+list.map(function(a){ const st=hbmStatus(a), L=saLevel(a.level);
     return '<div class="hbm-row '+st+'"><span class="sa-tag '+L[2]+'">'+L[1]+'</span><div class="hbm-main"><div class="hbm-t">'+hesc(a.title)+'</div>'
       +'<div class="hbm-m">'+hesc(hbmAudText(a.aud))+' ('+hbmAudCount(a.aud)+' people) · '+(a.start?usDate(a.start):'now')+' → '+(a.end?usDate(a.end):'no end date')+'</div>'
       +(hbmRepOn(a)?'<div class="hbm-rep">🔁 '+hesc(hbmRepText(a))+(st!=='ended'&&hbmRepNext(a)?' · next '+usDate(hbmRepNext(a)):'')+'</div>':'')
-      +(a.msg?'<div class="hbm-d">'+hesc(a.msg)+'</div>':'')+'</div><span class="hbm-st '+st+'">'+({active:'Showing',between:'Repeating',scheduled:'Scheduled',ended:'Ended'})[st]+'</span>'
+      +(a.msg?'<div class="hbm-d">'+hesc(a.msg)+'</div>':'')+(function(){ if(st!=='active') return ''; const c=palDoneCount(a); return c&&c.total?'<div class="hbm-m" style="color:#0b6b48;font-weight:700">✓ '+c.done+' of '+c.total+' marked done'+(hbmRepOn(a)?' this time round':'')+'</div>':''; })()+'</div><span class="hbm-st '+st+'">'+({active:'Showing',between:'Repeating',scheduled:'Scheduled',ended:'Ended'})[st]+'</span>'
       +'<button class="btn btn-secondary hbm-b" onclick="hbmAlertEdit(\''+hesc(a.id)+'\')">Edit</button>'
       +(st!=='ended'?'<button class="btn btn-secondary hbm-b" onclick="hbmAlertEnd(\''+hesc(a.id)+'\')">End now</button>':'')
       +'<button class="btn btn-secondary hbm-b del" onclick="hbmAlertDel(\''+hesc(a.id)+'\')">Delete</button></div>'; }).join('')+'</div>'
@@ -21431,6 +21456,35 @@ function tinsCsv(){
   }catch(e){ console.error(e); showToast('⚠ Could not build the CSV'); }
 }
 
+
+// ── c161: staff emergency cells on Emergency & Safety ──
+// Each site box lists that site's Clinical Team Manager(s), then the leadership chosen by the page editors
+// (SAFETY.doc.leaders = staff ids). Numbers come from the Employee File field 'Emergency Cell' (public on the
+// staff record, entered by admins — the private 'Alternate Phone' is never shown here).
+function safetyCell(s){ return String(s&&s['Emergency Cell']||'').trim(); }
+function safetyActive(s){ return s&&normStatus(s['Employee Status'])!=='Terminated'; }
+function safetyCtms(code){ return (STAFF||[]).filter(function(x){ const t=homeRoleText(x); return x['Team']===code&&safetyActive(x)&&(t.indexOf('clinical team manager')>=0||/\bctm\b/.test(t)); }); }
+function safetyLeaders(){ const ids=(SAFETY.doc&&Array.isArray(SAFETY.doc.leaders))?SAFETY.doc.leaders:[]; return ids.map(function(id){ return (STAFF||[]).find(function(x){ return x._id===id; }); }).filter(safetyActive); }
+function safetyPersonRow(s,role){ const c=safetyCell(s), can=safetyCanEdit();
+  return '<div class="sfp-tel sfp-per"><span><b>'+hesc(s['Clinician']||'')+'</b><em>'+hesc(role)+'</em></span>'
+    +(c?'<a href="'+hesc(telHref(c))+'">'+hesc(c)+'</a>':'<span class="sfp-miss">'+(can?'No emergency cell — add it on their Employee File':'Cell not listed yet')+'</span>')+'</div>'; }
+function safetyPeopleHtml(code){
+  try{ const ctms=safetyCtms(code), lead=safetyLeaders(), can=safetyCanEdit();
+    let h='<div class="sfp-lab" style="margin-top:12px">Clinical Team Manager</div>'
+      +(ctms.length?ctms.map(function(s){ return safetyPersonRow(s,'CTM · '+teamLabel(code)); }).join(''):'<div class="sfp-miss" style="padding:6px 0">No Clinical Team Manager listed for this site</div>');
+    h+='<div class="sfp-lab" style="margin-top:12px;display:flex;align-items:center">Leadership'+(can?'<button class="sfp-edl" onclick="SAFETY.pickLead=!SAFETY.pickLead;safetyPaint()">'+(SAFETY.pickLead?'Done':'Choose')+'</button>':'')+'</div>'
+      +(lead.length?lead.map(function(s){ return safetyPersonRow(s,String(s['Title']||'Leadership').split(',')[0]); }).join(''):'<div class="sfp-miss" style="padding:6px 0">'+(can?'Click Choose to pick who is listed for everyone':'Not listed yet')+'</div>');
+    if(can&&SAFETY.pickLead){ const ids=(SAFETY.doc&&SAFETY.doc.leaders)||[];
+      const ppl=(STAFF||[]).filter(safetyActive).sort(function(a,b){ return String(a['Clinician']||'').localeCompare(String(b['Clinician']||'')); });
+      h+='<div class="sfp-pick"><input type="search" placeholder="Search staff…" oninput="var q=this.value.toLowerCase();this.parentNode.querySelectorAll(\'label\').forEach(function(l){l.style.display=l.textContent.toLowerCase().indexOf(q)>=0?\'\':\'none\';})">'
+        +ppl.map(function(s){ return '<label><input type="checkbox"'+(ids.indexOf(s._id)>=0?' checked':'')+' onchange="safetyLeadTog(\''+hesc(s._id)+'\',this.checked)"> '+hesc(s['Clinician']||'')+(safetyCell(s)?'':' <small>(no emergency cell)</small>')+'</label>'; }).join('')+'</div>'; }
+    return h; }catch(e){ console.error(e); return ''; }
+}
+async function safetyLeadTog(id,on){
+  try{ if(!safetyCanEdit()) return; const d=Object.assign({},SAFETY.doc||SAFETY_DEFAULT); let L=Array.isArray(d.leaders)?d.leaders.slice():[]; L=L.filter(function(x){ return x!==id; }); if(on) L.push(id); d.leaders=L;
+    let o={}; try{ const r=await window.storage.get('app_safety_doc'); o=r&&r.value?JSON.parse(r.value):{}; }catch(e){}
+    o.leaders=L; await window.storage.set('app_safety_doc',JSON.stringify(o)); SAFETY.doc=d; safetyPaint(); showToast('✓ Leadership list saved'); }catch(e){ console.error(e); showToast('⚠ Could not save — check your access'); }
+}
 async function safetyPageRender(){
   const host=document.getElementById('safety-page'); if(!host) return;
   try{ if(!SAFETY.doc){ host.innerHTML='<div class="hs-none" style="padding:30px">Loading…</div>'; await safetyLoad(); } }catch(e){}
@@ -21448,6 +21502,7 @@ function safetyNumbersHtml(){
       +tel('Life-threatening emergency','911',true)+tel((site.l||code)+' police',site.police)+tel((site.l||code)+' fire',site.fire)
       +lines.map(function(c){ return tel(c.name,c.phone); }).join('')
       +(lead.length?'<div class="sfp-lab" style="margin-top:12px">Leadership on call</div>'+lead.map(function(c){ return tel(c.name,c.phone); }).join(''):'')
+      +safetyPeopleHtml(code)
       +(site.addr?'<a class="hs-addr" style="display:block;margin-top:10px" href="https://maps.google.com/?q='+encodeURIComponent(site.addr)+'" target="_blank" rel="noopener">📍 '+hesc(site.addr)+' ↗</a>':'')
       +'</div>'; }catch(e){ return ''; }
 }
@@ -21459,7 +21514,7 @@ function safetyPaint(){
   host.innerHTML='<style>#safety-page .sfp{max-width:1120px;margin:0 auto;padding:18px 20px 40px}.sfp-alert{background:#b91c1c;color:#fff;border-radius:12px;padding:12px 16px;font-size:14px;line-height:1.5;margin-bottom:16px}'
       +'.sfp-alert b{font-size:15.5px}.sfp-alert a{color:#fff;font-weight:800}.sfp-grid{display:grid;grid-template-columns:minmax(260px,1fr) minmax(0,2fr);gap:18px;align-items:start}@media(max-width:820px){.sfp-grid{grid-template-columns:1fr}}'
       +'.sfp-box,.sfp-main{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:14px 16px}.sfp-lab{font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#8a8f9e;margin-bottom:6px}'
-      +'.sfp-tel{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid #f4f4f5;font-size:13px;color:#374151}.sfp-tel a{color:#b91c1c;font-weight:800;text-decoration:none;white-space:nowrap}'
+      +'.sfp-tel{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid #f4f4f5;font-size:13px;color:#374151}.sfp-per span:first-child{display:flex;flex-direction:column;line-height:1.25}.sfp-per em{font-style:normal;font-size:11.5px;color:#6b7280}.sfp-miss{font-size:12px;color:#9ca3af;font-style:italic}.sfp-edl{margin-left:auto;font:inherit;font-size:11px;font-weight:700;text-transform:none;letter-spacing:0;color:#122B67;background:#eef2fa;border:0;border-radius:6px;padding:3px 9px;cursor:pointer}.sfp-pick{max-height:240px;overflow:auto;border:1px solid #e5e7eb;border-radius:8px;padding:6px 8px;margin-top:6px;font-size:12.5px}.sfp-pick input[type=search]{width:100%;box-sizing:border-box;font:inherit;padding:5px 8px;border:1px solid #d1d5db;border-radius:6px;margin-bottom:4px}.sfp-pick label{display:block;padding:2px 0}.sfp-pick small{color:#9ca3af}.sfp-tel a{color:#b91c1c;font-weight:800;text-decoration:none;white-space:nowrap}'
       +'.sfp-body{font-size:13.5px;line-height:1.6;color:#374151}.sfp-crisis>div{border:0!important}.sfp-top{display:flex;gap:8px;justify-content:flex-end;margin-bottom:10px;flex-wrap:wrap}</style>'
     +'<div class="sfp"><div class="sfp-alert"><b>Life-threatening emergency? Call <a href="tel:911">911</a>.</b><br>In immediate danger: press and hold your office panic button (on the <b>door trim</b>) for <b>2 seconds</b> — it’s silent. Get to safety, then call 911 if you can.</div>'
     +'<div class="sfp-grid"><div>'+safetyNumbersHtml()+'</div><div class="sfp-main">'
@@ -21475,7 +21530,7 @@ function safetyPaint(){
 async function safetySave(){
   try{ if(!safetyCanEdit()) return; const tx=String((document.getElementById('sfx-tx')||{}).value||''); if(!tx.trim()){ showToast('⚠ The page can’t be empty'); return; }
     const me=homeMe(), d=Object.assign({},SAFETY.doc||SAFETY_DEFAULT); d[SAFETY.tab]=tx; d.updatedAt=new Date().toISOString(); d.updatedBy=(me&&me['Clinician'])||'';
-    await window.storage.set('app_safety_doc',JSON.stringify({panic:d.panic,policy:d.policy,updatedAt:d.updatedAt,updatedBy:d.updatedBy}));
+    await window.storage.set('app_safety_doc',JSON.stringify({panic:d.panic,policy:d.policy,updatedAt:d.updatedAt,updatedBy:d.updatedBy,leaders:Array.isArray(d.leaders)?d.leaders:[]}));
     SAFETY.doc=d; SAFETY.edit=false; safetyPaint(); showToast('✓ Safety page saved'); }catch(e){ console.error(e); showToast('⚠ Could not save — check your access'); }
 }
 function safetyReset(){ try{ if(!confirm('Put the original text back in the editor? Nothing is saved until you click Save.')) return; const t=document.getElementById('sfx-tx'); if(t) t.value=SAFETY_DEFAULT[SAFETY.tab]; }catch(e){} }
@@ -23440,7 +23495,7 @@ function ppuCompute(rows, rules, corr, links, mtgs, pp, groups){
   grpRecs.forEach(function(m){
     try{
       let E=bySid[m.sid]; if(!E){ E=empOf('staff:'+m.sid,m.name||''); E.sid=m.sid; bySid[m.sid]=E; }
-      const d=String(m.date).slice(0,10), st=PR.minutes(m.start), key='gs'+m.__id, hc=Math.max(0,parseInt(m.headcount,10)||0), gh=grpHrsOf(m);
+      const d=String(m.date).slice(0,10), st=PR.minutes(m.start), key='gs'+m.__id, hc=grpHc(m.headcount), gh=grpHrsOf(m);
       const L={key:key,i:key,pid:E.pid,prov:E.prov,date:d,st:st,cc:'',tx:m.code||'',origTx:m.code||'',addons:[],signed:d,docStatus:'Logged group',manual:true,group:m.group||'',headcount:hc,
         head:'',clin:0,ffs:0,diff:0,addC:0,headC:0,dElig:false,timing:false,status:'counted',why:'Group session logged'+(m.group?' — '+m.group:'')+(hc?' · '+hc+' participants':'')+' · '+gh.toFixed(1)+' hr'+(gh===1?'':'s'),hours:gh,corrected:false,reason:''};
       const pending=m.approved===false&&m.enteredBy!=='payroll';
@@ -23577,6 +23632,8 @@ function ppuCss(){ return '<style>'
  +'.ppu-todo{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:#fff;border:1px solid #f3e1bf;border-radius:9px;padding:7px 10px;font-size:13px}.ppu-todo.bad{border-color:#fecaca;background:#fff5f5}.ppu-todo.note{border-color:#e5e7eb;background:#fafafa}'
  +'.ppu-list{margin:4px 0 0 22px;padding:0;font-size:12.5px;max-height:260px;overflow:auto}'
  +'.ppu .btn[disabled],.ppu .btn:disabled{opacity:.38!important;cursor:not-allowed!important;filter:grayscale(1)}'
+ +'.ppu-adj{margin-top:4px;font-size:11.5px;line-height:1.35;color:#7c4a03;background:#fff7e8;border:1px solid #f6d9a8;border-radius:6px;padding:4px 7px;white-space:normal}.ppu-adj span{display:block;color:#6b7280}.ppu-adj em{display:block;font-style:normal;color:#9a7b4f;font-size:11px}'
+ +'.ppu-gedit-ov{position:fixed;inset:0;background:rgba(18,43,103,.35);z-index:9000;display:flex;align-items:flex-start;justify-content:center;padding:6vh 16px;overflow:auto}.ppu-gedit{background:#fff;border-radius:14px;max-width:620px;width:100%;padding:20px 22px;box-shadow:0 20px 50px rgba(0,0,0,.25)}.ppu-gedit h3{margin:0 0 6px;color:#122B67;font-size:17px}.pge-g{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}.pge-g label,.pge-why{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:#374151}.pge-h{font-weight:500;color:#6b7280;font-size:11px}.pge-note{margin-top:12px;font-size:12.5px;color:#4b5563;background:#f8fafc;border-radius:8px;padding:8px 10px}.pge-why{margin-top:12px}.pge-btns{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}'
  +'.ppu-kv{display:flex;flex-direction:column}.ppu-kv b{font-size:17px;font-family:Montserrat,sans-serif}.ppu-kv span{font-size:10.5px;color:#6b7280;text-transform:uppercase;letter-spacing:.05em;font-weight:700}'
  +'.ppu-exc{border-left:4px solid #b91c1c}.ppu-exc.w{border-left-color:#d97706}.ppu-exc li{margin:3px 0}'
  +'.ppu-tw{overflow-x:auto;border:1px solid #e5e7eb;border-radius:12px;background:#fff}'
@@ -23771,7 +23828,7 @@ async function renderPPU(){
     h+=ppuTabsHtml(R,closed);
     if(PPU.view==='groups'){ h+=ppuGroupsHtml(closed); body.innerHTML=h+'</div>'; return; }
     if(PPU.view==='reimb'){ h+=ppuReimbImportHtml(closed)+ppuReimbHtml(closed); body.innerHTML=h+'</div>'; return; }
-    if(PPU.view==='mtg'){ h+=ppuMtgImportHtml(closed)+ppuMtgMasterHtml(R,pp,closed); body.innerHTML=h+'</div>'; return; }
+    if(PPU.view==='mtg'){ h+=(PPU.mEdit&&!closed?ppuMtgFormHtml(closed):'')+ppuMtgImportHtml(closed)+ppuMtgMasterHtml(R,pp,closed); body.innerHTML=h+'</div>'; return; }
     if(PPU.view==='adj'){ h+=padjHtml(closed); body.innerHTML=h+'</div>'; return; }
     h+=ppuTableHtml(R,closed);
     h+='<div id="ppu-drill"></div>';
@@ -23952,7 +24009,7 @@ function padjHtml(closed){
       if(K==='group'){ const gs=(typeof grpCurrent==='function'?grpCurrent():[]);
         f='<label class="sp">Group<select id="padj-gname" onchange="padjGroupPicked();padjSync()"><option value="">— choose a group —</option>'+gs.map(function(g){ return '<option value="'+ppuEsc(g.name)+'" data-code="'+ppuEsc(grpCodeOf(g))+'">'+ppuEsc(g.name)+'</option>'; }).join('')+'<option value="__other">Other (not listed)</option></select></label>'
           +'<label class="sp" id="padj-gother-w" style="display:none">Group name<input id="padj-gother" maxlength="80" oninput="padjSync()"></label>'
-          +'<label>Date<input type="date" id="padj-date" onchange="padjSync()"></label><label>Clients who attended<input type="number" id="padj-hc" min="0" step="1" value="0" oninput="padjSync()"></label><label>Group length (hours)<input type="number" id="padj-ghrs" min="0.5" max="8" step="0.1" value="1.0" oninput="padjSync()"></label>'
+          +'<label>Date<input type="date" id="padj-date" onchange="padjSync()"></label><label>Clients who attended<input type="number" id="padj-hc" min="0" step="any" inputmode="decimal" value="0" oninput="padjSync()"></label><label>Group length (hours)<input type="number" id="padj-ghrs" min="0.5" max="8" step="0.1" value="1.0" oninput="padjSync()"></label>'
           +'<label class="sp">In person or virtual<span class="padj-seg"><button type="button" id="padj-g-p" class="on" onclick="padjCode(\'G 90853\')">In person · 90853</button><button type="button" id="padj-g-v" onclick="padjCode(\'GV 90853\')">Virtual · 90853</button></span><input type="hidden" id="padj-code" value="G 90853"><span class="hint">Pay = attendees × $'+(+S.groupRate||0)+' · capacity = attendees × '+(S.groupClinPer!=null&&S.groupClinPer!==''?S.groupClinPer:0.33)+' (Payroll Settings)</span></label>'; }
       else if(K==='mtg'){ const types=(CONFIG.meetingTypes||[]).filter(function(t){ return !t.isGroup; });
         f='<label class="sp">Kind of time<select id="padj-type" onchange="padjSync()">'+types.map(function(t){ const r=t.rate===25||t.rate==='25'?'$25/hr':t.rate==='FFS'?'FFS rate':t.rate==='interim'?'interim rate':'no rate'; return '<option value="'+ppuEsc(t.label)+'">'+ppuEsc(t.label)+' — '+r+'</option>'; }).join('')+'</select></label>'
@@ -23989,7 +24046,7 @@ function padjPayChange(){ try{ const pay=(document.getElementById('padj-pay')||{
 function padjRead(){
   const g=function(id){ const el=document.getElementById(id); return el?String(el.value||'').trim():''; };
   const a={id:'adj_'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),kind:PADJ.kind,sid:g('padj-sid'),belongs:g('padj-bel')||PPU.ppId,reason:g('padj-why'),note:g('padj-note'),by:ppuWho(),at:ppuNow()};
-  if(a.kind==='group'){ const nm=g('padj-gname'); a.group={name:nm==='__other'?g('padj-gother'):nm,code:g('padj-code')||'G 90853',date:g('padj-date'),hc:Math.max(0,parseInt(g('padj-hc'),10)||0),hours:Math.max(0.5,Math.min(8,Math.round((parseFloat(g('padj-ghrs'))||1)*10)/10))}; }
+  if(a.kind==='group'){ const nm=g('padj-gname'); a.group={name:nm==='__other'?g('padj-gother'):nm,code:g('padj-code')||'G 90853',date:g('padj-date'),hc:grpHc(g('padj-hc')),hours:Math.max(0.5,Math.min(8,Math.round((parseFloat(g('padj-ghrs'))||1)*10)/10))}; }
   else if(a.kind==='mtg') a.mtg={type:g('padj-type'),date:g('padj-date'),start:g('padj-start'),mins:+g('padj-mins')||60};
   else a.custom={pay:g('padj-pay')||'ffs',hrs:+g('padj-hrs')||0,rateC:Math.round((+g('padj-rate')||0)*100),amountC:Math.round((+g('padj-amt')||0)*100),cat:g('padj-cat'),cap:g('padj-cap')||'none',capHrs:+g('padj-caph')||0};
   return a;
@@ -24056,6 +24113,77 @@ function ppuTabsHtml(R,closed){
     +t('reimb','🎓','Reimbursements',(p.reimb||[]).length,'Training, licensure & expenses to pay back')
     +t('adj','✍️','Manual payroll adjustments',(p.adj||[]).length,'Missed entries & corrections')+'</div>';
 }
+// ── c160: payroll adjustments to staff-submitted group & admin time ──
+// Payroll (ppu ≥ 2) can correct any unpaid entry during processing. Every correction needs a reason;
+// it is kept on the entry as adjLog [{at,by,note,chg}] (+ adjNote/adjustedBy/adjustedAt for the latest)
+// and shown to payroll and to the employee on Meeting and Admin Time. Also written to the period audit.
+function ppuAddMins(t,mins){ const p=String(t||'').split(':'); if(p.length<2) return ''; let m=(+p[0])*60+(+p[1])+(+mins||0); m=((m%1440)+1440)%1440; return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'); }
+function ppuAdjDiff(old,neu,labels){
+  const out=[]; Object.keys(labels).forEach(function(k){ const a=old[k]==null?'':old[k], b=neu[k]==null?'':neu[k]; if(String(a)!==String(b)) out.push(labels[k]+' '+(a===''?'—':a)+' → '+(b===''?'—':b)); });
+  return out.join('; ');
+}
+function ppuAdjPatch(rec,note,chg){
+  const e={at:ppuNow(),by:ppuWho(),note:String(note||'').slice(0,300),chg:String(chg||'').slice(0,400)};
+  return {adjLog:(Array.isArray(rec.adjLog)?rec.adjLog:[]).concat(e).slice(-20),adjNote:e.note,adjustedBy:e.by,adjustedAt:e.at};
+}
+async function ppuAdjAudit(id,note,chg){
+  try{ const p=PPU.periods&&PPU.periods[PPU.ppId]; if(!p||p.status==='closed') return; ppuAudit(p,{act:'time.adjust',row:id,reason:note+(chg?' ('+chg+')':'')}); await payStore.setPeriod('ppu_'+PPU.ppId,p); }catch(e){}
+}
+function ppuAdjHtml(rec){
+  const L=rec&&Array.isArray(rec.adjLog)?rec.adjLog:[]; if(!L.length) return '';
+  const last=L[L.length-1], d=String(last.at||'').slice(0,10);
+  const tip=L.map(function(e){ return usDate(String(e.at||'').slice(0,10))+' · '+(e.by||'Payroll')+': '+(e.note||'')+(e.chg?' ['+e.chg+']':''); }).join('\n');
+  return '<div class="ppu-adj" title="'+ppuEsc(tip)+'">✎ Adjusted by '+ppuEsc(last.by||'payroll')+(d?' · '+usDate(d):'')+' — '+ppuEsc(last.note||'')+(last.chg?'<span>'+ppuEsc(last.chg)+'</span>':'')+(L.length>1?'<em>'+(L.length-1)+' earlier adjustment'+(L.length===2?'':'s')+' (hover)</em>':'')+'</div>';
+}
+function ppuRecOf(id){ return (PPU.meetings||[]).find(function(x){ return x.__id===id; })||null; }
+
+// Group session edit (Payroll Processing → Groups)
+function ppuGrpEdit(id){
+  try{ const r=ppuRecOf(id); if(!r){ showToast('⚠ Entry not found — reload the page'); return; }
+    if(r.status==='PAID'){ showToast('This group was already paid — reopen that pay period to change it'); return; }
+    const pp=ppuPP(PPU.ppId), RA=ppuRulesForPP(PPU.ppId), S=ppuSettings(RA);
+    const codes=[]; ['G 90853','GV 90853'].concat(ppuHeadCodes(S)).concat([r.code||'']).forEach(function(c){ c=String(c||'').trim(); if(c&&codes.map(ppuNormId).indexOf(ppuNormId(c))<0) codes.push(c); });
+    const s=(STAFF||[]).find(function(x){ return x._id===r.sid; })||{};
+    const f='font:inherit;font-size:13px;padding:7px 9px;border:1px solid #d1d5db;border-radius:6px;background:#fff;width:100%;box-sizing:border-box';
+    let ov=document.getElementById('ppu-gedit'); if(ov) ov.remove(); ov=document.createElement('div'); ov.id='ppu-gedit'; ov.className='ppu-gedit-ov';
+    ov.innerHTML='<div class="ppu-gedit" role="dialog" aria-modal="true" aria-labelledby="pge-t"><h3 id="pge-t">Adjust group session</h3><div class="muted" style="font-size:12.5px;margin:-4px 0 12px">'+ppuEsc(s['Clinician']||r.name||'')+' · submitted '+usDate(String(r.date).slice(0,10))+(r.enteredBy==='payroll'?' by payroll':'')+'</div>'
+      +'<div class="pge-g"><label>Group name<input id="pge-name" style="'+f+'" value="'+ppuEsc(r.group||'')+'"></label>'
+      +'<label>Code<select id="pge-code" style="'+f+'">'+codes.map(function(c){ return '<option'+(ppuNormId(c)===ppuNormId(r.code)?' selected':'')+'>'+ppuEsc(c)+'</option>'; }).join('')+'</select></label>'
+      +'<label>Date<input id="pge-date" type="date" max="'+pp.endISO+'" value="'+ppuEsc(String(r.date||'').slice(0,10))+'" style="'+f+'"></label>'
+      +'<label>Start<input id="pge-start" type="time" value="'+ppuEsc(r.start||'')+'" style="'+f+'"></label>'
+      +'<label>Group length (hours)<input id="pge-hrs" type="number" min="0.5" max="8" step="0.1" value="'+grpHrsOf(r).toFixed(1)+'" style="'+f+'"></label>'
+      +'<label>Clients who attended<input id="pge-hc" type="number" min="0" max="60" step="any" inputmode="decimal" value="'+ppuEsc(r.headcount!=null?String(r.headcount):'')+'" style="'+f+'"><span class="pge-h">Decimals OK (e.g. 1.5 for a split group)</span></label></div>'
+      +(r.notes?'<div class="pge-note"><b>Clinician’s note:</b> '+ppuEsc(r.notes)+'</div>':'')
+      +ppuAdjHtml(r)
+      +'<label class="pge-why">Reason for the adjustment <b style="color:#b91c1c">*</b><textarea id="pge-why" rows="2" maxlength="300" style="'+f+'" placeholder="e.g. Split group with Jamie — 1.5 attendees each"></textarea><span class="pge-h">Saved with the entry and shown to the clinician.</span></label>'
+      +'<div class="pge-btns"><button class="btn btn-secondary" onclick="document.getElementById(\'ppu-gedit\').remove()">Cancel</button><button class="btn btn-primary" onclick="ppuGrpEditSave(\''+ppuEsc(id)+'\')">Save adjustment</button></div></div>';
+    ov.addEventListener('click',function(e){ if(e.target===ov) ov.remove(); }); document.body.appendChild(ov);
+    setTimeout(function(){ const x=document.getElementById('pge-hc'); if(x) x.focus(); },30);
+  }catch(e){ console.error(e); }
+}
+async function ppuGrpEditSave(id){
+  try{ const r=ppuRecOf(id); if(!r) return; const pp=ppuPP(PPU.ppId);
+    const g=function(k){ return String((document.getElementById(k)||{}).value||'').trim(); };
+    const why=g('pge-why'); if(!why){ showToast('⚠ Add a reason for the adjustment'); const w=document.getElementById('pge-why'); if(w) w.focus(); return; }
+    const name=g('pge-name').slice(0,120), code=g('pge-code'), date=g('pge-date'), st=g('pge-start'), hrs=Math.round((parseFloat(g('pge-hrs'))||0)*10)/10;
+    const hcRaw=g('pge-hc'), hc=hcRaw===''?'':grpHc(hcRaw,true);
+    if(!name){ showToast('⚠ Add the group’s name'); return; }
+    if(!date||date>pp.endISO){ showToast('⚠ The date must be on or before '+usDate(pp.endISO)); return; }
+    if(!st){ showToast('⚠ Add the start time'); return; }
+    if(!(hrs>=0.5&&hrs<=8)){ showToast('⚠ Group length must be 0.5–8 hours'); return; }
+    if(hc!==''&&isNaN(hc)){ showToast('⚠ Check the number of clients who attended'); return; }
+    const mins=Math.round(hrs*60), en=ppuAddMins(st,mins);
+    const neu={group:name,code:code,date:date,start:st,end:en,mins:mins,pp:mtgPPfor(date),headcount:hc};
+    const chg=ppuAdjDiff({group:r.group,code:r.code,date:String(r.date||'').slice(0,10),start:r.start,hours:grpHrsOf(r).toFixed(1),headcount:r.headcount},
+      {group:name,code:code,date:date,start:st,hours:hrs.toFixed(1),headcount:hc},{group:'group',code:'code',date:'date',start:'start',hours:'hours',headcount:'attended'});
+    const patch=Object.assign(neu,ppuAdjPatch(r,why,chg),{editedBy:ppuWho(),editedAt:ppuNow()});
+    if(!(await window.mtgStore.update(id,patch))){ showToast('⚠ Could not save — try again'); return; }
+    await ppuAdjAudit(id,why,chg);
+    const ov=document.getElementById('ppu-gedit'); if(ov) ov.remove();
+    try{ PPU.meetings=(await window.mtgStore.all())||PPU.meetings; MTG_ALL=null; MTG_MINE=null; MTG_BYSID={}; }catch(e){}
+    showToast('✓ Group adjusted'+(chg?' — '+chg:'')); renderPPU();
+  }catch(e){ console.error(e); showToast('⚠ Could not save the adjustment'); }
+}
 function ppuGroupRecs(){
   const pp=ppuPP(PPU.ppId);
   return (PPU.meetings||[]).filter(function(m){ if(!m||!m.date||!(mtgTypeOf(m.type||'')||{}).isGroup) return false; const d=String(m.date).slice(0,10);
@@ -24076,18 +24204,18 @@ function ppuGroupsHtml(closed){
   let totC=0, pend=0;
   const pendingOf=function(m){ return m.approved===false&&m.enteredBy!=='payroll'; };
   const sorted=recs.slice().sort(function(a,b){ return (pendingOf(b)?1:0)-(pendingOf(a)?1:0)||String(a.date+a.start).localeCompare(String(b.date+b.start)); });
-  const rowsH=sorted.map(function(m){ const r=map[ppuNormId(m.code)], s=byId[m.sid]||{}, head=ppuIsHeadCode(m.code,S), hc=parseInt(m.headcount,10)||0, pending=pendingOf(m);
+  const rowsH=sorted.map(function(m){ const r=map[ppuNormId(m.code)], s=byId[m.sid]||{}, head=ppuIsHeadCode(m.code,S), hc=grpHc(m.headcount), pending=pendingOf(m);
       const c=head?Math.round(hc*(+S.groupRate||0)*100):0; if(pending) pend++; else totC+=c;
       const act=closed?'<span class="pill good">Paid</span>'
         :pending?'<button class="btn" style="font-size:12px;padding:5px 12px;white-space:nowrap" onclick="ppuMtgApprove(\''+ppuEsc(m.__id)+'\')">✓ Approve</button>'
         :'<span class="pill good" title="Paid when this period closes">✓ Approved</span>';
-      return '<tr'+(pending?' class="flag"':'')+'><td class="l" style="white-space:nowrap">'+act+'</td>'
-        +'<td class="l" style="white-space:normal;min-width:150px"><b>'+ppuEsc(s['Clinician']||m.name||'(former staff)')+'</b><div style="font-size:12.5px">'+ppuEsc(m.group||'')+'</div>'+(m.notes?'<div class="muted" style="font-size:11.5px">'+ppuEsc(m.notes)+'</div>':'')+'</td>'
+      return '<tr'+(pending?' class="flag"':'')+'><td class="l" style="white-space:nowrap">'+act+(closed||m.status==='PAID'?'':'<div style="margin-top:5px"><button class="btn btn-secondary" style="font-size:11.5px;padding:4px 12px" onclick="ppuGrpEdit(\''+ppuEsc(m.__id)+'\')">✎ Adjust</button></div>')+'</td>'
+        +'<td class="l" style="white-space:normal;min-width:150px"><b>'+ppuEsc(s['Clinician']||m.name||'(former staff)')+'</b><div style="font-size:12.5px">'+ppuEsc(m.group||'')+'</div>'+(m.notes?'<div class="muted" style="font-size:11.5px">'+ppuEsc(m.notes)+'</div>':'')+ppuAdjHtml(m)+'</td>'
         +'<td class="l" style="white-space:nowrap">'+md(m.date)+' · '+t12(m.start)+(String(m.date)<pp.startISO?'<div><span class="pill info" style="font-size:10.5px">earlier period</span></div>':'')+'</td>'
         +'<td class="l" style="white-space:nowrap"><b>'+ppuEsc(m.code||'—')+'</b>'+(r?'<div class="muted" style="font-size:11px">cap credit '+(head||hc>0?ppuF(ppuH(hc*(S.groupClinPer!=null&&S.groupClinPer!==''?+S.groupClinPer:0.33)*grpHrsOf(m)))+' · '+grpHrsOf(m).toFixed(1)+' hrs'+' <span title="attendees × clinical hours per attendee × group hours">('+hc+' × '+(S.groupClinPer!=null&&S.groupClinPer!==''?+S.groupClinPer:0.33)+' × '+grpHrsOf(m).toFixed(1)+')</span>':ppuF(ppuH(r.clin)))+'</div>':'<div><span class="pill bad">not in workbook</span></div>')+'</td>'
         +'<td>'+(head||m.headcount!==''&&m.headcount!=null?hc:'—')+'</td>'
         +'<td class="l" style="white-space:nowrap">'+(head?'<b>'+ppuUsd(c)+'</b>':(r?ppuF(ppuH(r.ffs))+' FFS hr':'—'))+'</td>'
-        +(closed?'':'<td><button title="Remove this entry" aria-label="Remove" style="border:0;background:none;color:#9ca3af;cursor:pointer;font-size:15px" onclick="ppuMtgDel(\''+ppuEsc(m.__id)+'\')">✕</button></td>')+'</tr>'; }).join('');
+        +(closed?'':'<td style="white-space:nowrap"><button title="Remove this entry" aria-label="Remove" style="border:0;background:none;color:#9ca3af;cursor:pointer;font-size:15px" onclick="ppuMtgDel(\''+ppuEsc(m.__id)+'\')">✕</button></td>')+'</tr>'; }).join('');
   const rowsL=legacy.map(function(g){ const r=map[ppuNormId(g.code)], s=byId[g.sid]||{};
       return '<tr><td class="l"><span class="pill grey">older entry</span></td><td class="l"><b>'+ppuEsc(s['Clinician']||'(former staff)')+'</b>'+(g.notes?'<div class="muted" style="font-size:11.5px">'+ppuEsc(g.notes)+'</div>':'')+'</td><td class="l" style="white-space:nowrap">'+md(g.date)+' · '+t12(g.start)+'</td><td class="l"><b>'+ppuEsc(g.code)+'</b></td><td>'+(g.clients||'—')+'</td><td class="l">'+(r?ppuF(ppuH(r.ffs))+' FFS hr':'—')+'</td>'
         +(closed?'':'<td><button title="Remove" aria-label="Remove" style="border:0;background:none;color:#9ca3af;cursor:pointer;font-size:15px" onclick="ppuGroupDel(\''+ppuEsc(g.id)+'\')">✕</button></td>')+'</tr>'; }).join('');
@@ -24119,10 +24247,10 @@ function ppuMtgFormHtml(closed){
   const ppl=(STAFF||[]).filter(function(s){ return normStatus(s['Employee Status'])!=='Terminated'; }).sort(function(a,b){ return String(a['Clinician']||'').localeCompare(String(b['Clinician']||'')); });
   const f='font:inherit;font-size:13px;padding:7px 9px;border:1px solid #d1d5db;border-radius:6px;background:#fff';
   const types=(CONFIG.meetingTypes||[]);
-  return '<div class="ppu-card"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start"><div><b style="font-size:14.5px">Add meeting &amp; admin time</b>'
+  return '<div class="ppu-card"'+(ED?' style="border:2px solid #F2A54B"':'')+'><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start"><div><b style="font-size:14.5px">'+(ED?'Adjust meeting &amp; admin time':'Add meeting &amp; admin time')+'</b>'
     +(ED?'<div style="font-size:12.5px;color:#b45309;font-weight:700;margin-top:2px">Editing '+ppuEsc(ED.name||'')+'’s entry from '+usDate(ED.date)+'</div>':'')
-    +'<div class="muted" style="font-size:12.5px;max-width:760px;margin-top:2px">'+(mtgSelfOpen()?'Everything staff log on Meeting and Admin Time lands in the list below for you to review — approve, edit or remove it, and add anything missing here.'
-      :'Staff can’t enter their own time until <b>'+mtgSelfOpensLabel()+'</b> — until then, payroll enters it here. After that, their entries fill this tab in automatically.')+'</div></div></div>'
+    +(ED?'':'<div class="muted" style="font-size:12.5px;max-width:760px;margin-top:2px">'+(mtgSelfOpen()?'Everything staff log on Meeting and Admin Time lands in the list below for you to review — approve, edit or remove it, and add anything missing here.'
+      :'Staff can’t enter their own time until <b>'+mtgSelfOpensLabel()+'</b> — until then, payroll enters it here. After that, their entries fill this tab in automatically.')+'</div>')+'</div></div>'
     +'<div class="ppu-gform">'
     +'<label>Employee<select id="pm-sid" style="'+f+';min-width:200px"><option value="">Choose…</option>'+ppl.map(function(s){ return '<option value="'+ppuEsc(s._id)+'"'+(L.sid===s._id?' selected':'')+'>'+ppuEsc(s['Clinician']||s._id)+'</option>'; }).join('')+'</select></label>'
     +'<label>Meeting / admin work<select id="pm-type" style="'+f+';max-width:280px">'+types.map(function(t){ return '<option value="'+ppuEsc(t.label)+'"'+(L.type===t.label?' selected':'')+'>'+ppuEsc(t.label)+(t.rate===25?' — $25/hr':t.rate==='FFS'?' — FFS rate':t.rate==='interim'?' — 1.25× FFS':'')+'</option>'; }).join('')+'</select></label>'
@@ -24131,6 +24259,7 @@ function ppuMtgFormHtml(closed){
     +'<label>Start<input id="pm-start" type="time" value="'+(L.start||'12:00')+'" style="'+f+'"></label>'
     +'<label>End<input id="pm-end" type="time" value="'+(L.end||'13:00')+'" style="'+f+'"></label>'
     +'<label style="flex:1;min-width:160px">Notes<input id="pm-notes" style="'+f+';width:100%" placeholder="Optional" value="'+ppuEsc(ED?ED.notes||'':'')+'"></label>'
+    +(ED?'<label style="flex-basis:100%">Reason for the adjustment <b style="color:#b91c1c">*</b> <span class="muted" style="font-weight:500">— saved with the entry and shown to the employee</span><input id="pm-why" maxlength="300" style="'+f+';width:100%" placeholder="e.g. Meeting ended at 1:30, not 2:30"></label>'+(ppuAdjHtml(ED)?'<div style="flex-basis:100%">'+ppuAdjHtml(ED)+'</div>':''):'')
     +'<button class="btn" style="align-self:flex-end" onclick="ppuMtgAdd()">'+(ED?'Save changes':'+ Add time')+'</button>'+(ED?'<button class="btn btn-secondary" style="align-self:flex-end" onclick="PPU.mEdit=null;renderPPU()">Cancel</button>':'')+'</div></div>';
 }
 async function ppuMtgAdd(){
@@ -24148,10 +24277,13 @@ async function ppuMtgAdd(){
       rate:mtgRateFor(type),status:'UNPAID',payDate:'',payMethod:'',createdAt:new Date().toISOString(),enteredBy:'payroll',enteredByName:ppuWho()};
     const ED=PPU.mEdit;
     if(ED&&ED.__id){
-      const patch={sid:sid,name:rec.name,type:type,date:date,start:st,end:en,mins:mins,pp:rec.pp,notes:rec.notes,group:rec.group,rate:rec.rate,approved:true,editedBy:ppuWho(),editedAt:ppuNow()};
+      const why=g('pm-why'); if(!why){ showToast('⚠ Add a reason for the adjustment'); const w=document.getElementById('pm-why'); if(w) w.focus(); return; }
+      const chg=ppuAdjDiff({employee:ED.name||'',type:ED.type||'',date:String(ED.date||'').slice(0,10),time:(ED.start||'')+'–'+(ED.end||''),group:ED.group||'',notes:ED.notes||''},{employee:rec.name,type:type,date:date,time:st+'–'+en,group:rec.group,notes:rec.notes},{employee:'employee',type:'type',date:'date',time:'time',group:'group',notes:'notes'});
+      const patch=Object.assign({sid:sid,name:rec.name,type:type,date:date,start:st,end:en,mins:mins,pp:rec.pp,notes:rec.notes,group:rec.group,rate:rec.rate,approved:true,editedBy:ppuWho(),editedAt:ppuNow()},ppuAdjPatch(ED,why,chg));
       if(!(await window.mtgStore.update(ED.__id,patch))){ showToast('⚠ Could not save — try again'); return; }
+      await ppuAdjAudit(ED.__id,why,chg);
       PPU.mEdit=null; try{ PPU.meetings=(await window.mtgStore.all())||PPU.meetings; MTG_ALL=null; MTG_MINE=null; MTG_BYSID={}; }catch(e){}
-      showToast('✓ Entry updated'); renderPPU(); return;
+      showToast('✓ Entry adjusted'+(chg?' — '+chg:'')); renderPPU(); return;
     }
     const id=window.mtgStore?await window.mtgStore.add(rec):null; if(!id){ showToast('⚠ Could not save — try again'); return; }
     PPU.mLast={sid:sid,type:type,date:date,start:st,end:en,group:grp};
@@ -24629,11 +24761,11 @@ function ppuMtgMasterHtml(R,pp,closed){
   if(!rows.length) return h+'<div class="ppu-card muted">No Meeting and Admin Time entries for this pay period.</div>';
   h+='<div class="ppu-tw"><table><thead><tr><th class="l stk">Employee</th><th class="l">Date</th><th class="l">Time</th><th class="l">Meeting / admin work</th><th>Hours</th><th class="l">Paid as</th><th>$</th><th class="l">Status</th><th class="l">Entered by</th>'+(closed?'':'<th></th>')+'</tr></thead><tbody>'
     +rows.map(function(m){ return '<tr'+(m.kind==='none'?' class="flag"':'')+'><td class="l stk"><b>'+ppuEsc(m.emp)+'</b></td><td class="l">'+usDate(m.date)+(m.early?' <span class="pill info">earlier period</span>':'')+'</td><td class="l">'+ppuEsc(m.start)+(m.end?'–'+ppuEsc(m.end):'')+'</td>'
-      +'<td class="l" style="white-space:normal;min-width:240px">'+ppuEsc(m.type)+(m.group?' <span class="pill grey">'+ppuEsc(m.group)+'</span>':'')+(m.notes?'<div class="muted" style="font-size:11.5px">'+ppuEsc(m.notes)+'</div>':'')+'</td><td>'+h2(m.mins)+'</td>'
+      +'<td class="l" style="white-space:normal;min-width:240px">'+ppuEsc(m.type)+(m.group?' <span class="pill grey">'+ppuEsc(m.group)+'</span>':'')+(m.notes?'<div class="muted" style="font-size:11.5px">'+ppuEsc(m.notes)+'</div>':'')+(m.id?ppuAdjHtml(ppuRecOf(m.id)):'')+'</td><td>'+h2(m.mins)+'</td>'
       +'<td class="l">'+(m.kind==='flat'?'$25/hr':m.kind==='ffs'?'FFS rate (hours)':m.kind==='interim'?'1.25× FFS rate (hours)':m.kind==='pending'?'<span class="pill warn">awaiting approval</span>'+(closed||!m.id?'':' <button class="btn" style="font-size:11px;padding:3px 8px" onclick="ppuMtgApprove(\''+ppuEsc(m.id)+'\')">Approve</button>'):'<span class="pill warn">needs a rate</span>')+'</td><td>'+(m.kind==='flat'?ppuUsd(Math.round(m.mins*2500/60)):'')+'</td>'
       +'<td class="l">'+(closed?(m.kind==='none'?'<span class="pill warn">not paid</span>':'<span class="pill good">Paid · '+pp.short+'</span>'):(m.kind==='none'?'<span class="pill warn">won’t be paid</span>':'<span class="pill grey">paid on close</span>'))+'</td>'
-      +'<td class="l">'+(m.src==='payroll'?'<span class="pill info">Payroll</span>':'<span class="pill grey">Staff</span>')+'</td>'+(closed?'':'<td style="white-space:nowrap">'+(m.id?'<button class="btn btn-secondary" style="font-size:11px;padding:3px 8px" onclick="ppuMtgEdit(\''+ppuEsc(m.id)+'\')">Edit</button> <button class="btn btn-secondary" style="font-size:11px;padding:3px 8px" onclick="ppuMtgDel(\''+ppuEsc(m.id)+'\')">Remove</button>':'')+'</td>')+'</tr>'; }).join('')
-    +'</tbody></table></div><div class="muted" style="font-size:12px;margin-top:6px">Edit fixes a wrong date, type or hours; Remove deletes the entry (the employee sees the change on their page). Meetings paid at FFS stay unpaid until you Approve them.</div>';
+      +'<td class="l">'+(m.src==='payroll'?'<span class="pill info">Payroll</span>':'<span class="pill grey">Staff</span>')+'</td>'+(closed?'':'<td style="white-space:nowrap">'+(m.id?'<button class="btn btn-secondary" style="font-size:11px;padding:3px 8px" onclick="ppuMtgEdit(\''+ppuEsc(m.id)+'\')">Adjust</button> <button class="btn btn-secondary" style="font-size:11px;padding:3px 8px" onclick="ppuMtgDel(\''+ppuEsc(m.id)+'\')">Remove</button>':'')+'</td>')+'</tr>'; }).join('')
+    +'</tbody></table></div><div class="muted" style="font-size:12px;margin-top:6px">Adjust fixes a wrong date, type or hours and asks for a reason, which is kept with the entry; Remove deletes it. The employee sees the change and the reason on their page. Meetings paid at FFS stay unpaid until you Approve them.</div>';
   return h;
 }
 function ppuMtgCsv(){
@@ -27837,6 +27969,12 @@ window.privDocsStore = {
   list: async (sid) => { try { const snap = await getDocs(query(collection(db, 'privateDocs'), where('sid', '==', sid))); const out = []; snap.forEach(d => out.push({ __id: d.id, ...d.data() })); return out; } catch (e) { console.warn(e); return null; } },
   add: async (rec) => { try { const ref = doc(collection(db, 'privateDocs')); await setDoc(ref, rec); return ref.id; } catch (e) { console.error(e); return null; } },
   remove: async (id) => { try { await deleteDoc(doc(db, 'privateDocs', id)); return true; } catch (e) { return false; } }
+};
+window.alertClearStore = {
+  // alertClears/{staffId}: practice notifications this person has cleared {sid, ids:{key:ISO}, at} (c162)
+  mine: async (sid) => { try { const s = await getDoc(doc(db, 'alertClears', sid)); return s.exists() ? s.data() : null; } catch (e) { console.warn(e); return null; } },
+  set: async (sid, rec) => { try { await setDoc(doc(db, 'alertClears', sid), rec); return true; } catch (e) { console.warn(e); return false; } },
+  all: async () => { try { const snap = await getDocs(collection(db, 'alertClears')); const out = []; snap.forEach(d => out.push({ __id: d.id, ...d.data() })); return out; } catch (e) { console.warn(e); return null; } }
 };
 window.newsReadStore = {
   // newsReads/{staffId}: which announcements this person has marked read {sid, ids:{postId:ISO}, at}

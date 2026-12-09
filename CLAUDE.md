@@ -1818,3 +1818,26 @@ for it (Valant rows, manual groups, or meeting time), so these tabs work before 
 - State `ITF={m,age,dd,q,open,all}`; `itfCheck(r)` applies every picked criterion (AND): insurance (Insurance Panel via `itxStOk`, plus Participating-any / Incident-to groups), client age, therapy type, format, location, therapist gender (Employee File Gender), credential, Valant conditions, modalities, specialties/populations, diagnoses, ages & client types, identities, openings (day / time of day / format / location, incl. extra sites).
 - Defaults to therapists taking new clients; checkbox includes the rest. Row: avatar, credential·gender·team, spots, accepted plans, openings, Clinical profile button (`ipOpenFor`).
 - Outside-click closes `ITF.dd` dropdowns along with `ITX.dd`.
+
+## c160 — Decimal group attendees + payroll adjustments with reasons
+- **Decimal attendees:** the staff "Clients who attended" box was stripping anything that wasn't a digit, so 1.5 turned into 15 or 1. It's now a decimal text input (2 decimals max; a comma is read as a decimal point), and the +/− buttons keep the decimals. `grpHc(v,strict)` replaces every `parseInt(headcount)`: staff save, payroll calc (`grpRecs`), Groups tab, manual payroll adjustment (`padj-hc`). Pay = attendees × groupRate (1.5 × $17 = $25.50); capacity = attendees × groupClinPer × hours.
+- **Payroll → Group sessions:** each unpaid row has "✎ Adjust", which opens the `ppuGrpEdit` dialog (group name, code, date, start, length, attendees). A **reason is required**.
+- **Payroll → Meeting & Admin Time:** fixed a broken Edit. `ppuMtgFormHtml` was never rendered, so Edit did nothing; it now renders while `PPU.mEdit` is set, labelled "Adjust", and also needs a reason (`#pm-why`).
+- **What is stored:** each adjustment saves `adjLog[{at,by,note,chg}]` (last 20) plus `adjNote/adjustedBy/adjustedAt` on the meetings doc, and writes `time.adjust` to the pay-period audit. `chg` is an automatic diff (e.g. "attended 4 → 1.5").
+- **Where it shows:** `ppuAdjHtml` displays the adjustment on the payroll rows; the staff Meeting & Admin Time list shows "✎ Adjusted by payroll · date: reason". If staff re-edit the entry, `adjLog` is kept.
+- **Tests:** flows.js has 2 new flows (group adjust, admin adjust) and the group-log flow now enters "1,5". 15 flows pass.
+
+## c161 — Emergency & Safety: CTM + leadership emergency cells
+- **Where it shows:** the Emergency numbers box on the Emergency & Safety page (`safetyNumbersHtml`), per selected site, now lists the site's **Clinical Team Manager(s)** (`safetyCtms`, matched on Title/Service Types: "clinical team manager" or "CTM"), then **Leadership** for everyone (`SAFETY.doc.leaders` = staff ids in `app_safety_doc`).
+- **Choosing leadership:** page editors (`safetyCanEdit`) click "Choose" to pick the leaders; `safetyLeadTog` saves the list. `safetySave` keeps `leaders` when it saves the page text.
+- **Where the numbers come from:** a new Employee File field, **'Emergency Cell'** (Contact section, admin editor). It lives on the public staff record and is shown to all staff. It is deliberately separate from the private 'Alternate Phone' (staffPrivate), which is never shown here. If a person has no number, editors see "No emergency cell — add it on their Employee File"; everyone else sees "Cell not listed yet".
+- **Rules:** no rules change, because admins write staff docs. `selfStaffOK` does not include 'Emergency Cell' (staff can't set it themselves).
+- **Not in scope:** the clinical supervisor line was dropped per Michael. Leaders and numbers are never hard-coded; they are set in the app.
+- **Preview:** a preview-only script sets fictional cells and leaders.
+
+## c162 — Practice notifications can be cleared per person
+- **What changed:** practice-wide notifications and reminders (Homebase Management → Notifications, `app_practice_alerts`) used to show until their end date with no way to clear them. Each one now has **Done ✓** in Needs your attention (`palDone`).
+- **Storage:** clears are saved in `alertClears/{staffId}` = {sid, ids:{key:ISO}, at} through `alertClearStore`. Entries older than 400 days are pruned on each save. New rules: each person reads and writes only their own doc; admins and pnot ≥ 1 can read all.
+- **Reminders:** `palKey(a)` = notification id, or `id@occurrence-date` for a repeating reminder (`palOccur`). A cleared reminder comes back the next time it repeats.
+- **Admin view:** the Notifications list shows "✓ N of M marked done" for active items (`palDoneCount` over the audience).
+- **Individual alerts:** these (staffAlerts) already had Done ✓ — unchanged.

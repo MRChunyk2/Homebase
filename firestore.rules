@@ -502,6 +502,14 @@ service cloud.firestore {
     function capLead(sid) { return isAdmin() || pvFor('cap', 1, sid) || isOldSupervisor(); }
     // Announcements read marks (Nov 30 2026): one doc per person, newsReads/{staffId} = {sid, ids:{postId:ISO}, at}.
     // Each person reads/writes only their own; News & announcements Manage (and Admins) read everyone's for read counts.
+    // Practice notifications each person has cleared (c162): alertClears/{staffId} = {sid, ids:{key:ISO}, at}.
+    // Own doc only; admins and Practice-notification managers read all (for "N of M done").
+    match /alertClears/{sid} {
+      allow read: if isAdmin() || pvLv('pnot') >= 1 || (isDomain() && sid == myStaffId());
+      allow create, update: if isDomain() && sid == myStaffId() && request.resource.data.sid == myStaffId()
+        && request.resource.data.keys().hasOnly(['sid', 'ids', 'at']) && request.resource.data.ids is map
+        && request.resource.data.ids.size() <= 600;
+    }
     match /newsReads/{sid} {
       allow read: if isAdmin() || pvLv('news') >= 2 || (isDomain() && sid == myStaffId());
       allow create, update: if isDomain() && sid == myStaffId() && request.resource.data.sid == myStaffId()
