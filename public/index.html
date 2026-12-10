@@ -902,6 +902,7 @@ h1,h2,h3,.page-title,.nav-sec-label,.hs-h,.ip-name{font-family:var(--font-head)}
          the current role (applyRoleVisibility). Page access = canSeePage(). -->
     <div class="nav-sec"><div class="nav-sec-label">My Homebase</div>
       <button class="nav-item" id="nav-home" data-page="home" onclick="showPage('home',this)"><span class="nav-icon">🏠</span>My Homebase</button>
+      <button class="nav-item" id="nav-notifications" data-page="notifications" onclick="showPage('notifications',this)"><span class="nav-icon">🔔</span>Notifications &amp; Alerts<span class="nav-badge" id="nf-badge" style="display:none;background:#F2A54B;color:#3b2300;font-weight:800"></span></button>
       <button class="nav-item" id="nav-clin-leadership" data-page="clin-leadership" onclick="showPage('clin-leadership',this)"><span class="nav-icon">👥</span>My Team</button>
       <button class="nav-item" id="nav-org" data-page="org" onclick="showPage('org',this)"><span class="nav-icon">🌳</span>Org Chart</button>
       <button class="nav-item" id="nav-intake-profile" data-page="intake-profile" onclick="showPage('intake-profile',this)"><span class="nav-icon">🗂</span>Clinical Profile for Intake</button>
@@ -1208,6 +1209,14 @@ h1,h2,h3,.page-title,.nav-sec-label,.hs-h,.ip-name{font-family:var(--font-head)}
   <!-- PLACEHOLDER PAGES -->
   <div class="page" id="page-home" style="overflow-y:auto;background:#e9edf4">
     <div id="home-content"></div>
+  </div>
+  <div class="page" id="page-notifications" style="overflow-y:auto;background:#f9fafb">
+    <div style="background:linear-gradient(135deg,#122b67 0%,#2a4a8f 100%);padding:20px 28px;position:sticky;top:0;z-index:10">
+      <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.12em;color:rgba(255,255,255,.5);margin-bottom:4px">My Homebase</div>
+      <div style="font-size:26px;font-weight:800;color:#fff;letter-spacing:-.01em">🔔 Notifications &amp; Alerts</div>
+      <div style="font-size:13px;color:rgba(255,255,255,.6);margin-top:3px">Everything that needs you — caseload, intake and general</div>
+    </div>
+    <div style="max-width:920px;margin:0 auto;padding:20px" id="nf-body"></div>
   </div>
   <div class="page" id="page-announcements" style="overflow-y:auto;background:#f9fafb">
     <div style="background:linear-gradient(135deg,#122b67 0%,#2a4a8f 100%);padding:20px 28px;position:sticky;top:0;z-index:10">
@@ -14126,6 +14135,7 @@ function canSeePage(pageId){
   if(pageId==='traffic') return trafficCan();   // Dec 3: Intake Traffic Control — Intake / SLT / Super Admins (vpp or full Client Intake view)   // placeholder: Super Admins only until finalized
   if((pageId==='reviews'||pageId==='reviews-hr') && HB_REVIEWS_HIDDEN) return false;   // hidden for now (Nov 2026)
   if(pageId==='home') return true;
+  if(pageId==='notifications') return true;   // c163: everyone has their own notifications
   try{ if(pvOn()) return pvPage(pageId); }catch(e){ return false; }
   // Custom role (Roles & Permissions → Custom roles): its page list decides. My Employee File
   // lives on the roster page, so that page always opens (the Roster nav item follows the list).
@@ -17290,6 +17300,7 @@ const PAGE_META={
   'org':{title:'Org Chart',sub:'Who’s on every team and how Advance Psychotherapy is organized'},
   'safety':{title:'Emergency & Safety',sub:'Emergency numbers, panic buttons, the Office Safety Policy and the crisis guide'},
   'announcements':{title:'Announcements',sub:'Good News Mondays and practice-wide updates'},
+  'notifications':{title:'Notifications & Alerts',sub:'Everything that needs you — caseload, intake and general'},
   'my-ceus':{title:'My CEUs',sub:'Continuing education certificates'},
   'ceu-upload':{title:'Bulk Record Upload',sub:'Import HR documents and CEU certificates into Employee Files'},
   'offices':{title:'Office Bookings',sub:'Who is in which office at each site — and where you can book in-person space'},
@@ -17444,6 +17455,7 @@ function hbGoBack(){
     if(hbCurrentPage()!==t){ HB_BACK.push(t); HB_BACK_TO=null; hbBackPaint(hbCurrentPage()); } }catch(e){ console.error(e); }
 }
 function showPage(id,btn,_fromHistory){
+  try{ if(id!=='notifications'&&typeof nfReturn==='function') nfReturn(); }catch(e){}
   try{ if(id!=='paysnap'&&typeof PSNAP!=='undefined') PSNAP.fromCap=null; capPPAskClose(); }catch(e){}
   if(id==='coderules'){ try{ HBM.sec='payset'; }catch(e){} id='admin'; btn=document.getElementById('nav-admin'); }
   if(id==='ceu-upload'){ try{ HBM.sec='bulk'; }catch(e){} id='admin'; btn=document.getElementById('nav-admin'); }   // Bulk Record Upload lives in Homebase Control Panel   // Payroll Settings lives in Homebase Control Panel now
@@ -17526,6 +17538,7 @@ function showPage(id,btn,_fromHistory){
   if(id==='org'){ try{ orgRender(); }catch(e){ console.error(e); } }
   if(id==='home'){renderHome();if(typeof loadHomePanelAvail==='function')loadHomePanelAvail();if(typeof loadHomeReviews==='function')loadHomeReviews();if(typeof loadHomeIpAlert==='function')loadHomeIpAlert();if(typeof loadHomeProspAlert==='function')loadHomeProspAlert();if(typeof loadHomeSignAlert==='function')loadHomeSignAlert();return;}
   if(id==='announcements'){renderAnnouncements();return;}
+  if(id==='notifications'){renderNotifications();return;}
   if(id==='site-info'){renderSiteInfo();return;}
   if(id==='supplies'){renderSupplies();return;}
   if(id==='team-dashboard'){renderTeamDashboard();return;}
@@ -18168,6 +18181,7 @@ let homeQuoteIdx = Math.floor(Math.random()*QUOTES.length);
 function renderHome() {
   const container = document.getElementById('home-content');
   if(!container) return;
+  try{ nfReturn(); }catch(e){}
 
   const today = new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'});
   clearInterval(window._quoteTimer);
@@ -18208,7 +18222,7 @@ function renderHome() {
         homeTeamSiteHtml() +
         '<div class="hm-col">' +
         '<section class="hs-card hs-alerts" style="--acc:#122B67" aria-labelledby="hs-alerts-h">' +
-          '<div class="hs-h" id="hs-alerts-h"><span class="hs-ic">🔔</span> Needs your attention</div>' +
+          '<div class="hs-h" id="hs-alerts-h"><span class="hs-ic">🔔</span> Needs your attention<button class="hs-link" style="order:9" onclick="showPage(\'notifications\',document.getElementById(\'nav-notifications\'))">See all →</button></div>' +
           '<div id="home-alertlist">' +
             '<div id="home-prospalert"></div>' +
             '<div id="home-adminalerts"></div>' +
@@ -18254,6 +18268,7 @@ function renderHome() {
   try{ homeLoadPracticeAlerts(); }catch(e){}
   try{ homeLoadRsvpAlerts(); }catch(e){}
   try{ homeLoadNews(); }catch(e){}
+  try{ nfAfterHome(); }catch(e){}
 }
 // ══════════════════════════════════════════════
 //  OFFICE BOOKINGS (My Homebase → Office Bookings)
@@ -19995,7 +20010,7 @@ async function homeLoadPracticeAlerts(){
     const rank={critical:0,important:1,info:2}; items.sort(function(a,b){ return rank[a.level]-rank[b.level]; });
     if(!document.getElementById('home-practicealerts')) return;
     el.innerHTML=items.map(function(a){ const L=saLevel(a.level);
-      return '<div class="hs-alert '+L[2]+(a.level==='critical'?' crit':'')+'" data-crit="'+(a.level==='critical'?1:0)+'"><span class="hs-aic" aria-hidden="true">📣</span>'
+      return '<div class="hs-alert '+L[2]+(a.level==='critical'?' crit':'')+'" data-cat="'+nfCatOf({cat:a.cat||'general'})+'" data-crit="'+(a.level==='critical'?1:0)+'"><span class="hs-aic" aria-hidden="true">📣</span>'
         +'<div class="hs-atx"><div class="t">'+(a.level==='critical'?'<span class="hs-crit">Critical</span> ':a.level==='important'?'<span class="hs-imp">Important</span> ':'')+hesc(a.title)+'</div>'
         +'<div class="hs-when">'+(hbmRepOn(a)?'🔁 Reminder':'Notification')+(a.aud&&a.aud.type!=='all'?' · '+hesc(hbmAudText(a.aud)):'')+(a.end&&!hbmRepOn(a)?' · until '+usDate(a.end):'')+'</div>'
         +(a.msg?'<div class="s">'+hesc(a.msg)+'</div>':'')+'</div><div class="sa-acts">'+(a.link?'<a class="hs-abtn ghost" href="'+hesc(a.link)+'" target="_blank" rel="noopener" style="text-decoration:none">Open ↗</a>':'')+(me?'<button class="hs-abtn" title="Clear it from your list once it’s done" onclick="palDone(\''+hesc(a.id)+'\')">Done ✓</button>':'')+'</div></div>'; }).join('');
@@ -20280,7 +20295,7 @@ async function hbmRenderAlerts(el){
   const list=items.slice().sort(function(a,b){ return order[hbmStatus(a)]-order[hbmStatus(b)]||String(b.start||'').localeCompare(String(a.start||'')); });
   let h='<div class="hbm-head"><div><b>Notifications</b><div class="hbm-sub">Show at the top of <b>Needs your attention</b> for everyone they’re aimed at, from the start date until the end date. Critical ones are red and pinned. Each person clicks <b>Done ✓</b> to clear it from their own list. <b>Reminders</b> repeat on a schedule (weekly, monthly…) and come back each time they come round, even if cleared last time.</div></div><div style="display:flex;gap:8px"><button class="btn btn-secondary" onclick="hbmAlertEdit(null,1)">🔁 New reminder</button><button class="btn btn-primary" onclick="hbmAlertEdit()">+ New notification</button></div></div>';
   h+=list.length?'<div class="hbm-list">'+list.map(function(a){ const st=hbmStatus(a), L=saLevel(a.level);
-    return '<div class="hbm-row '+st+'"><span class="sa-tag '+L[2]+'">'+L[1]+'</span><div class="hbm-main"><div class="hbm-t">'+hesc(a.title)+'</div>'
+    return '<div class="hbm-row '+st+'"><span class="sa-tag '+L[2]+'">'+L[1]+'</span><div class="hbm-main"><div class="hbm-t"><span class="nf-cat" style="display:inline-block;font-size:10.5px;font-weight:800;border-radius:6px;padding:2px 7px;background:#eef1f8;color:#122B67;margin-right:6px">'+nfCatLabel(a.cat||'general')+'</span>'+hesc(a.title)+'</div>'
       +'<div class="hbm-m">'+hesc(hbmAudText(a.aud))+' ('+hbmAudCount(a.aud)+' people) · '+(a.start?usDate(a.start):'now')+' → '+(a.end?usDate(a.end):'no end date')+'</div>'
       +(hbmRepOn(a)?'<div class="hbm-rep">🔁 '+hesc(hbmRepText(a))+(st!=='ended'&&hbmRepNext(a)?' · next '+usDate(hbmRepNext(a)):'')+'</div>':'')
       +(a.msg?'<div class="hbm-d">'+hesc(a.msg)+'</div>':'')+(function(){ if(st!=='active') return ''; const c=palDoneCount(a); return c&&c.total?'<div class="hbm-m" style="color:#0b6b48;font-weight:700">✓ '+c.done+' of '+c.total+' marked done'+(hbmRepOn(a)?' this time round':'')+'</div>':''; })()+'</div><span class="hbm-st '+st+'">'+({active:'Showing',between:'Repeating',scheduled:'Scheduled',ended:'Ended'})[st]+'</span>'
@@ -20306,6 +20321,7 @@ function hbmAlertEdit(id,asRem){
   hbmModal(a?'Edit notification':'New notification','<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">'
     +hbmL('Title *','<input id="pa-title" style="'+HBM_F+'" value="'+hesc(v.title)+'" placeholder="e.g. Office closed Friday for maintenance">',true)
     +hbmL('Details (optional)','<textarea id="pa-msg" rows="3" style="'+HBM_F+';resize:vertical">'+hesc(v.msg||'')+'</textarea>',true)
+    +hbmL('Category',nfCatSelect('pa-cat',v.cat||'general'))
     +hbmL('Level','<select id="pa-level" style="'+HBM_F+'">'+SA_LEVELS.map(function(x){ return '<option value="'+x[0]+'"'+(v.level===x[0]?' selected':'')+'>'+x[1]+'</option>'; }).join('')+'</select>')
     +hbmL('Link (optional)','<input id="pa-link" style="'+HBM_F+'" value="'+hesc(v.link||'')+'" placeholder="https://…">')
     +hbmL(hbmRepOn(v)?'Starts':'Show from','<input id="pa-start" type="date" style="'+HBM_F+'" value="'+hesc(v.start||'')+'">')
@@ -20368,7 +20384,7 @@ async function hbmAlertSave(id){
     const g=function(k){ return String((document.getElementById(k)||{}).value||'').trim(); };
     const type=(document.querySelector('input[name=pa-aud]:checked')||{}).value||'all';
     const vals=function(n){ return Array.prototype.map.call(document.querySelectorAll('input[name='+n+']:checked'),function(x){ return x.value; }); };
-    const a={title:g('pa-title'),msg:g('pa-msg'),level:g('pa-level')||'important',link:g('pa-link'),start:g('pa-start')||hbmToday(),end:g('pa-end'),aud:hbmAudRead(),rep:hbmRepRead()};
+    const a={title:g('pa-title'),msg:g('pa-msg'),cat:g('pa-cat')||'general',level:g('pa-level')||'important',link:g('pa-link'),start:g('pa-start')||hbmToday(),end:g('pa-end'),aud:hbmAudRead(),rep:hbmRepRead()};
     if(!a.title){ showToast('⚠ Give the notification a title'); return; }
     if(a.end&&a.end<a.start){ showToast('⚠ The end date is before the start date'); return; }
     if(a.aud.type==='pick'&&!['teams','roles','titles','groups','people'].some(function(k){ return (a.aud[k]||[]).length; })){ showToast('⚠ Pick at least one team, role or person'); return; }
@@ -20550,7 +20566,7 @@ var SA_BILL_REASONS=['Insurance issue','Authorization needed','Coverage ended / 
 function saRealm(k){ return SA_REALMS.find(function(x){ return x[0]===k; })||null; }
 function saRealmTag(a){ const R=saRealm(a&&a.realm); return R?'<span class="sa-realm">'+R[2]+' '+hesc(R[1])+'</span>':''; }
 function saClientLine(a){ if(!a||!a.client) return ''; return '<span class="sa-client">Client '+hesc(a.client)+(a.reason?' · '+hesc(a.reason):'')+'</span>'+(a.hardStop?' <span class="sa-stop">⛔ Hard stop — no sessions until billing clears it</span>':''); }
-function saRealmChange(){ try{ const r=(document.getElementById('sa-realm')||{}).value, b=document.getElementById('sa-billing'); if(b) b.style.display=r==='billing'?'grid':'none'; }catch(e){} }
+function saRealmChange(){ try{ const r=(document.getElementById('sa-realm')||{}).value, b=document.getElementById('sa-billing'); if(b) b.style.display=r==='billing'?'grid':'none'; const c=document.getElementById('sa-cat'); if(c) c.value=nfCatOf({realm:r}); }catch(e){} }
 function saStopChange(){ try{ const on=!!(document.getElementById('sa-stop')||{}).checked, l=document.getElementById('sa-level'); if(on&&l) l.value='critical'; }catch(e){} }
 function saLevel(k){ return SA_LEVELS.find(function(x){ return x[0]===k; })||SA_LEVELS[2]; }
 async function homeLoadStaffAlerts(){
@@ -20580,7 +20596,7 @@ async function saOpen(sid){
     +'<p style="margin:0 0 12px;color:#6b7280;font-size:12.5px">It appears at the top of their <b>Needs your attention</b> on My Homebase until they mark it done. Critical ones are pinned and shown in red.</p>'
     +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">'
     +'<label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:#4b5563">Realm *<select id="sa-realm" style="'+f+'" onchange="saRealmChange()"><option value="">Choose…</option>'+SA_REALMS.map(function(x){ return '<option value="'+x[0]+'">'+x[2]+' '+x[1]+'</option>'; }).join('')+'</select></label>'
-    +'<div></div>'
+    +'<label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:#4b5563">Category'+nfCatSelect('sa-cat','general')+'</label>'
     +'<div id="sa-billing" style="grid-column:1/-1;display:none;grid-template-columns:1fr 1fr;gap:10px;background:#fff8eb;border:1px solid #f3e1bf;border-radius:10px;padding:10px 12px">'
       +'<div style="grid-column:1/-1;font-size:12px;color:#92400e"><b>Client codes only.</b> Use the Valant client code — never a client’s name, date of birth, insurance ID or other details.</div>'
       +'<label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:#4b5563">Valant client code<input id="sa-client" maxlength="16" style="'+f+';text-transform:uppercase" placeholder="e.g. AB1234"></label>'
@@ -20612,7 +20628,7 @@ async function saIssue(sid){
     if(realm==='billing'){ client=String((document.getElementById('sa-client')||{}).value||'').trim().toUpperCase();
       if(client&&(/\s/.test(client)||!/\d/.test(client)||!/^[A-Z0-9][A-Z0-9_-]{1,15}$/.test(client))){ showToast('⚠ That doesn’t look like a Valant client code — enter the code only (no spaces, includes numbers), never a name'); return; }
       reason=client?((document.getElementById('sa-reason')||{}).value||''):''; hardStop=!!(client&&(document.getElementById('sa-stop')||{}).checked); }
-    const rec={sid:sid,realm:realm,client:client,reason:reason,hardStop:hardStop,title:t,msg:String((document.getElementById('sa-msg')||{}).value||'').trim(),level:hardStop?'critical':((document.getElementById('sa-level')||{}).value||'important'),
+    const rec={sid:sid,cat:(document.getElementById('sa-cat')||{}).value||nfCatOf({realm:realm}),realm:realm,client:client,reason:reason,hardStop:hardStop,title:t,msg:String((document.getElementById('sa-msg')||{}).value||'').trim(),level:hardStop?'critical':((document.getElementById('sa-level')||{}).value||'important'),
       due:(document.getElementById('sa-due')||{}).value||'',issuedBy:(typeof libWhoAmI==='function'?libWhoAmI():'')||'',issuedBySid:saMySid(),issuedAt:new Date().toISOString(),status:'open'};
     const id=await alertStore.add(rec); if(!id){ showToast('⚠ Could not send the notification — check your access'); return; }
     ['sa-title','sa-msg','sa-due','sa-client'].forEach(function(k){ const e=document.getElementById(k); if(e) e.value=''; }); try{ document.getElementById('sa-stop').checked=false; }catch(e){}
@@ -20620,6 +20636,113 @@ async function saIssue(sid){
   }catch(e){ console.error(e); showToast('⚠ Could not send the notification'); }
 }
 async function saRemove(id,sid){ if(!confirm('Remove this notification? It disappears from their homepage.')) return; if(!(await alertStore.remove(id))){ showToast('⚠ Could not remove'); return; } saList(sid); try{ homeLoadStaffAlerts(); pfLoadFlags(sid); }catch(e){} }
+
+// ══ NOTIFICATIONS & ALERTS page (c163) ══
+// One page with everything from My Homebase → Needs your attention, sorted into Caseload · Intake · General.
+// The Needs-your-attention containers (#home-alertlist children, filled by the existing loaders) are MOVED onto
+// this page while it is open (nfAdopt) and moved back when you leave (nfReturn), so every button, reply box and
+// loader keeps working with no duplicate ids. Each item carries data-cat (set by its loader, else by container).
+// The left-nav badge (#nf-badge) counts the open items wherever they are.
+var NF={tab:'all', view:'open'}, NF_OBS=null, NF_T=null, NF_TIMER=null;
+var NF_CATS=[['caseload','Caseload','🗂️','Your clients: documentation, billing, clinical follow-ups'],['intake','Intake','📥','New clients from Intake and your Clinical Profile for Intake'],['general','General','🔔','Practice notices, HR, policies, events, offices and everything else']];
+var NF_DEF={'home-prospalert':'intake','home-ipalert':'intake'};
+function nfCatOf(a){ try{ if(a&&['caseload','intake','general'].indexOf(a.cat)>=0) return a.cat; const r=a&&a.realm; return (r==='clinical'||r==='documentation'||r==='billing')?'caseload':'general'; }catch(e){ return 'general'; } }
+function nfCatLabel(k){ const c=NF_CATS.find(function(x){ return x[0]===k; }); return c?c[1]:'General'; }
+function nfCatSelect(id,val){ return '<select id="'+id+'" style="'+(typeof HBM_F!=='undefined'?HBM_F:'font:inherit;font-size:13.5px;padding:8px 10px;border:1px solid #d1d5db;border-radius:6px;width:100%;box-sizing:border-box')+'">'+NF_CATS.map(function(c){ return '<option value="'+c[0]+'"'+(val===c[0]?' selected':'')+'>'+c[2]+' '+c[1]+'</option>'; }).join('')+'</select>'; }
+function nfItems(){ return Array.prototype.slice.call(document.querySelectorAll('#home-alertlist .hs-alert, #nf-list .hs-alert')); }
+function nfTag(){ nfItems().forEach(function(el){ if(el.getAttribute('data-cat')) return; const c=el.closest('[id^="home-"]'); el.setAttribute('data-cat',(c&&NF_DEF[c.id])||'general'); }); }
+function nfSync(){
+  try{ nfTag(); const it=nfItems(), n={all:it.length,caseload:0,intake:0,general:0}, crit=it.some(function(e){ return e.getAttribute('data-crit')==='1'; });
+    it.forEach(function(e){ const k=e.getAttribute('data-cat'); if(n[k]!=null) n[k]++; });
+    const b=document.getElementById('nf-badge'); if(b){ b.textContent=n.all>99?'99+':String(n.all); b.style.display=n.all?'':'none'; b.classList.toggle('nf-crit',crit); }
+    document.querySelectorAll('[data-nfn]').forEach(function(x){ const k=x.getAttribute('data-nfn'); x.textContent=n[k]||0; });
+    NF_CATS.forEach(function(c){ const h=document.querySelector('#nf-list .nf-h[data-c="'+c[0]+'"]'), e=document.querySelector('#nf-list .nf-empty[data-c="'+c[0]+'"]');
+      if(h) h.style.display=(NF.tab==='all'&&!n[c[0]])?'none':''; if(e) e.style.display=n[c[0]]?'none':''; });
+    const z=document.getElementById('nf-allclear'); if(z) z.style.display=(NF.tab==='all'&&!n.all)?'':'none';
+  }catch(e){ console.error(e); }
+}
+function nfSoon(){ clearTimeout(NF_T); NF_T=setTimeout(nfSync,120); }
+function nfWatch(){ try{ if(!NF_OBS) NF_OBS=new MutationObserver(nfSoon); NF_OBS.disconnect();
+    ['home-content','nf-body'].forEach(function(id){ const el=document.getElementById(id); if(el) NF_OBS.observe(el,{childList:true,subtree:true}); }); nfSoon();
+    if(!NF_TIMER) NF_TIMER=setInterval(function(){ if(document.visibilityState==='visible'&&!document.querySelector('#page-home.active')) nfReload(); },5*60*1000); }catch(e){} }
+function nfAdopt(){
+  try{ const src=document.getElementById('home-alertlist'), dst=document.getElementById('nf-list'); if(!src||!dst) return;
+    clearInterval(window._homeTick);
+    Array.prototype.slice.call(src.childNodes).forEach(function(n){ dst.appendChild(n); });
+    dst.querySelectorAll('.hs-alert').forEach(function(e){ e.style.display=''; }); nfSync(); }catch(e){ console.error(e); }
+}
+function nfReturn(){
+  try{ const dst=document.getElementById('nf-list'); if(!dst) return; const src=document.getElementById('home-alertlist');
+    Array.prototype.slice.call(dst.childNodes).forEach(function(n){ if(n.nodeType===1&&n.classList&&(n.classList.contains('nf-h')||n.classList.contains('nf-empty')||n.id==='nf-allclear')) return; if(src) src.appendChild(n); else n.remove(); });
+    if(src){ try{ homeAlertsClamp(); }catch(e){} } }catch(e){ console.error(e); }
+}
+function nfAfterHome(){ nfWatch(); if(document.querySelector('#page-notifications.active')) nfAdopt(); }
+function nfReload(){
+  ['loadHomeProspAlert','homeLoadStaffAlerts','homeLoadAlertUpdates','homeLoadPracticeAlerts','homeLoadPolicyAlerts','homeLoadRsvpAlerts','loadHomeIpAlert','homeLoadOfficeReq','homeLoadAppsAlert','homeLoadSuggAlert','loadHomeSignAlert','loadHomeReviews','loadHomePanelAvail']
+    .forEach(function(f){ try{ if(typeof window[f]==='function') window[f](); }catch(e){} });
+}
+function nfCss(){ return '<style>'
+  +'.nf-tabs{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}'
+  +'.nf-tab{border:1px solid #d6dae3;background:#fff;border-radius:999px;padding:7px 14px;font:inherit;font-size:13px;font-weight:700;color:#122B67;cursor:pointer;display:inline-flex;gap:7px;align-items:center}'
+  +'.nf-tab b{background:#eef1f8;border-radius:999px;padding:0 7px;font-size:11.5px;min-width:10px;text-align:center}'
+  +'.nf-tab.on{background:#122B67;color:#fff;border-color:#122B67}.nf-tab.on b{background:#18A9B6;color:#fff}'
+  +'.nf-tab:hover:not(.on){border-color:#9aa5bd}'
+  +'#nf-list{display:flex;flex-direction:column;gap:8px}#nf-list>div:not(.hs-alert):not(.nf-h):not(.nf-empty):not(#nf-allclear){display:contents}'
+  +'#nf-list .hs-alert[data-cat=caseload]{order:11}#nf-list .nf-h[data-c=caseload],#nf-list .nf-empty[data-c=caseload]{order:10}'
+  +'#nf-list .hs-alert[data-cat=intake]{order:21}#nf-list .nf-h[data-c=intake],#nf-list .nf-empty[data-c=intake]{order:20}'
+  +'#nf-list .hs-alert[data-cat=general]{order:31}#nf-list .nf-h[data-c=general],#nf-list .nf-empty[data-c=general]{order:30}'
+  +'#nf-list .nf-empty{order:12}#nf-list .nf-empty[data-c=intake]{order:22}#nf-list .nf-empty[data-c=general]{order:32}'
+  +'.nf-h{display:flex;align-items:baseline;gap:8px;margin:14px 0 2px;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.07em;color:#122B67}.nf-h:first-child{margin-top:0}.nf-h small{font-weight:500;text-transform:none;letter-spacing:0;color:#6b7280;font-size:12px}'
+  +'.nf-empty{font-size:13px;color:#9ca3af;background:#fff;border:1px dashed #e5e7eb;border-radius:10px;padding:10px 14px}'
+  +'#nf-list[data-f=all] .nf-empty{display:none!important}'
+  +'#nf-list[data-f=caseload] .hs-alert:not([data-cat=caseload]),#nf-list[data-f=caseload] .nf-h:not([data-c=caseload]),#nf-list[data-f=caseload] .nf-empty:not([data-c=caseload]){display:none!important}'
+  +'#nf-list[data-f=intake] .hs-alert:not([data-cat=intake]),#nf-list[data-f=intake] .nf-h:not([data-c=intake]),#nf-list[data-f=intake] .nf-empty:not([data-c=intake]){display:none!important}'
+  +'#nf-list[data-f=general] .hs-alert:not([data-cat=general]),#nf-list[data-f=general] .nf-h:not([data-c=general]),#nf-list[data-f=general] .nf-empty:not([data-c=general]){display:none!important}'
+  +'#nf-list[data-f=caseload] .nf-h,#nf-list[data-f=intake] .nf-h,#nf-list[data-f=general] .nf-h{display:none!important}'
+  +'.nf-done{display:flex;gap:12px;align-items:flex-start;background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:10px 14px;margin-bottom:8px}.nf-done .t{font-weight:700;color:#1f2937;font-size:14px}.nf-done .s{font-size:12px;color:#6b7280;margin-top:2px}'
+  +'.nf-cat{display:inline-block;font-size:10.5px;font-weight:800;border-radius:6px;padding:2px 7px;background:#eef1f8;color:#122B67;margin-right:6px;vertical-align:1px}'
+  +'.nf-bar{margin:0 0 12px;font-size:12.5px;color:#6b7280;line-height:1.5}'
+  +'.nav-badge.nf-crit{background:#dc2626!important;color:#fff!important}'
+  +'</style>'; }
+function renderNotifications(){
+  const el=document.getElementById('nf-body'); if(!el) return;
+  try{ if(!document.getElementById('home-alertlist')&&!document.querySelector('#nf-list [id^="home-"]')) renderHome(); }catch(e){}
+  if(!document.getElementById('nf-list')){
+    el.innerHTML=nfCss()+'<div id="nf-head"></div><div id="nf-list" data-f="all">'
+      +NF_CATS.map(function(c){ return '<div class="nf-h" data-c="'+c[0]+'">'+c[2]+' '+c[1]+' <small>'+c[3]+'</small></div><div class="nf-empty" data-c="'+c[0]+'">Nothing in '+c[1]+' right now.</div>'; }).join('')
+      +'<div class="hs-clear" id="nf-allclear" style="display:none;order:99"><span class="hs-check" aria-hidden="true">✓</span><span><b>All done</b>Nothing needs your attention right now.</span></div></div><div id="nf-donelist" style="display:none"></div>';
+  }
+  nfHead(); nfAdopt(); nfWatch(); nfReload(); if(NF.view==='done') nfDonePaint();
+}
+function nfHead(){
+  const h=document.getElementById('nf-head'); if(!h) return;
+  h.innerHTML='<div class="nf-tabs">'+[['all','All','🔔']].concat(NF_CATS).map(function(c){ return '<button class="nf-tab'+(NF.view==='open'&&NF.tab===c[0]?' on':'')+'" onclick="nfSet(\''+c[0]+'\')">'+(c[0]==='all'?'':c[2]+' ')+c[1]+' <b data-nfn="'+c[0]+'">0</b></button>'; }).join('')
+    +'<button class="nf-tab'+(NF.view==='done'?' on':'')+'" onclick="nfSet(\'done\')">✓ Done &amp; cleared</button>'
+    +'<button class="nf-tab" style="margin-left:auto" title="Check for new items" onclick="nfReload();showToast(\'↻ Refreshing…\')">↻ Refresh</button></div>'
+    +'<div class="nf-bar">'+(NF.view==='done'?'Notifications you’ve finished in the last 90 days. Practice notices you cleared can be brought back.':'Everything that needs you, in one place. The same items show in <b>Needs your attention</b> on My Homebase. Click <b>Done ✓</b> when you’ve finished one.')+'</div>';
+  const L=document.getElementById('nf-list'), D=document.getElementById('nf-donelist');
+  if(L){ L.setAttribute('data-f',NF.tab); L.style.display=NF.view==='done'?'none':''; } if(D) D.style.display=NF.view==='done'?'':'none';
+  nfSync();
+}
+function nfSet(k){ if(k==='done'){ NF.view='done'; nfHead(); nfDonePaint(); return; } NF.view='open'; NF.tab=k; nfHead(); }
+async function nfDonePaint(){
+  const el=document.getElementById('nf-donelist'); if(!el) return; el.innerHTML='<div class="hs-none">Loading…</div>';
+  try{ const me=homeMe(); if(!me){ el.innerHTML='<div class="hs-none">Sign in with your staff account to see your history.</div>'; return; }
+    const cut=new Date(); cut.setDate(cut.getDate()-90); const cutIso=cut.toISOString();
+    const sa=((window.alertStore&&await alertStore.mine(me._id))||[]).filter(function(a){ return a.status==='done'&&String(a.ackAt||a.issuedAt||'')>=cutIso; });
+    await hbmLoad('app_practice_alerts',PALERTS); ACLR.loaded=false; await palClearsLoad();
+    const pa=[]; Object.keys(ACLR.ids||{}).forEach(function(k){ if(String(ACLR.ids[k])<cutIso) return; const id=k.split('@')[0], a=(PALERTS.items||[]).find(function(x){ return x.id===id; }); if(a) pa.push({k:k,a:a,at:ACLR.ids[k]}); });
+    const rows=sa.map(function(a){ return {at:a.ackAt||a.issuedAt||'',h:'<div class="nf-done"><span style="font-size:18px">✓</span><div style="flex:1;min-width:0"><div class="t"><span class="nf-cat">'+nfCatLabel(nfCatOf(a))+'</span>'+hesc(a.title||'Notification')+'</div><div class="s">From '+hesc(a.issuedBy||'admin')+' · done '+(a.ackAt?usDate(String(a.ackAt).slice(0,10)):'')+(a.ackBy&&a.ackBy!==(me['Clinician']||'')?' by '+hesc(a.ackBy):'')+'</div></div></div>'}; })
+      .concat(pa.map(function(x){ const a=x.a, live=hbmStatus(a)==='active'&&palKey(a)===x.k; return {at:x.at,h:'<div class="nf-done"><span style="font-size:18px">✓</span><div style="flex:1;min-width:0"><div class="t"><span class="nf-cat">'+nfCatLabel(a.cat||'general')+'</span>'+hesc(a.title||'Notification')+'</div><div class="s">'+(hbmRepOn(a)?'🔁 Reminder':'Practice notification')+' · cleared '+usDate(String(x.at).slice(0,10))+'</div></div>'+(live?'<button class="hs-abtn ghost" onclick="palUndo(\''+hesc(x.k)+'\')">Bring back</button>':'')+'</div>'}; }))
+      .sort(function(a,b){ return String(b.at).localeCompare(String(a.at)); });
+    el.innerHTML=rows.length?rows.map(function(r){ return r.h; }).join(''):'<div class="nf-empty">Nothing finished in the last 90 days.</div>';
+  }catch(e){ console.error(e); el.innerHTML='<div class="hs-none">Couldn’t load your history.</div>'; }
+}
+async function palUndo(k){
+  try{ await palClearsLoad(); if(!ACLR.sid) return; const ids=Object.assign({},ACLR.ids); delete ids[k];
+    if(!(window.alertClearStore&&await alertClearStore.set(ACLR.sid,{sid:ACLR.sid,ids:ids,at:new Date().toISOString()}))){ showToast('⚠ Could not update'); return; }
+    ACLR.ids=ids; showToast('↩ Back in your list'); homeLoadPracticeAlerts(); nfDonePaint(); }catch(e){ console.error(e); }
+}
 
 // ══ ALERT STATUS + THREAD (Nov 17 2026) ══
 // staffAlerts docs also carry: st:'seen'|'working'|'question'|'moretime', stAt, eta (Need more time → new target date),
@@ -20645,7 +20768,7 @@ function saThreadHtml(a,viewer){
 function saEmpRow(a){
   try{ const L=saLevel(a.level), id=hesc(a.__id), bx=HSA.box[a.__id]||'', newRep=a.newFor==='emp', who=hesc(a.issuedBy||'the sender');
     const T=a.thread||[], msgs=T.filter(function(m){ return m.text; }), lastIss=T.filter(function(m){ return m.who==='iss'&&m.text; }).pop(), open=!!(HSA.thr||{})[a.__id];
-    let h='<div class="hs-alert sa-row '+L[2]+(a.level==='critical'?' crit':'')+'" data-crit="'+(a.level==='critical'?1:0)+'"><span class="hs-aic" aria-hidden="true">'+(a.level==='critical'?'⚠':'🔔')+'</span>'
+    let h='<div class="hs-alert sa-row '+L[2]+(a.level==='critical'?' crit':'')+'" data-cat="'+nfCatOf(a)+'" data-crit="'+(a.level==='critical'?1:0)+'"><span class="hs-aic" aria-hidden="true">'+(a.level==='critical'?'⚠':'🔔')+'</span>'
       +'<div class="hs-atx"><div class="t">'+(a.level==='critical'?'<span class="hs-crit">Critical</span> ':a.level==='important'?'<span class="hs-imp">Important</span> ':'')+hesc(a.title||'Notification')+' '+saRealmTag(a)+'</div>'
       +(a.client?'<div class="s">'+saClientLine(a)+'</div>':'')
       +homeWhenHtml({sent:String(a.issuedAt||'').slice(0,10),sentLabel:'From '+(a.issuedBy||'admin')+' ·',due:a.eta||a.due||'',dueLabel:a.eta?'New target':(a.due?'Due':'')})
@@ -20702,7 +20825,7 @@ async function homeLoadAlertUpdates(){
     const list=all.filter(function(a){ return a.newFor==='iss'&&saMine(a); }).sort(function(a,b){ return String(b.stAt||b.ackAt||'').localeCompare(String(a.stAt||a.ackAt||'')); });
     el.innerHTML=list.map(function(a){ const T=a.thread||[], last=T[T.length-1]||{}, k=a.status==='done'?'done':(last.kind||a.st||''), q=k==='question'||(k==='reply'&&last.who==='emp');
       const who=(byId[a.sid]||{})['Clinician']||'Someone', verb=k==='question'?'has a question':k==='moretime'?'needs more time':k==='working'?'is working on it':k==='seen'?'saw it':k==='done'?'marked it done':'replied';
-      return '<div class="hs-alert '+(q||k==='moretime'?'amber':'navy')+'" data-crit="0"><span class="hs-aic" aria-hidden="true">💬</span><div class="hs-atx"><div class="t">'+hesc(who)+' '+verb+' <span style="font-weight:600;color:#6b7280">· '+hesc(a.title||'Alert')+'</span> '+saRealmTag(a)+'</div>'
+      return '<div class="hs-alert '+(q||k==='moretime'?'amber':'navy')+'" data-cat="'+nfCatOf(a)+'" data-crit="0"><span class="hs-aic" aria-hidden="true">💬</span><div class="hs-atx"><div class="t">'+hesc(who)+' '+verb+' <span style="font-weight:600;color:#6b7280">· '+hesc(a.title||'Alert')+'</span> '+saRealmTag(a)+'</div>'
         +(last.text?'<div class="s">“'+hesc(last.text)+'”</div>':'')+'<div class="hs-when">Notification you sent · '+saWhen(last.at||a.stAt||a.ackAt)+'</div></div>'
         +'<button class="hs-abtn" onclick="saThread(\''+hesc(a.__id)+'\')">'+(q?'Reply →':'Open →')+'</button></div>'; }).join('');
   }catch(e){ console.error(e); }

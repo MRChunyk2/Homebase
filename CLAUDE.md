@@ -1841,3 +1841,18 @@ for it (Valant rows, manual groups, or meeting time), so these tabs work before 
 - **Reminders:** `palKey(a)` = notification id, or `id@occurrence-date` for a repeating reminder (`palOccur`). A cleared reminder comes back the next time it repeats.
 - **Admin view:** the Notifications list shows "✓ N of M marked done" for active items (`palDoneCount` over the audience).
 - **Individual alerts:** these (staffAlerts) already had Done ✓ — unchanged.
+
+## c163 — Notifications & Alerts page + left-nav badge
+- **Page and nav:** new page `notifications` (nav item under My Homebase, `#nf-badge` count) built like Announcements. `canSeePage` lets everyone in.
+- **Tabs:** All · Caseload · Intake · General (with counts) · ✓ Done & cleared · ↻ Refresh.
+- **How it works:** the Needs-your-attention containers (`#home-alertlist` children) are **moved** onto the page by `nfAdopt` and moved back by `nfReturn`. `nfReturn` runs at the start of `showPage` (unless going to notifications) and of `renderHome`; `nfAfterHome` re-adopts if the page is open. Every existing loader, button and reply box keeps working with no duplicate ids.
+- **Grouping and filtering:** CSS flex `order` groups the items under category headers, and `#nf-list[data-f]` filters by tab.
+- **Categories (`data-cat` on each `.hs-alert`):**
+  - staffAlerts → `nfCatOf(a)`: `a.cat`, else realm clinical/documentation/billing = caseload, everything else = general.
+  - practice notifications → `a.cat` (default general).
+  - `home-prospalert` and `home-ipalert` → intake.
+  - everything else → general (`NF_DEF` + `nfTag`).
+- **Category when sending:** the issuer picks a Category in Homebase Management → Notifications (`pa-cat`) and in Employee File → Send a notification (`sa-cat`, which follows the realm by default). Stored as `cat`.
+- **Badge and refresh:** a MutationObserver on `#home-content` + `#nf-body` keeps `#nf-badge` current (red when anything is critical). `nfReload` re-runs all the alert loaders when the page opens, on Refresh, and every 5 min when off the home page.
+- **Done & cleared:** staffAlerts marked done in the last 90 days, plus practice notices you cleared, with "Bring back" (`palUndo`).
+- **My Homebase:** Needs your attention has "See all →".
