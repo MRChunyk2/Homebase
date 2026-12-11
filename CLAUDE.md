@@ -1856,3 +1856,220 @@ for it (Valant rows, manual groups, or meeting time), so these tabs work before 
 - **Badge and refresh:** a MutationObserver on `#home-content` + `#nf-body` keeps `#nf-badge` current (red when anything is critical). `nfReload` re-runs all the alert loaders when the page opens, on Refresh, and every 5 min when off the home page.
 - **Done & cleared:** staffAlerts marked done in the last 90 days, plus practice notices you cleared, with "Bring back" (`palUndo`).
 - **My Homebase:** Needs your attention has "See all →".
+
+## c164 — Intake Matching: "+N more" therapists expandable
+- In the Intake Matching current-matches column, "+N more" used to be plain text, so the rest of the list couldn't be seen. It is now a button (`.itx-more`) that toggles `ITX.mall[prospectId]` to show every match, and changes to "Show fewer ▴" when expanded.
+- The click uses `event.stopPropagation()` so it doesn't also act on the row.
+
+## c165 — Matched clients stay on their tab until charted
+- **Behaviour:** when Intake matches a client from any Intake Matching tab, the client stays on that tab, showing the "Chart & send" status, until Intake confirms the therapist is on the chart in Valant (`hb.charted`) or it is sent. Before this, every match jumped to Needs assignment → New.
+- **How:** `itxReassign` saves `hb.mFrom = [tab, sub]` from `itxCat(itxPst(p))` before matching. A re-pick while still matched keeps the original `mFrom`.
+- **Tab placement:** `itxCat` puts an uncharted `chart` prospect back on `mFrom`. Once charted, the old behaviour applies (assign/new until sent, then With therapist).
+- **Status note:** the line now adds "(stays on this tab until it's charted)".
+
+## c166 — Concerns weigh more; "Prefer not to treat" is a big penalty
+- **Concerns weight:** in `itxScore`, the client-concerns check now carries 10 points instead of 7. The rubric is unchanged: full points at ≥ ¾ coverage, half for partial.
+- **"Prefer not to treat" penalty:** if the therapist marked Prefer not to treat on the core profile item of any client concern, the final match % drops by `ITX_PNT_PEN` = 25. That usually puts them under the 75% line, so they drop out of the matches (Intake can still override). The detail line reads "⚠ Prefers not to treat <concern> — likely to kick it back (−25%)". `itxScore` also returns `pnt:true`.
+- **Example (sample data):** the same therapist scores 93% with high experience in the concern and 56% when they prefer not to treat it.
+- **Not changed:** `vpmScore` (therapist-side boards) already rules prefer-not-to-treat out entirely.
+
+## c167 — My Team (reports to) vs My Supervisees (clinical)
+- **Two pages, two permission areas** (Roles & permissions, nothing hard-coded):
+  - **My Team** (`clin-leadership`, area `team`) = people whose **Reports To** names you. "Their site" adds everyone at your site; "Everyone" adds a team picker.
+  - **My Supervisees** (`supervisees`, new area `supv`) = people whose **Clinical supervisor** (Supervisor field / manual overrides) names you. "Their site" adds everyone at your site who has a clinical supervisor.
+  - Both pages share `renderClinLeadership`; `CL.mode` = 'team' | 'supv' picks the body (`clin-leadership-body` / `supervisees-body`) and the wording (`W`).
+- **Scope:** `clScope(mode)` uses `clReportsOf(me)` for team and `superviseesOf(me._id)` for supv. Before this, both fields were merged into one list.
+- **Default templates:**
+  - CTM / CPM: team view:site + supv view:site
+  - Clinical Supervisor: supv view:sup, team none
+  - Leadership: both view:all
+  - SLT / SA: everything
+- **One-time migration:** `pv2Load` `teamSplitV1` takes My Team off the saved Clinical Supervisor template (if it was still the default view:sup and nobody changed it).
+- **Old-roles fallback:** supv → clinical supervisors / CTMs / PMs / anyone with supervisees; team → CTMs / PMs / anyone with direct reports.
+- **Not changed:** the 'sup' whose-data scope for other areas (cap, roster, rev…) still means clinical supervisees (`superviseesOf`).
+
+## c168 — My Team overhaul (5 new sections) + My Supervisees icon
+- **Icon:** My Supervisees nav icon is now 🎓 (no stethoscope).
+- **Where the sections live:** `renderClinLeadership` (team mode only) adds `#cl-x` (`clxShell`), and `clxFill(R)` fills it after render. People = the rows on My Team.
+  1. **Clinical hours by pay period (`clxHoursPaint`).** Dropdowns: Clinical hours vs goal / Attainment % / Session types × Whole team / one person.
+     - Per-person hours come from `capActualPeriods`. The goal per pay period is `clxGoalPP` (raw day goals from `capGoalTables`).
+     - Click a bar for the per-person report: hours, goal and attainment, or the session-type split.
+     - Session types read `app_team_stats[pp][sid].cat` {ind,cpl,grp,oth} (hours). `ppuSaveTeamStats` now writes `cat` from byHead clin/100 via `hrgHeadCat`.
+     - Earlier closed periods: a Super Admin uses "Rebuild from closed pay periods" (`kpiBackfill`).
+  2. **Intake stats (`clxIntake`).** Attainment YTD, "needs +h/wk" (`capCompute`), taking clients, spots asking for (Clinical Profile), fit, and profile age, with a "Profile →" link (`ipOpenFor`).
+  3. **Clients taken vs sent back** and 4. **Booking rate** (`clxMatch`). Both are last 90 days vs practice and come from `itcStats`.
+     - Intake (vpp view) computes them live. Everyone else reads `prospects/_team` {at, prac, by:{sid:{sent,acc,dec,booked,took,book…}}}.
+     - `prospectStore.saveStats` writes `_team` whenever Intake's visit saves stats; `prospectStore.teamStats()` reads it.
+  5. **Missing information & overdue (`clxMissing`):**
+     - `missingInfo(s)` (Employee File required fields)
+     - unsigned current manual rounds (`signStore.rounds`/`roundSigs`, overdue in red)
+     - Clinical Profile not set up / stale (`ipAge` ≥ `IP_STALE_DAYS`)
+     - license lapsed / ≤60 days
+     - clinician missing Gender
+     - an "Employee File →" link (`capViewProfile`)
+- **Rules:**
+  - `prospects/_team` is readable by admin / old supervisor / `team` ≥ 1 / `supv` ≥ 1.
+  - `libSignatures` is readable by `team` ≥ 1 / `supv` ≥ 1 / old supervisor.
+  - `app_team_stats` read adds `supv` ≥ 1.
+
+- **c168 follow-up (clearer sections):**
+  - **Section styling:** each section is a `clxSec` card with a numbered, color-banded header: 1 navy hours · 2 teal intake · 3 orange matching · 4 aqua missing.
+  - **Intake stats:** split into "From the Capacity Dashboard" (attainment; behind on hours = `capCompute.deficit` hrs + `deficitPerWeek` to catch up) vs "From the Clinical Profile" (taking new clients, spots), with a verdict column: covers the gap / short by N / behind but not taking clients.
+  - **Missing & overdue:** shows summary counts, then one row per person with a few plain tags. Employee File gaps collapse to "N fields missing", with a "Which fields?" drop-down.
+
+## c169 — My Team: own team only, office utilization, clearer table; Notifications categories as bands
+- **Own team only:** My Team has no "All teams" view. `clScope()` wraps `clScope0()`: in team mode, whose-data "Everyone" now behaves like your site plus your direct reports (or direct reports only if you have no Team). My Supervisees still allows "Everyone".
+- **Office utilization (section 4, `clxOffice`):**
+  - Range: last closed pay period / last 3 / year to date.
+  - Reserved = approved Office Bookings hours on those days (`obOn`; weekly bookings minus skipped days).
+  - In person = `app_team_stats[pp][sid].inp`: credited hours of in-person sessions (`capLineDel`==='p', any site). `ppuSaveTeamStats` now writes `inp` (it awaits `capDelGuide`).
+  - Shows % used with a bar and a verdict: <50% mostly unused, 50–79% partly used. Earlier periods: Super Admin "Rebuild from closed pay periods".
+  - Missing information is now section 5.
+- **People table:** column blocks are tinted and labelled — 📊 Capacity · 📝 Notes · 🚫 No-shows · 🪪 License · flags (`clPtCss`).
+  - Fixed: when a person was in both "Your team" and "Reports to you", the first group showed "—" for their note numbers. Groups now share one row object per person.
+- **Notifications & Alerts page:** Caseload / Intake / General headers are full-width colored bands (navy / teal / orange) with a count bubble. Each item has a matching colored rail on its left.
+
+## c170 — My Team sections 2 & 3 simplified
+- **Section 2 "Capacity vs. what they're asking Intake for":** one plain table — Therapist · Capacity YTD (x% under/over) · Hrs/wk to catch up (Capacity Dashboard, ≈ clients) · Asking Intake for (Clinical Profile spots; "Not taking (0)") · Under / over (spots − clients needed) · Avg time between profile updates · Profile →.
+  - The average comes from the new `reqHist` (last 12 ISO dates, pushed by `ipSave` when requirements change or are confirmed, and by `ipHomeConfirm`). With fewer than 2 dates it shows "Last updated N days ago". `ipAvgUpd(p)` computes it.
+- **Section 3 "Intake stats — last 90 days":** Therapist · Sent back % · Time to answer Intake (hrs) · Booking success % · Clients sent.
+  - Rows for "Your team" and "Practice" sit at the bottom. Teal = better than the practice, orange = worse.
+- **Headers:** plain, non-clickable-looking headers (`.clx-plain`); the group header bands were removed.
+- **c170 also — Missing & overdue:**
+  - **Profile overdue:** a Clinical Profile not set up, or whose new-client request hasn't been confirmed or updated within `IP_STALE_DAYS`, now counts as **overdue** (red, included in the overdue count). It gets a "Profile →" link.
+  - **Clickable summary boxes:** overdue · Employee File gaps · profiles overdue · manuals to sign · licenses. Each box counts people; clicking one (`CLX_MF`) filters the rows to those people, and there is a "Show everyone" link to clear it.
+
+## c171 — Coaching & check-in recommendations (replaces "Notifications by person" on My Team)
+- **What it is:** `clxCoach(R)` runs after `clxFill` awaits all sections. It is one ranked list (first card, ★) of everyone behind on anything on the page, using these signals:
+  - **From clRow flags:** capacity/tier review, unsigned or late notes, high no-shows, licenses. Leave and offboarding are excluded.
+  - **Intake ask:** behind but not taking new clients, or asking for fewer clients than needed (`CLX.int`).
+  - **Intake stats vs practice (`CLX.mS`):** sends back ≥ 15 pts more than the practice; answers slower than max(24h, 1.5× practice); booking ≥ 15 pts lower than the practice.
+  - **Office:** uses less than 50% of reserved time (`CLX.off`).
+  - **Overdue / missing:** overdue manuals and Clinical Profile (`CLX.miss`); 3 or more Employee File fields missing.
+- **Ranking:** score = Σ sev². Each person shows a level (Check in this week / soon / Keep an eye on), their top item as the **Focus**, and the rest as "Also".
+- **Supervisor note:** if the person isn't the viewer's clinical supervisee, their clinical supervisor is named ("loop them in"); otherwise it says "You're their clinical supervisor".
+- **My Supervisees:** keeps the old Notifications by person card.
+
+## c172 — Notifications management moved to the Notifications & Alerts page
+- **Where it lives now:** the Homebase Control Panel "🔔 Notifications" section is removed (both permission systems). It now appears on Notifications & Alerts as the tab **📣 Send & manage** (`NF.view='manage'`, `#nf-manage`, `nfManagePaint` → `hbmRenderAlerts(el)`; that function now checks `el.isConnected` instead of `#hbm-sec`).
+- **Who sees the tab (`nfCanManage`):**
+  - new permissions: Practice notifications (`pnot`) Manage with whose-data = all, or Notifications to individuals (`snot`) Manage;
+  - old roles: `issue-alerts` or `hbmCanContent`.
+- **Old links:** `hbmGo('alerts')` now opens this tab, and `hbmRefresh` repaints it after a save, end or delete.
+
+## c173 — Coaching list condensed and moved to the bottom of My Team
+- **Placement:** `#clx-coach` is no longer in `clxShell`. `renderClinLeadership` appends it as the last thing on the page, after the people tables and footnote, then calls `clxFill`.
+- **Layout:** one compact table with these columns:
+  - a dot for urgency: red = this week, orange = soon, grey = keep an eye on
+  - Therapist
+  - Check in about: the top focus, with "+N more" (hover to see the rest)
+  - Clinical supervisor: their name "· loop in", or "You"
+  - a Capacity → / Employee File → link
+
+## c174 — My Team: site / supervisees switch + Supervision provided
+- My Team (team mode, scope level 'team') has a switch at the top: "See entire <Site> Team" vs "Just my supervisees".
+  State `CL.tview` ('site'|'mine'), saved in localStorage `hb_myteam_scope`; `clTView()` / `clSetTView(v)`.
+  "Just my supervisees" = `superviseesOf(me)` (Supervisor field names you, or the manual override), wherever they sit.
+- New section 6 `clxSup()` "Supervision provided": supervisors mapped to the team (site staff with supervisees + the
+  Supervisor of anyone on the page + you), or just you in "mine" view. Total hours YTD, sessions, avg per PP, last PP.
+  Paid and unpaid are combined (the split stays on each person's Pay Period Snapshot). Coaching list is now section 7.
+- Data: `ppuSaveTeamStats` writes `app_team_stats['sup_'+ppId][sid]={m:minutes,n:sessions}` from E.supProv (fallback:
+  provider lines with supMins). `sup_` keys don't match kpiYearKeys / clxKey, so other readers ignore them.
+- Older closed periods: a payroll manager opening My Team triggers one silent `kpiBackfill` (rebuilds from snapshots).
+  Others fall back to `payStore.myStatements(sid)` summary.supProv where snapshot permission allows; gaps marked with *.
+- No rules change (same kv doc).
+
+## c175 — Office utilization: By person / By office + site-wide score
+- `clxOffice` (My Team section 4) has a By person | By office switch (`CLX_OFF.view`) next to the period picker.
+- Every approved booking in the chosen pay periods is counted (everyone, not just the team). Per person:
+  use rate = min(1, in-person hrs ÷ reserved hrs). By office: used hrs = Σ booking hrs × booker's use rate
+  (in-person hours aren't stored per room, so they're spread over the rooms a person booked by hours booked).
+- Site-wide utilization tile (both views) = used ÷ booked across every office at the viewer's site (fallback:
+  the site the team booked most). Rooms come from `obRooms(site)`; bookings for a room id no longer in the
+  list show as "Office no longer listed (id)". Team % caps each person's in-person hours at their reserved hours.
+
+## c176 — My Team view switch moved to the top
+- The "Showing: 🏢 Entire <Site> Team · 👥 Just my supervisees" switch is now its own tinted bar at the very top of
+  My Team (above the description), left-aligned, with bigger buttons, count badges and a shadow on the active one.
+- My Team section 1 has a new view "Attainment over time (yearly goal)" (`CLX.metric='ytd'`, `clxCum(S)`): cumulative
+  hours ÷ cumulative hours expected at the end of each pay period (ramp/leave-adjusted `capGoalTables(s).adj` at day
+  (i+1)*14, same math as Insights → Attainment by site), team or one person vs the entire practice (dotted). Tiles:
+  attainment through the selected PP, hours vs expected, yearly goal (capCompute annual; table fallback adj[364] —
+  the goal table runs past year end, so never use adj[last]). Clicking a dot lists each person's cumulative numbers.
+  The old per-PP view is now "Attainment % each pay period".
+
+## c177 — My Team section headers bigger
+- `.clx-sec` cards: 5px top border in the section accent, more spacing + shadow; `.clx-num` 48px circle (23px
+  Montserrat); `.clx-st` 21px Montserrat title; header text block flexes (`.clx-sh>div:not(.r)`) so titles don't
+  squeeze into 3 lines — the controls wrap below on narrower screens.
+- Chart readability: "Attainment over time" labels only every 3rd point + the last + the selected one, all with a
+  white halo; end labels "Team NN%" / "Practice NN%" at the right of each line (de-overlapped); the 100% text moved
+  to the legend. Bar-value labels get a white halo too.
+- Team ranking under the graph (`clxRank(M)`, follows the dropdown): everyone on the page ranked on the year-so-far
+  measure — hours = avg credited hrs per pay period · ytd = attainment vs expected · att = % of pay periods at or
+  above goal · types = credited hrs by type (stacked mix, ranked by total; from app_team_stats cats). Each row: bar
+  (zoomed range so differences show; types from 0) with team-avg (teal) and practice-avg (gray) markers, value,
+  ▲/▼ vs team and vs practice. Practice avg = mean over capClinicians(), cached per metric in CLX_PRAC (reset in clxFill).
+
+## c178 — My Team graph: one simple results table underneath
+- The ranking bars and the per-pay-period table under the graph are replaced by one calm results table (`clxRank(M)`,
+  class `.clx-res`/`.clx-rt`), written for easy reading (neurodivergent-friendly): plain-language title + one-sentence
+  meaning, Team average / Practice average chips, then Name · Result · "Compared with" where each comparison is an
+  icon + words chip ("↑ Higher than team", "= Same as practice", "↓ Lower than team") — never color alone.
+  "Same" = within 2 pts (%), 1 hr (avg hours) or 2% (total hours). Pay periods at goal show "17 of 24 (71%)".
+  Session types shows Individual / Couples / Groups / Intake & other / Total. Click-a-bar hints removed from legends.
+
+## c179 — results table: comparisons side by side with the reference value
+- "Compared with" chips sit side by side (wrap on narrow screens) and end with the number they compare to, e.g.
+  "↓ Lower than team (115%)" · "↑ Higher than practice (108%)". "Same" now only when the shown (rounded) numbers match.
+
+## c180 — My Team is one page with tabs (My Supervisees folded in)
+- My Team (`clin-leadership`) shows tabs for what the viewer may see (`clTabs()`): "📍 <Site> Team" = 'team'
+  permission area (CTMs / CPMs), "👥 My supervisees" = 'supv' area (clinical supervisors see only their own
+  supervisees — scope 'sup'; CTMs by their scope). `clSetTab(m)` sets CL.mode, remembered in localStorage
+  `hb_myteam_tab`. Only the tabs a person has show; nobody with neither sees the page.
+- Both tabs get the full set of sections (hours graph + results, intake, matching, offices, missing, supervision,
+  coaching). The old My Supervisees "Notifications by person" card is retired (coaching list covers it).
+- The separate My Supervisees page/nav is hidden; `showPage('supervisees')` redirects to My Team's supervisees tab.
+- The c174 "Entire site / Just my supervisees" switch is gone (clTView() always 'site'); clxSupMode: "just you"
+  when on the supervisees tab with scope 'sup'. Permission rows renamed: "My Team — site tab", "My Team — My
+  supervisees tab". No rules change.
+
+## c181 — site tab = the site only; My supervisees = your own supervisees anywhere
+- Site tab (level 'team') no longer adds a "reports to you" group: only people whose Team is the viewer's site.
+- `clScope('supv')` always returns {level:'sup', sups: superviseesOf(me)} when the viewer may see the tab and either
+  has supervisees or has scope 'sup' (clinical supervisors) — CTMs / CPMs with no supervisees don't get the tab.
+  The supv permission's site/all scope no longer widens the tab.
+
+## c182 — Admin actions are the only way to change team/capacity; Month / Day / Year date boxes
+- Employee File: removed the inline "📈 Change" (weekly capacity) and "🗓 Team history" buttons. Changes go through
+  ⚙ Admin actions (Change capacity…, Team history…, Leave of absence…, Offboarding dates…, Edit record).
+- Capacity Dashboard → ⚙ Capacity adjustments is now read-only (lists changes, leaves, offboarding) with an
+  "Open Employee File →" button. Removing a capacity change: Admin actions → Change capacity… → Remove.
+- Offboarding dates… is a dialog (`capAdjSetOffboard` → #offdlg, `capOffSave`, "Clear offboarding") instead of
+  two prompt() boxes; the old prompt version is kept as capAdjSetOffboardOld (unused).
+- Date boxes (`hbdUpgrade`, MutationObserver): every input[type=date] inside #capdlg, #licdlg, #lvdlg, #hbm-modal,
+  #offdlg, #m-edit — plus Edit record's text date fields (ef-hire, ef-dob, ef-creddob, ef-liceff, ef-licexpalt,
+  kept as M/D/YYYY) — becomes labeled Month / Day / Year boxes. The original input stays (hidden) with its id and
+  handlers; .value gets a date only when the boxes make a real date (1900–2100, right number of days). change/input
+  fire once, when focus leaves the boxes (dialogs that redraw on change no longer interrupt typing). A Save click
+  in those dialogs is blocked with a message while a date box holds a half-typed / impossible date.
+- capDateOf() now rejects years before 1900 — the "1926" came from a half-typed year (0026 → JS Date 1926).
+
+## c183 — Employee File: ask one person to sign an existing document
+- Non-Private Docs tab → new "Documents to sign" section (`pfLoadToSign(sid)`, above Signed documents): every
+  document assigned to them (audience or individually) with status (To sign / Overdue / New version / ✓ Signed) and
+  why they're asked. HR (Handbook & Manuals: Manage = polSA()) gets "＋ Ask them to sign a document" (`pfAskSignOpen`,
+  also in ⚙ Admin actions → Files & records → "Ask to sign a document…"): pick from the live documents in
+  Documents & sign-offs that need a signature and aren't already assigned, a Sign-by date and an optional note.
+- Stored on the document: policies/{pid}.extra[sid] = {due, by, at, note}. `polAssigned` treats extra people as in
+  the audience (their To-sign list, My Homebase, sign-off stats via polPeople/polAudPeople); `polDue` uses their own
+  date unless they're also in the audience. Remove (only individual asks, before they sign): `pfAskSignRemove`.
+  No rules change (policies write = hbm manage). Reference-only documents (sign:false) aren't offered.
+
+## c184 — My Team: people table removed; one "Alerts & overdue items" list by type
+- The per-person table (capacity · notes · no-shows · license · flags) is gone. Its flags now live in section 5,
+  renamed "Alerts & overdue items": one row per TYPE (Overdue, Behind on capacity, Unsigned or late notes, High
+  no-show rate, Licenses, Clinical Profile overdue, Manuals to sign, Employee File gaps, Leave/offboarding/new hires
+  — FYI) with a people count; clicking a type (CLX_MF) opens who + the exact item + a link (Capacity / Profile /
+  Employee File / Manuals). Types with something overdue get a red edge. Flags come from CLX.rows (= R, set in clxFill).

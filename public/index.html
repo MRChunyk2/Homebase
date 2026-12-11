@@ -904,6 +904,7 @@ h1,h2,h3,.page-title,.nav-sec-label,.hs-h,.ip-name{font-family:var(--font-head)}
       <button class="nav-item" id="nav-home" data-page="home" onclick="showPage('home',this)"><span class="nav-icon">🏠</span>My Homebase</button>
       <button class="nav-item" id="nav-notifications" data-page="notifications" onclick="showPage('notifications',this)"><span class="nav-icon">🔔</span>Notifications &amp; Alerts<span class="nav-badge" id="nf-badge" style="display:none;background:#F2A54B;color:#3b2300;font-weight:800"></span></button>
       <button class="nav-item" id="nav-clin-leadership" data-page="clin-leadership" onclick="showPage('clin-leadership',this)"><span class="nav-icon">👥</span>My Team</button>
+      <button class="nav-item" id="nav-supervisees" data-page="supervisees" onclick="showPage('supervisees',this)"><span class="nav-icon">🎓</span>My Supervisees</button>
       <button class="nav-item" id="nav-org" data-page="org" onclick="showPage('org',this)"><span class="nav-icon">🌳</span>Org Chart</button>
       <button class="nav-item" id="nav-intake-profile" data-page="intake-profile" onclick="showPage('intake-profile',this)"><span class="nav-icon">🗂</span>Clinical Profile for Intake</button>
       <button class="nav-item" id="nav-offices" data-page="offices" onclick="showPage('offices',this)"><span class="nav-icon">🚪</span>Office Bookings<span class="nav-badge nav-badge-red" id="offices-badge" style="display:none"></span></button>
@@ -1039,6 +1040,9 @@ h1,h2,h3,.page-title,.nav-sec-label,.hs-h,.ip-name{font-family:var(--font-head)}
   <!-- PAYROLL REVIEW (Valant import → attainment + compensation; Super Admin) -->
   <div class="page" id="page-clin-leadership" style="overflow-y:auto;background:#f9fafb">
     <div id="clin-leadership-body" style="width:100%"></div>
+  </div>
+  <div class="page" id="page-supervisees" style="overflow-y:auto;background:#f9fafb">
+    <div id="supervisees-body" style="width:100%"></div>
   </div>
   <div class="page" id="page-ppu" style="overflow-y:auto;background:#f9fafb">
     <div id="ppu-body" style="width:100%"></div>
@@ -2257,21 +2261,39 @@ function reportsToOpts(){
 // clinical supervisees (Supervisor field / manual overrides) + direct reports (Reports To).
 // CL.team for the all-teams level: '__mine' (your supervisees — the default when you have any),
 // '__all', or a team code. The last choice is remembered per browser.
-var CL={team:null, sort:'attain'};
+var CL={team:null, sort:'attain', mode:'team', tview:null};
+// c174: My Team view switch — 'site' = entire site team, 'mine' = just my clinical supervisees (remembered per browser).
+function clTView(){ return 'site'; }   // c180: replaced by the My Team tabs (CL.mode 'team' | 'supv')
+// c180: one My Team page, broken out by what each person may see (Roles & permissions): 'team' = My Team (site / reports to) tab,
+// 'supv' = My supervisees tab (clinical supervisors see only their own supervisees; CTMs / CPMs by their scope).
+function clTabs(){ const o=[]; ['team','supv'].forEach(function(m){ try{ if(clScope(m)) o.push(m); }catch(e){} }); return o; }
+function clSetTab(m){ CL.mode=m==='supv'?'supv':'team'; CL.team=null; CLX.who='__team'; CLX.sel=null; try{ localStorage.setItem('hb_myteam_tab',CL.mode); }catch(e){} renderClinLeadership(); }
+function clSetTView(v){ CL.tview=v==='mine'?'mine':'site'; try{ localStorage.setItem('hb_myteam_scope',CL.tview); }catch(e){} CLX.who='__team'; CLX.sel=null; renderClinLeadership(); }
 function clSetTeam(v){ CL.team=v; try{ localStorage.setItem('hb_myteam_view',v); }catch(e){} renderClinLeadership(); }
 function clMe(){ return currentViewer() || (STAFF||[]).find(function(x){ return x._id===window.AUTH_STAFF_ID; }) || null; }
-function clScope(){
+// c167: two pages. My Team (area 'team') = people whose Reports To names you (+ your site / everyone by scope).
+// My Supervisees (area 'supv') = people whose Clinical Supervisor names you (+ supervisees at your site / everyone by scope).
+function clReportsOf(me){ const nm=me?String(me['Clinician']||'').trim().toLowerCase():''; return nm?(STAFF||[]).filter(function(x){ return x._id!==me._id&&String(x['Reports To']||'').trim().toLowerCase()===nm; }).map(function(x){ return x._id; }):[]; }
+function clHasSup(x){ const v=String(x&&x['Supervisor']||'').trim(); return !!v&&v!=='N/A'; }
+// c169: My Team shows only your own team — no "All teams" view. Whose-data = Everyone behaves like your site (+ direct reports).
+function clScope(mode){ const r=clScope0(mode), SV=(mode||CL.mode||'team')==='supv';
+  // c181: the My supervisees tab is always just the viewer's own clinical supervisees, wherever they sit (the site tab covers the site)
+  if(SV) return r&&(r.sups.length||r.level==='sup')?{level:'sup',me:r.me,sups:r.sups}:null;
+  if(r&&!SV&&r.level==='all'){ const me=r.me; return me&&me['Team']?{level:'team',me:me,teams:[me['Team']],sups:r.sups}:{level:'sup',me:me,sups:r.sups}; }
+  return r; }
+function clScope0(mode){
+  mode=mode||CL.mode||'team'; const SV=mode==='supv', area=SV?'supv':'team';
   const me=clMe(), role=currentRole();
   const roles=me?staffRolesOf(me):[], title=me?staffTitleOf(me):'';
-  const nm=me?String(me['Clinician']||'').trim().toLowerCase():'';
-  const sups=me?superviseesOf(me._id).concat((STAFF||[]).filter(function(x){ return nm&&String(x['Reports To']||'').trim().toLowerCase()===nm; }).map(function(x){ return x._id; })):[];
+  const sups=me?(SV?superviseesOf(me._id):clReportsOf(me)):[];
   const supIds=sups.filter(function(id,i,a){ return a.indexOf(id)===i && id!==(me&&me._id); });
-  try{ if(pvOn()){ if(!pvCan('team','view')) return null; const sc=pvSc('team','view');   // new permissions: My Team follows the 'team' area's whose-data
+  try{ if(pvOn()){ if(!pvCan(area,'view')) return null; const sc=pvSc(area,'view');   // My Team → 'team' area, My Supervisees → 'supv' area (Roles & permissions)
     if(sc==='all') return {level:'all',me:me,sups:supIds}; if(sc==='site') return {level:'team',me:me,teams:me&&me['Team']?[me['Team']]:[],sups:supIds};
     if(sc==='sup') return {level:'sup',me:me,sups:supIds}; return null; } }catch(e){ return null; }
   if(role==='admin'||role==='superadmin'||roles.indexOf('Senior Leadership')>=0||/director/i.test(title)) return {level:'all',me:me,sups:supIds};
   if(roles.indexOf('Clinical Team Manager (CTM)')>=0||roles.indexOf('Program Manager')>=0||/team manager|program manager/i.test(title)) return {level:'team',me:me,teams:me&&me['Team']?[me['Team']]:[],sups:supIds};
-  if(role==='supervisor'||roles.indexOf('Clinical Supervisor')>=0||roles.indexOf('Supervisor')>=0||supIds.length) return {level:'sup',me:me,sups:supIds};
+  if(SV&&(role==='supervisor'||roles.indexOf('Clinical Supervisor')>=0||roles.indexOf('Supervisor')>=0||supIds.length)) return {level:'sup',me:me,sups:supIds};
+  if(!SV&&supIds.length) return {level:'sup',me:me,sups:supIds};
   return null;
 }
 function clActive(s){ return s && normStatus(s['Employee Status'])!=='Terminated'; }
@@ -2316,34 +2338,522 @@ function clRates(a,ppsOrPeople){
 // Dec 1: supervisors / CTMs / PMs / SLT open any of their My Team people's Capacity Dashboards (CL_MGR_IDS = everyone on their My Team page).
 var CL_MGR_IDS={}, CAP_FROM_TEAM=null;
 function clGoToCap(id){ try{ CAP_FROM_TEAM=id; showPage('capacity',document.getElementById('nav-capacity')); capOpenDetail(id); }catch(e){ console.error('clGoToCap',e); } }
-function clBackToTeam(){ try{ CAP_FROM_TEAM=null; capDetailId=null; showPage('clin-leadership',document.getElementById('nav-clin-leadership')); }catch(e){ console.error('clBackToTeam',e); } }
+function clBackToTeam(){ try{ CAP_FROM_TEAM=null; capDetailId=null; const pg='clin-leadership'; showPage(pg,document.getElementById('nav-'+pg)); }catch(e){ console.error('clBackToTeam',e); } }
+// ══ c168: My Team overhaul — clinical hours graph & reports, intake stats, matching (taken / booked vs practice), missing info ══
+var CLX={metric:'hours', who:'__team', sel:null, people:[], prof:null, match:null, sign:null, busy:false};
+function clxPad(n){ return (n<10?'0':'')+n; }
+function clxKey(i){ return CAP_YEAR+'-'+clxPad(i+1); }
+function clxGoalPP(s,i){ try{ const raw=capGoalTables(s).raw, a=Math.min(i*14,CAP_GOAL_DAYS), b=Math.min((i+1)*14,CAP_GOAL_DAYS); return Math.max(0,raw[b]-raw[a]); }catch(e){ return 0; } }
+function clxCss(){ return '<style>'
+  +'.clx-sec{margin:30px 0 22px;border-radius:18px;background:#fff;border:1px solid #e3e7ee;border-top:5px solid var(--acc);box-shadow:0 4px 16px rgba(18,43,103,.08);overflow:hidden}'
+  +'.clx-sh{display:flex;align-items:center;gap:16px;padding:18px 24px;background:var(--bg);border-bottom:1px solid #e3e7ee;flex-wrap:wrap}'
+  +'.clx-num{flex:0 0 48px;height:48px;border-radius:50%;background:var(--acc);color:#fff;font-weight:900;font-size:23px;font-family:Montserrat,sans-serif;box-shadow:0 2px 6px rgba(0,0,0,.15);display:flex;align-items:center;justify-content:center}'
+  +'.clx-sh>div:nth-child(2){flex:1;min-width:260px}.clx-sh>div:not(.r){flex:1 1 420px;min-width:0}.clx-res{margin-top:16px;border:1px solid #dfe5ee;border-radius:14px;background:#fff;padding:16px 18px}.clx-resh{font-size:17px;font-weight:800;color:#122B67}.clx-ress{font-size:14px;color:#374151;margin-top:4px;line-height:1.5}.clx-resa{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0 6px}.clx-resa span{background:#f3f5f9;border-radius:10px;padding:7px 12px;font-size:14px;color:#374151}.clx-resa b{color:#122B67;font-size:15px;margin-left:4px}table.clx-rt{width:100%;border-collapse:collapse;font-size:15px;margin-top:6px}.clx-rt th{text-align:left;font-size:13.5px;font-weight:700;color:#4b5563;padding:10px 12px;border-bottom:2px solid #e5e7eb;text-transform:none;letter-spacing:0;background:transparent;white-space:normal;vertical-align:bottom}.clx-rt th.n{text-align:right}.clx-resw{overflow-x:auto}.clx-rt td{padding:12px;border-bottom:1px solid #eef1f5;color:#1f2937;line-height:1.4}.clx-rt .n{text-align:right}.clx-rt td.v{font-weight:800;color:#122B67}.clx-rt td.nm{font-weight:700}.clx-rt tbody tr:nth-child(even) td{background:#fafbfd}.clx-rt tr.me td{background:#e8f6f8!important}.clx-stx{display:inline-block;font-size:14px;font-weight:700;padding:3px 10px;border-radius:8px;white-space:nowrap}.clx-stx.up{background:#e7f6ec;color:#166534}.clx-stx.dn{background:#fdf1e3;color:#92400e}.clx-stx.same{background:#f1f3f6;color:#374151}.clx-st0{color:#9ca3af}.clx-cmp{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}.clx-ref{font-weight:600;opacity:.85;margin-left:2px}.clx-rk{margin-top:14px;border:1px solid #e3e7ee;border-radius:14px;padding:10px 14px;background:#fbfcfe}.clx-rkh{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;font-size:13px;color:#4b5563;margin-bottom:6px}.clx-rkh>b{color:#122B67;font-size:14px}.clx-rkl{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font-size:12px}.clx-rkl i{display:inline-block;width:3px;height:13px;border-radius:2px;margin-left:8px}.clx-rkl i.t{background:#18A9B6}.clx-rkl i.p{background:#9ca3af}.clx-rkr{display:grid;width:100%;box-sizing:border-box;grid-template-columns:26px 180px minmax(0,1fr) 84px 210px;gap:10px;align-items:center;padding:7px 4px;border-top:1px solid #eef1f5;font-size:13px}.clx-rkr.me{background:#eef8fa;border-radius:8px}.clx-rkn{width:22px;height:22px;border-radius:50%;background:#eef2fa;color:#122B67;font-weight:800;font-size:11.5px;display:flex;align-items:center;justify-content:center}.clx-rknm{font-weight:700;color:#122B67;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.clx-rkb{position:relative;width:100%;height:12px;background:#eef1f5;border-radius:6px;display:flex;overflow:visible}.clx-rkb>i{display:block;height:100%}.clx-rkb>i:first-child{border-radius:6px 0 0 6px}.clx-rkb>i:last-of-type{border-radius:0 6px 6px 0}.clx-rkb>u{position:absolute;top:-4px;width:3px;height:20px;border-radius:2px;text-decoration:none}.clx-rkb>u.t{background:#18A9B6}.clx-rkb>u.p{background:#9ca3af}.clx-rkv{text-align:right;font-weight:800;color:#122B67;font-size:14px}.clx-rkv small{font-weight:600;color:#6b7280;font-size:11px}.clx-rkc{display:flex;flex-direction:column;gap:1px;font-size:11.5px}.clx-rkd.up{color:#15803d;font-weight:700}.clx-rkd.dn{color:#b45309;font-weight:700}.clx-rkd.eq{color:#6b7280}@media (max-width:900px){.clx-rkr{grid-template-columns:24px 1fr 70px}.clx-rkb,.clx-rkc{grid-column:2/4}}.clx-st{font-size:21px;font-weight:800;color:#122B67;font-family:Montserrat,sans-serif;line-height:1.25}.clx-sd{font-size:13.5px;color:#4b5563;margin-top:3px}.clx-sh .r{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}'
+  +'.clx-sh select{font:inherit;font-size:13px;padding:5px 8px;border:1px solid #cfd8e3;border-radius:8px;background:#fff}'
+  +'.clx-sb{padding:16px 24px 20px;overflow-x:auto}'
+  +'.clx-t{width:100%;border-collapse:collapse;font-size:13px}.clx-t th{text-align:left;font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;color:#8a8f9e;padding:6px 8px;border-bottom:1px solid #e8ecf3;white-space:normal;vertical-align:bottom}'
+  +'.clx-t td{padding:8px 8px;border-bottom:1px solid #f1f2f4;vertical-align:middle;white-space:normal}.clx-t tr.tot td{font-weight:800;background:#f7f9fc}.clx-t .n{text-align:right;white-space:nowrap}'
+  +'.clx-t th.grp{text-align:center;font-size:11px;color:#122B67;background:#f4f6fa;border-bottom:0}.clx-t th.gl{border-left:2px solid #fff}'
+  +'.clx-g2{display:grid;grid-template-columns:1fr 1fr;gap:0}.clx-g2>div+div{border-left:1px solid #eef0f3}@media(max-width:1100px){.clx-g2{grid-template-columns:1fr}.clx-g2>div+div{border-left:0;border-top:1px solid #eef0f3}}'
+  +'.clx-pill{display:inline-block;font-size:11.5px;font-weight:800;border-radius:99px;padding:2px 9px;white-space:nowrap}.clx-pill.ok{background:#e3f5f6;color:#0b4f56}.clx-pill.warn{background:#fff4e5;color:#8a5208}.clx-pill.bad{background:#fdecec;color:#b91c1c}.clx-pill.na{background:#f1f3f6;color:#6b7280}'
+  +'.clx-lk{font:inherit;font-size:12px;font-weight:700;color:#122B67;background:#eef1f8;border:0;border-radius:7px;padding:5px 10px;cursor:pointer;white-space:nowrap}.clx-lk:hover{background:#dfe5f3}'
+  +'.clx-leg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:#6b7280;margin:0 0 4px}.clx-leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}'
+  +'.clx-muted{font-size:12.5px;color:#9ca3af;padding:10px 0}'
+  +'.clx-plain th{text-transform:none;letter-spacing:0;font-size:12px;font-weight:700;color:#4b5563;background:none;cursor:default}.clx-plain th small{display:block;font-weight:500;color:#9ca3af;font-size:11px}.clx-plain td{font-size:13.5px}'
+  +'.clx-good{color:#0b7a83;font-weight:800}.clx-warn{color:#b45309;font-weight:800}.clx-bad{color:#b91c1c;font-weight:800}.clx-dim{color:#9ca3af}.clx-t tr.prac td{background:#fff;color:#6b7280;font-weight:700}'
+  +'.clx-big{font-size:15px;font-weight:800;color:#122B67}.clx-sm{font-size:11.5px;color:#6b7280;margin-top:1px}'
+  +'.clx-verd{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:800;border-radius:8px;padding:5px 9px;line-height:1.25}.clx-verd.ok{background:#e3f5f6;color:#0b4f56}.clx-verd.warn{background:#fff4e5;color:#8a5208}.clx-verd.bad{background:#fdecec;color:#b91c1c}.clx-verd.na{background:#f1f3f6;color:#4b5563}'
+  +'.clx-how{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px}.clx-how div{flex:1;min-width:220px;background:#f7f9fc;border-radius:10px;padding:8px 12px;font-size:12.5px;color:#374151}.clx-how b{color:#122B67}'
+  +'.clx-sum{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}.clx-sum div{flex:1;min-width:140px;border-radius:12px;padding:10px 12px;background:#f7f9fc}.clx-sum b{display:block;font-size:22px;color:#122B67;line-height:1.1}.clx-sum span{font-size:12px;color:#4b5563}.clx-sum .hot{background:#fdecec}.clx-sum .hot b{color:#b91c1c}'
+  +'.clx-boxes .clx-box{flex:1;min-width:140px;text-align:left;font:inherit;border:2px solid transparent;border-radius:12px;padding:10px 12px;background:#f7f9fc;cursor:pointer;display:flex;flex-direction:column}.clx-box b{font-size:22px;color:#122B67;line-height:1.1}.clx-box span{font-size:12px;color:#4b5563}.clx-box i{font-style:normal;font-size:11.5px;font-weight:700;color:#122B67;margin-top:4px}'
+  +'.clx-box:hover{border-color:#cfd8e3}.clx-box.on{border-color:#122B67;background:#eef2fa}.clx-box.hot{background:#fdecec}.clx-box.hot b{color:#b91c1c}.clx-box.hot.on{border-color:#b91c1c}'
+  +'.clx-coach{display:flex;flex-direction:column;gap:8px}.clx-cr{display:flex;gap:12px;align-items:flex-start;padding:10px 12px;border:1px solid #eef0f3;border-radius:12px;background:#fff}.clx-crn{flex:0 0 26px;height:26px;border-radius:50%;background:#eef2fa;color:#122B67;font-weight:800;font-size:12.5px;display:flex;align-items:center;justify-content:center}'
+  +'.clx-crw{flex:1;min-width:0}.clx-crh{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.clx-crh>b{font-size:14.5px;color:#122B67}.clx-sup{font-size:12px;color:#4b5563;background:#f3f4f6;border-radius:8px;padding:3px 8px}.clx-sup b{color:#122B67}'
+  +'.clx-crf{font-size:13.5px;color:#1f2937;margin-top:5px;font-weight:600}.clx-cra{font-size:12px;color:#6b7280;margin-top:3px}'
+  +'.clx-mrow{display:grid;grid-template-columns:200px 1fr auto;gap:12px;align-items:center;padding:10px 4px;border-top:1px solid #f1f2f4}.clx-mrow:first-child{border-top:0}'
+  +'.clx-mi{display:flex;flex-wrap:wrap;gap:6px}.clx-tag{font-size:12px;font-weight:700;border-radius:8px;padding:4px 9px;background:#f1f3f6;color:#374151;white-space:nowrap}.clx-tag.bad{background:#fdecec;color:#b91c1c}.clx-tag.warn{background:#fff4e5;color:#8a5208}'
+  +'.clx-mrow details{grid-column:2/4}.clx-mrow summary{font-size:12px;color:#6b7280;cursor:pointer}.clx-mrow details div{font-size:12.5px;color:#374151;margin-top:4px;line-height:1.6}'
+  +'@media(max-width:900px){.clx-mrow{grid-template-columns:1fr}.clx-mrow details{grid-column:1}}'
+  +'</style>'; }
+function clxSec(n,acc,bg,title,desc,right,body,id){ return '<section class="clx-sec" style="--acc:'+acc+';--bg:'+bg+'"'+(id?' id="'+id+'-s"':'')+'><div class="clx-sh"><span class="clx-num">'+n+'</span><div><div class="clx-st">'+title+'</div><div class="clx-sd">'+desc+'</div></div>'+(right?'<div class="r">'+right+'</div>':'')+'</div><div class="clx-sb">'+body+'</div></section>'; }
+function clxShell(){ return clxCss()+'<div id="clx-hrs"></div><div id="clx-int"></div><div id="clx-match"></div><div id="clx-off"></div><div id="clx-miss"></div><div id="clx-sup"></div>'; }
+// ── Coaching & check-in recommendations (c171): one ranked list of the people who are behind on anything in the
+// sections below, each with the focus for the check-in. If they're on your team but not your clinical supervisee,
+// their clinical supervisor is named so you can loop them in.
+function clxCoach(R){
+  const el=document.getElementById('clx-coach'); if(!el) return;
+  try{ const me=clMe(), mine=me?superviseesOf(me._id):[], byId={}; (R||[]).forEach(function(r){ byId[r.id]=r; });
+    const mS=CLX.mS||{}, pr=mS.prac||{}, by=mS.by||{}, list=[];
+    CLX.people.forEach(function(s){ const r=byId[s._id]||{flags:[]}, f=[];
+      // capacity + notes + licenses + leave (the flags My Team already computes)
+      (r.flags||[]).forEach(function(x){ if(x.sev>=1&&!/On leave|Offboarding/i.test(x.t)) f.push({sev:x.sev,t:x.t+(x.d?' — '+x.d:'')}); });
+      const it=(CLX.int||[]).find(function(x){ return x.s._id===s._id; });
+      if(it&&it.p){ if(it.needN>0&&!it.open) f.push({sev:3,t:'Behind on hours but not taking new clients'}); else if(it.diff<0) f.push({sev:2,t:'Asking Intake for '+Math.abs(it.diff)+' fewer client'+(Math.abs(it.diff)===1?'':'s')+' than needed to catch up'}); }
+      const b=by[s._id]; if(b&&b.sent){ const back=(b.acc||0)+(b.dec||0)?Math.round(100*(b.dec||0)/((b.acc||0)+(b.dec||0))):null;
+        if(back!=null&&pr.back!=null&&back>=pr.back+15&&(b.dec||0)>=2) f.push({sev:2,t:'Sends back '+back+'% of clients from Intake (practice '+pr.back+'%)'});
+        if(b.hrs!=null&&pr.hrs!=null&&b.hrs>Math.max(24,pr.hrs*1.5)) f.push({sev:1,t:'Slow to answer Intake — '+b.hrs+' hrs (practice '+pr.hrs+')'});
+        if(b.book!=null&&pr.book!=null&&b.book<=pr.book-15&&(b.acc||0)>=3) f.push({sev:2,t:'Low booking success — '+b.book+'% (practice '+pr.book+'%)'}); }
+      const o=(CLX.off||[]).find(function(x){ return x.s._id===s._id; }); if(o&&o.res>=4&&o.pct!=null&&o.pct<50) f.push({sev:2,t:'Uses '+o.pct+'% of their reserved office time'});
+      const m=(CLX.miss||[]).find(function(x){ return x.s._id===s._id; });
+      if(m){ m.tags.forEach(function(t){ if(/^Overdue/.test(t[1])&&!/license/i.test(t[1])) f.push({sev:2,t:t[1]}); }); if(m.fields.length>=3) f.push({sev:1,t:m.fields.length+' Employee File fields missing'}); }
+      if(!f.length) return;
+      f.sort(function(a,c){ return c.sev-a.sev; });
+      const supName=String(s['Supervisor']||'').trim(), isMine=mine.indexOf(s._id)>=0;
+      list.push({clin:!!r.clin,s:s,f:f,score:f.reduce(function(a,x){ return a+x.sev*x.sev; },0),sup:(!isMine&&supName&&supName!=='N/A')?supName:'',mine:isMine}); });
+    list.sort(function(a,c){ return c.score-a.score||c.f[0].sev-a.f[0].sev; });
+    const lvl=function(sv){ return sv>=3?['bad','Check in this week']:sv===2?['warn','Check in soon']:['na','Keep an eye on']; };
+    const dot={bad:'#dc2626',warn:'#F2A54B',na:'#9ca3af'};
+    const body=list.length?'<table class="clx-t clx-plain clx-ct"><thead><tr><th style="width:24px"></th><th>Therapist</th><th>Check in about</th><th>Clinical supervisor</th><th></th></tr></thead><tbody>'+list.map(function(x,i){ const L=lvl(x.f[0].sev);
+        return '<tr><td><span title="'+L[1]+'" style="display:inline-block;width:10px;height:10px;border-radius:50%;background:'+dot[L[0]]+'"></span></td><td style="white-space:nowrap"><b>'+hesc(x.s['Clinician']||'')+'</b></td>'
+          +'<td>'+hesc(x.f[0].t)+(x.f.length>1?' <span class="clx-dim" title="'+hesc(x.f.slice(1).map(function(y){ return y.t; }).join('\n'))+'">+'+(x.f.length-1)+' more</span>':'')+'</td>'
+          +'<td style="white-space:nowrap">'+(x.sup?hesc(x.sup)+' <span class="clx-dim">· loop in</span>':x.mine?'<span class="clx-dim">You</span>':'<span class="clx-dim">—</span>')+'</td>'
+          +'<td class="n">'+(x.clin?'<button class="clx-lk" onclick="clGoToCap(\''+hesc(x.s._id)+'\')">Capacity →</button>':'<button class="clx-lk" onclick="clxOpenFile(\''+hesc(x.s._id)+'\')">Employee File →</button>')+'</td></tr>'; }).join('')+'</tbody></table><div class="clx-sm" style="margin-top:6px"><span style="color:#dc2626">●</span> check in this week · <span style="color:#F2A54B">●</span> check in soon · <span style="color:#9ca3af">●</span> keep an eye on · hover “+N more” for the rest</div>'
+      :'<div class="clx-muted" style="color:#16a34a;font-weight:700">✓ Nobody on your team is behind right now.</div>';
+    el.innerHTML=clxSec(7,'#122B67','#eef2fa','Coaching & check-in recommendations','Everyone behind on anything above, most urgent first — one line each with the main thing to talk about.','',body);
+  }catch(e){ console.error('clxCoach',e); el.innerHTML=''; }
+}
+// ── 6. Supervision provided (c174) — total supervision hours each supervisor mapped to this team gave, from closed
+// pay periods (SUP PAID + SUP UNPAID together; the paid/unpaid split stays on their Pay Period Snapshot).
+// Source: kv/app_team_stats['sup_'+ppId][sid] = {m: minutes, n: sessions}, written when a pay period closes.
+// Periods closed before c174 have no sup_ entry: payroll staff rebuild them once (automatic), and anyone who can read
+// a supervisor's Pay Period Snapshots gets those periods from summary.supProv instead.
+var CLX_SUP={rebuilt:false, st:{}};
+function clxSupMode(){ let sc=null; try{ sc=clScope(); }catch(e){} return {mine:!!(sc&&CL.mode==='supv'&&sc.level==='sup'), site:sc&&sc.level==='team'?sc.teams[0]:null}; }
+function clxSupList(M){
+  const me=clMe(), lc=function(v){ return String(v||'').trim().toLowerCase(); }, out={};
+  const add=function(s){ if(s&&clActive(s)) out[s._id]=s; };
+  const byName=function(nm){ nm=lc(nm); return nm&&nm!=='n/a'?(STAFF||[]).find(function(x){ return lc(x['Clinician'])===nm; }):null; };
+  if(M.mine){ if(me) add(me); return Object.keys(out).map(function(k){ return out[k]; }); }
+  const site=M.site;
+  if(site) (STAFF||[]).forEach(function(x){ if(x['Team']===site&&clActive(x)&&superviseesOf(x._id).length) add(x); });   // supervisors who sit at this site
+  CLX.people.forEach(function(s){ add(byName(s['Supervisor'])); });                                                       // supervisors of anyone on this page
+  if(me&&superviseesOf(me._id).length) add(me);
+  return Object.keys(out).map(function(k){ return out[k]; });
+}
+async function clxSupStmts(sid){
+  if(sid in CLX_SUP.st) return CLX_SUP.st[sid];
+  CLX_SUP.st[sid]=null;
+  try{ if(!window.payStore||!payStore.myStatements) return null; const L=await payStore.myStatements(sid); if(!Array.isArray(L)) return null;
+    const best={}; L.forEach(function(x){ if(!x||x.kind!=='ppu'||!x.ppId||String(x.ppId).slice(0,4)!==String(CAP_YEAR)) return; if(!best[x.ppId]||(+x.version||1)>(+best[x.ppId].version||1)) best[x.ppId]=x; });
+    const o={}; Object.keys(best).forEach(function(k){ const sp=(best[k].summary||{}).supProv; o[k]=sp&&sp.n?{m:+sp.mins||0,n:+sp.n||0}:{m:0,n:0}; });
+    CLX_SUP.st[sid]=o; return o; }catch(e){ return null; }
+}
+async function clxSup(){
+  const el=document.getElementById('clx-sup'); if(!el) return;
+  const T='Supervision provided — '+CAP_YEAR, D='Total supervision hours each supervisor gave (paid and unpaid together), from closed pay periods. Includes supervisees at other sites.';
+  const wrap=function(body){ return clxSec(6,'#F2A54B','#fff8ee',T,D,'',body); };
+  try{
+    let TS=(CL.stats&&CL.stats.team)||{}; const yr=String(CAP_YEAR);
+    const pps=function(){ return Object.keys(TS).filter(function(k){ return /^\d{4}-\d{2}$/.test(k)&&k.slice(0,4)===yr; }).sort(); };
+    let closed=pps(), miss=closed.filter(function(k){ return !TS['sup_'+k]; });
+    if(miss.length&&!CLX_SUP.rebuilt&&pvS('ppu','manage')&&typeof kpiBackfill==='function'){   // one-time rebuild of older closed periods
+      CLX_SUP.rebuilt=true; el.innerHTML=wrap('<div class="clx-muted">Adding supervision hours from the pay periods closed so far…</div>');
+      try{ await kpiBackfill(true); const r=await window.storage.get('app_team_stats'); const d=r&&r.value?(JSON.parse(r.value)||{}):null; if(d&&CL.stats){ CL.stats.team=d; TS=d; } }catch(e){ console.error(e); }
+      if(document.getElementById('clx-sup')!==el) return;
+      closed=pps(); miss=closed.filter(function(k){ return !TS['sup_'+k]; });
+    }
+    const M=clxSupMode(), sups=clxSupList(M);
+    if(!sups.length){ el.innerHTML=wrap('<div class="clx-muted">'+(M.mine?'Nobody lists you as their clinical supervisor yet.':'No clinical supervisors are mapped to this team yet — set the Supervisor field in each person’s Employee File.')+'</div>'); return; }
+    if(!closed.length){ el.innerHTML=wrap('<div class="clx-muted">Supervision hours appear once payroll closes a pay period.</div>'); return; }
+    const STM={}; if(miss.length) await Promise.all(sups.map(function(s){ return clxSupStmts(s._id).then(function(o){ STM[s._id]=o; }); }));
+    if(document.getElementById('clx-sup')!==el) return;
+    const last=closed[closed.length-1], here={}; CLX.people.forEach(function(s){ here[s._id]=1; });
+    let gaps=0;
+    const rows=sups.map(function(s){ let m=0,n=0,lm=null,known=0;
+        closed.forEach(function(k){ let x=null; const d=TS['sup_'+k]; if(d) x=d[s._id]||{m:0,n:0}; else if(STM[s._id]) x=STM[s._id][k]||{m:0,n:0};
+          if(!x) return; known++; m+=+x.m||0; n+=+x.n||0; if(k===last) lm=+x.m||0; });
+        if(known<closed.length) gaps++;
+        const sv=superviseesOf(s._id).filter(function(id){ const p=(STAFF||[]).find(function(z){ return z._id===id; }); return p&&clActive(p); });
+        return {s:s,h:Math.round(m/6)/10,n:n,lh:lm==null?null:Math.round(lm/6)/10,avg:known?Math.round(m/60/known*10)/10:null,known:known,sv:sv.length,svHere:sv.filter(function(id){ return here[id]; }).length}; })
+      .sort(function(a,b){ return b.h-a.h||String(a.s['Clinician']).localeCompare(String(b.s['Clinician'])); });
+    const tot=Math.round(rows.reduce(function(a,r){ return a+r.h; },0)*10)/10, ltot=Math.round(rows.reduce(function(a,r){ return a+(r.lh||0); },0)*10)/10, me=clMe();
+    const lastLbl='PP'+(+last.slice(5));
+    let body='<div class="clx-sum"><div><b>'+tot+'</b><span>supervision hours provided this year</span></div><div><b>'+ltot+'</b><span>in the last closed pay period ('+lastLbl+')</span></div><div><b>'+rows.length+'</b><span>supervisor'+(rows.length===1?'':'s')+' '+(M.mine?'(you)':'mapped to this team')+'</span></div></div>'
+      +'<table class="clx-t clx-plain"><thead><tr><th>Supervisor</th><th>Site</th><th class="n">Supervisees</th><th class="n">Sessions</th><th class="n">Hours provided · YTD</th><th class="n">Avg per pay period</th><th class="n">Last PP ('+lastLbl+')</th></tr></thead><tbody>'
+      +rows.map(function(r){ return '<tr><td><b>'+hesc(r.s['Clinician']||'')+'</b>'+(me&&r.s._id===me._id?' <span class="clx-dim">(you)</span>':'')+'</td><td>'+hesc(String(teamLabel(r.s['Team'])||r.s['Team']||'—').replace(/ Team$/,''))+'</td>'
+        +'<td class="n">'+r.sv+(!M.mine&&r.svHere!==r.sv?' <span class="clx-dim">('+r.svHere+' here)</span>':'')+'</td>'
+        +'<td class="n">'+(r.known?r.n:'—')+'</td><td class="n"><b>'+(r.known?r.h:'—')+'</b>'+(r.known&&r.known<closed.length?' <span class="clx-dim" title="Only '+r.known+' of '+closed.length+' closed pay periods could be read">*</span>':'')+'</td>'
+        +'<td class="n">'+(r.avg==null?'—':r.avg)+'</td><td class="n">'+(r.lh==null?'—':r.lh)+'</td></tr>'; }).join('')+'</tbody></table>'
+      +'<div class="clx-sm" style="margin-top:8px">Hours are the length of each SUP PAID or SUP UNPAID appointment the supervisor ran (1 hour if no end time), counted in the pay period it closed in. Supervisees = active people whose Supervisor field names them'+(M.mine?'':'; “here” = on this page')+'.'
+      +(gaps?' <b>*</b> Some older pay periods haven’t been added yet'+(pvS('ppu','manage')?' — <button class="clx-lk" onclick="CLX_SUP.rebuilt=false;clxRebuild()">Rebuild from closed pay periods</button>':' — a payroll admin can add them by opening My Team once.'):'')+'</div>';
+    el.innerHTML=wrap(body);
+  }catch(e){ console.error('clxSup',e); el.innerHTML=wrap('<div class="clx-muted">Could not load supervision hours.</div>'); }
+}
+async function clxFill(R){
+  try{ CLX_PRAC={}; CLX.rows=R||[]; CLX.people=(R||[]).map(function(r){ return r.s; }).filter(Boolean); clxHoursPaint();
+    await Promise.all([clxIntake(),clxMatch(),clxOffice(),clxMissing(),clxSup()].map(function(p){ return Promise.resolve(p).catch(function(){}); })); clxCoach(R); }catch(e){ console.error('clxFill',e); } }
+// ── 1. Clinical hours by pay period (team / one person) ──
+function clxSeries(){
+  const data=(typeof CLINICAL_HOURS_DATA!=='undefined')?CLINICAL_HOURS_DATA:null; if(!data) return null;
+  const n=data.periodQuarter?data.periodQuarter.length:26, P=CLX.who==='__team'?CLX.people:CLX.people.filter(function(s){ return s._id===CLX.who; });
+  const hrs=new Array(n).fill(0), goal=new Array(n).fill(0), has=new Array(n).fill(false), per={};
+  P.forEach(function(s){ let A=null; try{ A=capActualPeriods(s); }catch(e){} if(!A) return; per[s._id]={h:[],g:[]};
+    for(let i=0;i<n;i++){ const g=clxGoalPP(s,i), h=i<=A.last?(A.per[i]||0):0; per[s._id].h[i]=h; per[s._id].g[i]=g; if(i<=A.last){ hrs[i]+=h; goal[i]+=g; if(h>0) has[i]=true; } } });
+  const cats={}; try{ const T=(CL.stats&&CL.stats.team)||{}; for(let i=0;i<n;i++){ const x=T[clxKey(i)]; if(!x) continue; const o={ind:0,cpl:0,grp:0,oth:0}; let any=false;
+      P.forEach(function(s){ const r=x[s._id]; if(r&&r.cat){ any=true; Object.keys(o).forEach(function(k){ o[k]+=+r.cat[k]||0; }); } }); if(any) cats[i]=o; } }catch(e){}
+  return {n:n,hrs:hrs,goal:goal,has:has,per:per,cats:cats,P:P,prov:data.prov||{},data:data};
+}
+// c176: Attainment over time vs the yearly goal — cumulative hours ÷ cumulative hours expected (ramp/leave-adjusted
+// goal tables, same as Insights & Reports "Attainment by site") at the end of each pay period. Team / person vs practice.
+function clxCum(S){
+  const n=S.n, end=function(i){ return Math.min((i+1)*14,CAP_GOAL_DAYS); };
+  const one=function(list,perOf,full){ const a=new Array(n).fill(0), e=new Array(n).fill(0), people={}; let yr=0;
+    list.forEach(function(s){ let T=null; try{ T=capGoalTables(s); }catch(e){} if(!T||!T.adj) return; const h=perOf(s); if(!h) return; let c=0;
+      const o=people[s._id]={a:[],e:[],yr:(function(){ if(full){ try{ const c=capCompute(s); if(c&&c.annual!=null) return +c.annual; }catch(e){} } return T.adj[Math.min(364,CAP_GOAL_DAYS)]||0; })()}; yr+=o.yr;   // year goal = 26 pay periods (the table runs past year end)
+      for(let i=0;i<n;i++){ c+=h[i]||0; const g=T.adj[end(i)]||0; a[i]+=c; e[i]+=g; o.a[i]=c; o.e[i]=g; } });
+    return {a:a,e:e,yr:yr,people:people}; };
+  const team=one(S.P,function(s){ return S.per[s._id]?S.per[s._id].h:null; },true);
+  let prac=null; try{ prac=one(capClinicians(),function(s){ try{ const A=capActualPeriods(s); return A?A.per.map(function(v,i){ return i<=A.last?(v||0):0; }):null; }catch(e){ return null; } }); }catch(e){}
+  return {team:team,prac:prac};
+}
+// c177: under the graph — every team member ranked on the measure the dropdown shows, vs the team and the practice.
+// Measures are the year so far: hours = avg credited hours per pay period · ytd = attainment vs the yearly goal so far ·
+// att = share of pay periods at or above that period's goal · types = credited hours by session type (ranked by total).
+function clxPersonStats(s){
+  let A=null; try{ A=capActualPeriods(s); }catch(e){} if(!A||A.last<0) return null;
+  const pq=(CLINICAL_HOURS_DATA&&CLINICAL_HOURS_DATA.periodQuarter)||[]; let h=0,k=0,met=0,gk=0;
+  for(let i=0;i<=A.last;i++){ if(pq[i]<0) continue; const v=A.per[i]||0, g=clxGoalPP(s,i); h+=v; if(v>0||g>0) k++; if(g>0){ gk++; if(v>=g-0.05) met++; } }
+  let att=null; try{ const T=capGoalTables(s), e=T.adj[Math.min((A.last+1)*14,CAP_GOAL_DAYS)]||0; if(e>0.5) att=h/e*100; }catch(e){}
+  return {hrs:k?h/k:null, ytd:att, att:gk?met/gk*100:null, met:met, gk:gk};
+}
+function clxCatTot(sid){ const TS=(CL.stats&&CL.stats.team)||{}, yr=String(CAP_YEAR), o={ind:0,cpl:0,grp:0,oth:0}; let any=false;
+  Object.keys(TS).forEach(function(k){ if(!/^\d{4}-\d{2}$/.test(k)||k.slice(0,4)!==yr) return; const r=(TS[k]||{})[sid]; if(r&&r.cat){ any=true; Object.keys(o).forEach(function(c){ o[c]+=+r.cat[c]||0; }); } });
+  return any?o:null; }
+var CLX_PRAC={};
+// c178: under the graph — one plain, calm results table for what the graph measures (year so far). Designed for easy
+// reading: plain words, one idea per column, status shown as icon + word (never color alone), no tiny numbers.
+function clxRank(M){
+  try{
+    const key=M==='hours'?'hrs':M;
+    const val=function(s){ if(M==='types'){ const o=clxCatTot(s._id); return o?o.ind+o.cpl+o.grp+o.oth:null; } const x=clxPersonStats(s); return x?x[key]:null; };
+    const rows=CLX.people.map(function(s){ return {s:s,v:val(s),mix:M==='types'?clxCatTot(s._id):null,x:M==='att'?clxPersonStats(s):null}; }).filter(function(r){ return r.v!=null; }).sort(function(a,b){ return b.v-a.v; });
+    if(!rows.length) return '';
+    const avg=function(a){ return a.length?a.reduce(function(x,y){ return x+y; },0)/a.length:null; };
+    const team=avg(rows.map(function(r){ return r.v; }));
+    if(CLX_PRAC[M]==null){ const pv=[]; try{ capClinicians().forEach(function(s){ const v=val(s); if(v!=null) pv.push(v); }); }catch(e){} CLX_PRAC[M]=pv.length?avg(pv):false; }
+    const prac=CLX_PRAC[M]===false?null:CLX_PRAC[M];
+    const pct=M==='ytd'||M==='att';
+    const fmt=function(v){ return v==null?'—':pct?Math.round(v)+'%':Math.round(v)+' hrs'; };
+    const near=function(v,b){ return Math.round(v)===Math.round(b); };   // 'Same' only when the shown numbers match, so the words never contradict them
+    const cmp=function(v,b,lab){ if(b==null) return ''; const ref=' <span class="clx-ref">('+fmt(b)+')</span>'; if(near(v,b)) return '<span class="clx-stx same">= Same as '+lab+ref+'</span>';
+      return v>b?'<span class="clx-stx up">↑ Higher than '+lab+ref+'</span>':'<span class="clx-stx dn">↓ Lower than '+lab+ref+'</span>'; };
+    const T={hours:['Average clinical hours each pay period','The number of credited clinical hours in a typical pay period this year.'],
+      ytd:['Progress toward the yearly goal','100% means right on pace for their yearly goal. More than 100% means ahead. Less means behind.'],
+      att:['Pay periods that met the goal','Out of this year’s pay periods so far, how many met that pay period’s goal.'],
+      types:['Clinical hours this year, by session type','Credited clinical hours so far this year, split by the kind of session.']}[M]||['',''];
+    const sel=CLX.who!=='__team'?CLX.who:null;
+    const CC=[['ind','Individual'],['cpl','Couples / family'],['grp','Groups'],['oth','Intake & other']];
+    let h='<div class="clx-res"><div class="clx-resh">'+T[0]+' · '+CAP_YEAR+' so far</div><div class="clx-ress">'+T[1]+'</div>'
+      +'<div class="clx-resa"><span>Team average <b>'+fmt(team)+'</b></span>'+(prac!=null?'<span>Practice average <b>'+fmt(prac)+'</b></span>':'')+'</div>'
+      +'<div class="clx-resw"><table class="clx-rt"><thead><tr><th>Name</th>'+(M==='types'?CC.map(function(c){ return '<th class="n">'+c[1]+'</th>'; }).join('')+'<th class="n">Total</th>':'<th class="n">Result</th>')
+      +'<th>Compared with</th></tr></thead><tbody>'
+      +rows.map(function(r){ return '<tr'+(sel===r.s._id?' class="me"':'')+'><td class="nm">'+hesc(r.s['Clinician']||'')+'</td>'
+        +(M==='types'?CC.map(function(c){ return '<td class="n">'+Math.round((r.mix&&r.mix[c[0]])||0)+'</td>'; }).join('')+'<td class="n v">'+Math.round(r.v)+'</td>':'<td class="n v">'+(M==='att'&&r.x?r.x.met+' of '+r.x.gk+' <span style="font-weight:600;color:#4b5563">('+fmt(r.v)+')</span>':fmt(r.v))+'</td>')
+        +'<td><div class="clx-cmp">'+cmp(r.v,team,'team')+cmp(r.v,prac,'practice')+'</div></td></tr>'; }).join('')+'</tbody></table></div></div>';
+    return h;
+  }catch(e){ console.error('clxRank',e); return ''; }
+}
+function clxHoursPaint(){
+  const el=document.getElementById('clx-hrs'); if(!el) return;
+  try{ const S=clxSeries(); const M=CLX.metric;
+    const opts='<select aria-label="Show" onchange="CLX.metric=this.value;clxHoursPaint()">'+[['hours','Clinical hours vs goal'],['ytd','Attainment over time (yearly goal)'],['att','Attainment % each pay period'],['types','Session types']].map(function(o){ return '<option value="'+o[0]+'"'+(M===o[0]?' selected':'')+'>'+o[1]+'</option>'; }).join('')+'</select>'
+      +'<select aria-label="Who" onchange="CLX.who=this.value;CLX.sel=null;clxHoursPaint()"><option value="__team">Whole team ('+CLX.people.length+')</option>'+CLX.people.slice().sort(function(a,b){ return String(a['Clinician']||'').localeCompare(String(b['Clinician']||'')); }).map(function(s){ return '<option value="'+hesc(s._id)+'"'+(CLX.who===s._id?' selected':'')+'>'+hesc(s['Clinician']||'')+'</option>'; }).join('')+'</select>';
+    const wrap=function(body){ return clxSec(1,'#122B67','#eef2fa','Clinical hours by pay period · '+CAP_YEAR,'Credited hours from the Capacity Dashboards. Choose what to show and for whom. Everyone’s results are listed under the graph.',opts,body); };
+    let h='';
+    if(!S){ el.innerHTML=wrap('<div class="clx-muted">No clinical hours loaded yet.</div>'); return; }
+    const idx=[]; for(let i=0;i<S.n;i++){ if(S.data.periodQuarter[i]<0) continue; if(S.has[i]) idx.push(i); }
+    if(CLX.sel==null||idx.indexOf(CLX.sel)<0) CLX.sel=idx.length?idx[idx.length-1]:null;
+    const W=1000,H=300,top=26,bot=50,L=46,Rr=16,N=26,bw=(W-L-Rr)/N; let svg='', mx=1, y;
+    const CC=[['ind','#122B67','Individual'],['cpl','#18A9B6','Couples / family'],['grp','#F2A54B','Groups'],['oth','#5EBAC8','Intake & other']];
+    const CU=M==='ytd'?clxCum(S):null, cp=function(o,i){ return o&&o.e[i]>0.5?o.a[i]/o.e[i]*100:null; };
+    if(M==='ytd'){ let lo=100, hi=100; idx.forEach(function(i){ [cp(CU.team,i),cp(CU.prac,i)].forEach(function(v){ if(v!=null){ lo=Math.min(lo,v); hi=Math.max(hi,v); } }); });
+      lo=Math.max(0,Math.min(80,Math.floor((lo-5)/10)*10)); hi=Math.max(120,Math.ceil((hi+5)/10)*10); mx=hi;
+      y=function(v){ return top+(H-top-bot)*(1-(v-lo)/(hi-lo)); };
+      for(let p=lo;p<=hi;p+=10) svg+='<line x1="'+L+'" y1="'+y(p)+'" x2="'+(W-Rr)+'" y2="'+y(p)+'" stroke="#f1f2f4"/><text x="'+(L-6)+'" y="'+(y(p)+4)+'" text-anchor="end" font-size="11" fill="#9ca3af">'+p+'%</text>';
+      svg+='<line x1="'+L+'" y1="'+y(100)+'" x2="'+(W-Rr)+'" y2="'+y(100)+'" stroke="#F2A54B" stroke-width="2.5" stroke-dasharray="7 5"/>';
+      for(let i=0;i<N&&i<S.n;i++){ if(S.data.periodQuarter[i]<0) continue; if(i%2===0) svg+=capPPAxisLab(L+i*bw+bw/2,H-bot+16,i,11); }
+      const line=function(o,col,dash,w,lab){ const P=idx.map(function(i){ return [i,cp(o,i)]; }).filter(function(q){ return q[1]!=null; }); if(!P.length) return;
+        svg+='<polyline points="'+P.map(function(q){ return (L+q[0]*bw+bw/2)+','+y(q[1]); }).join(' ')+'" fill="none" stroke="'+col+'" stroke-width="'+w+'"'+(dash?' stroke-dasharray="'+dash+'"':'')+' stroke-linejoin="round"/>';
+        P.forEach(function(q){ const cx=L+q[0]*bw+bw/2, sel=q[0]===CLX.sel&&lab;
+          svg+='<g style="cursor:pointer" onclick="CLX.sel='+q[0]+';clxHoursPaint()"><title>'+(lab?lab:'Practice')+' · through PP'+(q[0]+1)+': '+Math.round(q[1])+'% ('+Math.round(o.a[q[0]])+' of '+Math.round(o.e[q[0]])+' hrs expected)</title><circle cx="'+cx+'" cy="'+y(q[1])+'" r="'+(lab?(sel?7:4.5):3)+'" fill="'+(lab?(q[1]>=100?'#16a34a':q[1]>=90?'#F2A54B':'#dc2626'):col)+'" stroke="'+(sel?'#F2A54B':'#fff')+'" stroke-width="'+(sel?3:1.5)+'"/>'
+            +(lab&&(sel||q===P[P.length-1]||(P.length-1-P.indexOf(q))%3===0)?'<text x="'+cx+'" y="'+(y(q[1])-11)+'" text-anchor="middle" font-size="11" font-weight="800" fill="#122B67" paint-order="stroke" stroke="#fff" stroke-width="4">'+Math.round(q[1])+'%</text>':'')+'</g>'; });
+        const qe=P[P.length-1]; ends.push({x:L+qe[0]*bw+bw/2+12,y:y(qe[1]),t:(lab?(lab==='Team'?'Team':'This person'):'Practice')+' '+Math.round(qe[1])+'%',c:col}); };
+      const ends=[];
+      line(CU.prac,'#9ca3af','2 4',2,null); line(CU.team,'#122B67',null,3.5,CLX.who==='__team'?'Team':'This person');
+      ends.sort(function(a,b){ return a.y-b.y; }); for(let k=1;k<ends.length;k++) if(ends[k].y-ends[k-1].y<16) ends[k].y=ends[k-1].y+16;
+      ends.forEach(function(e){ svg+='<text x="'+e.x+'" y="'+(e.y+4)+'" font-size="12" font-weight="800" fill="'+(e.c==='#9ca3af'?'#6b7280':e.c)+'" paint-order="stroke" stroke="#fff" stroke-width="4">'+e.t+'</text>'; });
+    }
+    else if(M==='att'){ mx=Math.max(130,...idx.map(function(i){ return S.goal[i]>0?S.hrs[i]/S.goal[i]*100*1.1:0; })); }
+    else if(M==='types'){ mx=Math.max(1,...Object.keys(S.cats).map(function(k){ const o=S.cats[k]; return (o.ind+o.cpl+o.grp+o.oth)*1.12; })); }
+    else mx=Math.max(1,...idx.map(function(i){ return Math.max(S.hrs[i],S.goal[i])*1.15; }));
+    if(M!=='ytd') y=function(v){ return top+(H-top-bot)*(1-v/mx); };
+    for(let i=0;i<N&&i<S.n&&M!=='ytd';i++){ if(S.data.periodQuarter[i]<0) continue; const x=L+i*bw, cx=x+bw/2; if(i%2===0) svg+=capPPAxisLab(cx,H-bot+16,i,11);
+      if(!S.has[i]) continue; const sel=i===CLX.sel, clk=' style="cursor:pointer" onclick="CLX.sel='+i+';clxHoursPaint()"', prov=S.prov[i];
+      if(M==='types'){ const o=S.cats[i]; if(!o) continue; let acc=0; svg+='<g'+clk+'><title>PP'+(i+1)+': '+CC.map(function(c){ return c[2]+' '+Math.round(o[c[0]]); }).join(' · ')+' hrs</title>';
+        CC.forEach(function(c){ const v=o[c[0]]||0; if(v<=0) return; svg+='<rect x="'+(x+bw*.15)+'" y="'+y(acc+v)+'" width="'+(bw*.7)+'" height="'+(y(acc)-y(acc+v))+'" fill="'+c[1]+'"/>'; acc+=v; });
+        if(sel) svg+='<rect x="'+(x+bw*.15)+'" y="'+y(acc)+'" width="'+(bw*.7)+'" height="'+(y(0)-y(acc))+'" fill="none" stroke="#F2A54B" stroke-width="3"/>'; svg+='</g>'; continue; }
+      const v=M==='att'?(S.goal[i]>0?S.hrs[i]/S.goal[i]*100:0):S.hrs[i], ok=S.hrs[i]>=S.goal[i]-0.05, col=ok?'#16a34a':'#122B67';
+      svg+='<g'+clk+'><title>PP'+(i+1)+': '+Math.round(S.hrs[i]*10)/10+' of '+Math.round(S.goal[i]*10)/10+' hrs ('+(S.goal[i]>0?Math.round(S.hrs[i]/S.goal[i]*100):'—')+'%)'+(prov?' · not closed yet':'')+'</title>'
+        +'<rect x="'+(x+bw*.15)+'" y="'+y(v)+'" width="'+(bw*.7)+'" height="'+(y(0)-y(v))+'" rx="3" fill="'+col+'"'+(prov?' fill-opacity=".45" stroke="'+col+'" stroke-dasharray="3 2"':'')+(sel?' stroke="#F2A54B" stroke-width="3"':'')+'/>'
+        +'<text x="'+cx+'" y="'+(y(v)-5)+'" text-anchor="middle" font-size="10" font-weight="700" fill="'+col+'" paint-order="stroke" stroke="#fff" stroke-width="3">'+(M==='att'?Math.round(v)+'%':Math.round(v))+'</text>';
+      if(M==='hours'&&S.goal[i]>0) svg+='<line x1="'+(x+bw*.05)+'" x2="'+(x+bw*.95)+'" y1="'+y(S.goal[i])+'" y2="'+y(S.goal[i])+'" stroke="#F2A54B" stroke-width="2.5"/>';
+      svg+='</g>'; }
+    if(M==='att') svg+='<line x1="'+L+'" y1="'+y(100)+'" x2="'+(W-Rr)+'" y2="'+y(100)+'" stroke="#F2A54B" stroke-width="2.5" stroke-dasharray="7 5"/><text x="'+(W-Rr)+'" y="'+(y(100)-6)+'" text-anchor="end" font-size="12" font-weight="800" fill="#b45309" paint-order="stroke" stroke="#fff" stroke-width="4">100% of goal</text>';
+    if(M!=='ytd') svg+='<line x1="'+L+'" y1="'+y(0)+'" x2="'+(W-Rr)+'" y2="'+y(0)+'" stroke="#cbd5e1"/>';
+    const lastI=idx.length?idx[idx.length-1]:null, si=CLX.sel!=null?CLX.sel:lastI;
+    const ytdHead=M==='ytd'&&si!=null?(function(){ const T=CU.team, p=T.e[si]>0.5?Math.round(T.a[si]/T.e[si]*100):null, pp=CU.prac&&CU.prac.e[si]>0.5?Math.round(CU.prac.a[si]/CU.prac.e[si]*100):null, col=capStatusColor(p);
+        return '<div class="clx-sum"><div><b style="color:'+col+'">'+(p==null?'—':p+'%')+'</b><span>attainment through PP'+(si+1)+(pp!=null?' · practice '+pp+'%':'')+'</span></div><div><b>'+Math.round(T.a[si])+'</b><span>of '+Math.round(T.e[si])+' hrs expected by then</span></div><div><b>'+Math.round(T.yr)+'</b><span>hrs yearly goal ('+(CLX.who==='__team'?'team':'this person')+') · '+(T.a[si]>=T.yr?'already met':Math.round(T.yr-T.a[si])+' to go')+'</span></div></div>'; })():'';
+    const leg=M==='ytd'?ytdHead+'<div class="clx-leg"><span><i style="background:#122B67;height:3px;vertical-align:3px"></i>'+(CLX.who==='__team'?'your team':'this person')+' — hours so far ÷ hours expected so far</span><span><i style="background:#9ca3af;height:3px;vertical-align:3px"></i>entire practice</span><span><i style="background:#F2A54B;height:3px;vertical-align:3px"></i>100% = on pace for the yearly goal</span><span>dot: <b style="color:#16a34a">●</b> on pace <b style="color:#F2A54B">●</b> 90–99% <b style="color:#dc2626">●</b> under 90%</span></div>':M==='types'?'<div class="clx-leg">'+CC.map(function(c){ return '<span><i style="background:'+c[1]+'"></i>'+c[2]+'</span>'; }).join('')+'<span>· hours from closed pay periods</span></div>'
+      :'<div class="clx-leg"><span><i style="background:#16a34a"></i>met the goal</span><span><i style="background:#122B67"></i>under</span>'+(M==='hours'?'<span><i style="background:#F2A54B;height:3px;vertical-align:3px"></i>goal for that pay period</span>':'')+'<span>faded bar = uploaded, not closed yet</span></div>';
+    const noTypes=M==='types'&&!Object.keys(S.cats).length;
+    h+=leg+(noTypes?'<div class="clx-muted">Session types per person start with the next pay period that closes.'+(pvS('ppu','manage')?' <button class="clx-lk" onclick="clxRebuild()">Rebuild from closed pay periods</button>':' A Super Admin can rebuild them from closed pay periods.')+'</div>'
+      :(idx.length?'<svg viewBox="0 0 '+W+' '+H+'" width="100%" style="display:block">'+svg+'</svg>':'<div class="clx-muted">No pay periods with hours yet this year.</div>'));
+    if(!noTypes) h+=clxRank(M);
+    // report for the selected pay period
+    if(false){ const i=CLX.sel, st=capParseDate(S.data.periods[i]), en=new Date(st.getFullYear(),st.getMonth(),st.getDate()+13);
+      const rows=S.P.filter(function(s){ return S.per[s._id]; }).map(function(s){ const p=S.per[s._id]; return {s:s,h:p.h[i]||0,g:p.g[i]||0,c:(((CL.stats&&CL.stats.team)||{})[clxKey(i)]||{})[s._id]}; })
+        .filter(function(r){ return r.h>0||r.g>0; }).sort(function(a,b){ return (a.g>0?a.h/a.g:9)-(b.g>0?b.h/b.g:9); });
+      const pc=function(h,g){ return g>0?Math.round(h/g*100):null; }, pl=function(p){ return p==null?'<span class="clx-pill na">—</span>':'<span class="clx-pill '+(p>=100?'ok':p>=90?'warn':'bad')+'">'+p+'%</span>'; };
+      h+='<div style="border-top:1px solid #eef1f5;margin-top:8px;padding-top:10px"><div style="font-size:12px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#8a8f9e;margin-bottom:4px">PP'+(i+1)+' · '+(st.getMonth()+1)+'/'+st.getDate()+' – '+(en.getMonth()+1)+'/'+en.getDate()+(S.prov[i]?' · not closed yet':'')+'</div>'
+        +(M==='ytd'?(function(){ const PE=CU.team.people, rs=S.P.filter(function(s){ return PE[s._id]&&PE[s._id].e[i]>0.5; }).map(function(s){ const o=PE[s._id]; return {s:s,a:o.a[i],e:o.e[i],yr:o.yr,p:Math.round(o.a[i]/o.e[i]*100)}; }).sort(function(a,b){ return a.p-b.p; });
+          return '<table class="clx-t"><thead><tr><th>Person</th><th class="n">Hours so far</th><th class="n">Expected so far</th><th class="n">Attainment</th><th class="n">Yearly goal</th><th></th></tr></thead><tbody>'+rs.map(function(r){ return '<tr><td><b>'+hesc(r.s['Clinician']||'')+'</b></td><td class="n">'+Math.round(r.a)+'</td><td class="n">'+Math.round(r.e)+'</td><td class="n">'+pl(r.p)+'</td><td class="n">'+Math.round(r.yr)+'</td><td class="n"><button class="clx-lk" onclick="clGoToCap(\''+hesc(r.s._id)+'\')">Capacity →</button></td></tr>'; }).join('')+'</tbody></table></div>'; })():'')
+        +(M==='ytd'?'':'<table class="clx-t"><thead><tr><th>Person</th>'+(M==='types'?CC.map(function(c){ return '<th class="n">'+c[2]+'</th>'; }).join(''):'<th class="n">Clinical hours</th><th class="n">Goal</th><th class="n">Attainment</th>')+'<th></th></tr></thead><tbody>'
+        +rows.map(function(r){ return '<tr><td><b>'+hesc(r.s['Clinician']||'')+'</b></td>'+(M==='types'?CC.map(function(c){ return '<td class="n">'+(r.c&&r.c.cat?Math.round((+r.c.cat[c[0]]||0)*10)/10:'—')+'</td>'; }).join('')
+            :'<td class="n">'+Math.round(r.h*10)/10+'</td><td class="n">'+Math.round(r.g*10)/10+'</td><td class="n">'+pl(pc(r.h,r.g))+'</td>')+'<td class="n"><button class="clx-lk" onclick="clGoToCap(\''+hesc(r.s._id)+'\')">Capacity →</button></td></tr>'; }).join('')
+        +(M==='types'?'':'<tr class="tot"><td>Team total</td><td class="n">'+Math.round(S.hrs[i]*10)/10+'</td><td class="n">'+Math.round(S.goal[i]*10)/10+'</td><td class="n">'+pl(pc(S.hrs[i],S.goal[i]))+'</td><td></td></tr>')+'</tbody></table></div>'); }
+    el.innerHTML=wrap(h);
+  }catch(e){ console.error('clxHoursPaint',e); el.innerHTML=''; }
+}
+async function clxRebuild(){ try{ await kpiBackfill(false); CL.stats=null; await clLoadStats(); }catch(e){ console.error(e); } }
+// ── 2. Capacity vs what they ask Intake for (simple) ──
+function ipAvgUpd(p){ try{ const h=((p&&p.reqHist)||[]).map(function(x){ return new Date(x).getTime(); }).filter(function(x){ return !isNaN(x); }).sort(); if(h.length<2) return null; let t=0; for(let i=1;i<h.length;i++) t+=h[i]-h[i-1]; return Math.round(t/(h.length-1)/864e5); }catch(e){ return null; } }
+async function clxIntake(){
+  const el=document.getElementById('clx-int'); if(!el) return;
+  const T='Capacity vs. what they’re asking Intake for', D='Year-to-date capacity, the hours a week needed to catch up, and the new clients they’ve asked Intake for. 1 new weekly client ≈ 1 clinical hour a week.';
+  el.innerHTML=clxSec(2,'#18A9B6','#e8f7f8',T,D,'','<div class="clx-muted">Loading…</div>');
+  try{ if(!IF_DATA) await ifLoad(); }catch(e){}
+  try{ let clin=[]; try{ clin=capClinicians(); }catch(e){}
+    const rows=CLX.people.filter(function(s){ return !clin.length||clin.some(function(x){ return x._id===s._id; }); }).map(function(s){
+        let c=null; try{ c=capCompute(s); }catch(e){} const ok=c&&c.hasData!==false;
+        const row=(IF_DATA||[]).find(function(r){ return r.s&&r.s._id===s._id; }), p=row&&row.p, open=!!(p&&p.status==='open'), ask=open?(+p.openings||0):0;
+        const need=ok&&c.deficit>0.5?Math.round((c.deficitPerWeek||0)*10)/10:0, needN=need>0?Math.max(1,Math.ceil(need)):0;
+        let age=null; try{ age=p?ipAge(p):null; }catch(e){}
+        return {s:s,ok:ok,att:ok?c.attainPct:null,need:need,needN:needN,p:p,open:open,ask:ask,diff:ask-needN,avg:ipAvgUpd(p),age:age}; })
+      .sort(function(a,b){ return a.diff-b.diff||((a.att==null?999:a.att)-(b.att==null?999:b.att)); });
+    CLX.int=rows;
+    const cap=function(r){ if(r.att==null) return '<span class="clx-dim">—</span>'; const d=r.att-100; return d>=0?'<span class="clx-good">'+(d?d+'% over':'On goal')+'</span>':'<span class="'+(d<=-10?'clx-bad':'clx-warn')+'">'+Math.abs(d)+'% under</span>'; };
+    const gap=function(r){ if(!r.p) return '<span class="clx-dim">No profile</span>'; if(r.diff<0) return '<span class="'+(r.ask===0?'clx-bad':'clx-warn')+'">'+Math.abs(r.diff)+' under</span>'; return '<span class="clx-good">'+(r.diff?r.diff+' over':'Even')+'</span>'; };
+    const body=rows.length?'<table class="clx-t clx-plain"><thead><tr><th>Therapist</th><th>Capacity YTD</th><th>Hrs/wk to catch up<small>Capacity Dashboard</small></th><th>Asking Intake for<small>Clinical Profile</small></th><th>Under / over</th><th>Avg time between profile updates</th><th></th></tr></thead><tbody>'
+      +rows.map(function(r){ return '<tr><td><b>'+hesc(r.s['Clinician']||'')+'</b></td><td>'+cap(r)+'</td><td>'+(!r.ok?'<span class="clx-dim">—</span>':r.need>0?r.need+' hrs/wk <span class="clx-dim">(~'+r.needN+' client'+(r.needN===1?'':'s')+')</span>':'<span class="clx-dim">0 — on track</span>')+'</td>'
+        +'<td>'+(!r.p?'<span class="clx-dim">—</span>':r.open?r.ask+' client'+(r.ask===1?'':'s'):'<span class="clx-dim">Not taking (0)</span>')+'</td><td>'+gap(r)+'</td>'
+        +'<td>'+(r.avg!=null?'Every '+r.avg+' day'+(r.avg===1?'':'s'):r.age!=null?'<span class="clx-dim">Last updated '+(r.age===0?'today':r.age+' day'+(r.age===1?'':'s')+' ago')+'</span>':'<span class="clx-dim">Not set up</span>')+'</td>'
+        +'<td class="n"><button class="clx-lk" onclick="ipOpenFor(\''+hesc(r.s._id)+'\')">Profile →</button></td></tr>'; }).join('')+'</tbody></table>'
+      :'<div class="clx-muted">No clinicians with a capacity goal on this page.</div>';
+    el.innerHTML=clxSec(2,'#18A9B6','#e8f7f8',T,D,'',body);
+  }catch(e){ console.error('clxIntake',e); el.innerHTML=''; }
+}
+// ── 3. Intake stats: sent back, responsiveness, booking — vs team and practice (last 90 days) ──
+async function clxMatch(){
+  const el=document.getElementById('clx-match'); if(!el) return;
+  let S=null; try{ if(typeof vppCan==='function'&&vppCan('view')){ await vppLoad(); S=itcStats(VPP.rows); } else if(window.prospectStore&&prospectStore.teamStats){ const d=await prospectStore.teamStats(); if(d) S={by:d.by||{},prac:d.prac||null,at:d.at}; } }catch(e){ console.error(e); }
+  try{ const by=(S&&S.by)||{}, pr=(S&&S.prac)||{}, ids=CLX.people.filter(function(s){ return by[s._id]&&by[s._id].sent; });
+    const T={acc:0,dec:0,booked:0}, hrs=[]; ids.forEach(function(s){ const b=by[s._id]; T.acc+=b.acc||0; T.dec+=b.dec||0; T.booked+=b.booked||0; if(b.hrs!=null) hrs.push(b.hrs); });
+    const team={back:T.acc+T.dec?Math.round(100*T.dec/(T.acc+T.dec)):null, hrs:hrs.length?Math.round(hrs.reduce(function(a,x){ return a+x; },0)/hrs.length):null, book:T.acc?Math.round(100*T.booked/T.acc):null};
+    const prac={back:pr.took!=null?100-pr.took:null, hrs:pr.hrs!=null?pr.hrs:null, book:pr.book!=null?pr.book:null};
+    CLX.mS={by:by,prac:prac};
+    const cell=function(v,ref,unit,lowerBetter){ if(v==null) return '<span class="clx-dim">—</span>'; let cls=''; if(ref!=null&&ref!==0){ const d=lowerBetter?(ref-v)/ref:(v-ref)/ref; cls=d>0.05?'clx-good':d<-0.05?'clx-warn':''; } return '<span class="'+cls+'">'+v+unit+'</span>'; };
+    const rowsH=ids.map(function(s){ const b=by[s._id], back=(b.acc||0)+(b.dec||0)?Math.round(100*(b.dec||0)/((b.acc||0)+(b.dec||0))):null;
+        return '<tr><td><b>'+hesc(s['Clinician']||'')+'</b></td><td>'+cell(back,prac.back,'%',true)+'</td><td>'+cell(b.hrs,prac.hrs,' hrs',true)+'</td><td>'+cell(b.book,prac.book,'%',false)+'</td><td class="clx-dim">'+(b.sent||0)+'</td></tr>'; }).join('');
+    const body=ids.length?'<table class="clx-t clx-plain"><thead><tr><th>Therapist</th><th>Sent back</th><th>Time to answer Intake</th><th>Booking success</th><th>Clients sent</th></tr></thead><tbody>'+rowsH
+        +'<tr class="tot"><td>Your team</td><td>'+cell(team.back,prac.back,'%',true)+'</td><td>'+cell(team.hrs,prac.hrs,' hrs',true)+'</td><td>'+cell(team.book,prac.book,'%',false)+'</td><td>'+ids.reduce(function(a,s){ return a+(by[s._id].sent||0); },0)+'</td></tr>'
+        +'<tr class="tot prac"><td>Practice</td><td>'+(prac.back==null?'—':prac.back+'%')+'</td><td>'+(prac.hrs==null?'—':prac.hrs+' hrs')+'</td><td>'+(prac.book==null?'—':prac.book+'%')+'</td><td></td></tr></tbody></table>'
+        +'<div class="clx-sm" style="margin-top:8px"><span class="clx-good">Teal</span> = better than the practice · <span class="clx-warn">orange</span> = worse. Sent back = declined or returned ÷ answered. Booking success = booked a first session ÷ taken.</div>'
+      :'<div class="clx-muted">'+(S?'No clients sent to this team by Intake in the last 90 days.':'These appear once Intake has opened Intake Traffic Control.')+'</div>';
+    el.innerHTML=clxSec(3,'#F2A54B','#fff6ea','Intake stats — last 90 days','How often each therapist sends clients back, how fast they answer Intake, and how often clients book — compared with your team and the practice.','',body);
+  }catch(e){ console.error('clxMatch',e); el.innerHTML=''; }
+}
+// ── 5. Office utilization: hours reserved in Office Bookings vs in-person session hours (closed pay periods) ──
+// Reserved = approved bookings on the days of the chosen pay periods (weekly ones minus freed-up days).
+// In person = credited hours of in-person sessions from closed pay periods (app_team_stats[pp][sid].inp, any site).
+var CLX_OFF={rng:'last', view:'person'};
+function clxPPdays(i){ const out=[]; try{ const st=capParseDate(CLINICAL_HOURS_DATA.periods[i]); for(let k=0;k<14;k++){ const d=new Date(st.getFullYear(),st.getMonth(),st.getDate()+k); out.push(obIso(d)); } }catch(e){} return out; }
+// c175: Office utilization has two views — By person (reserved vs in-person hours) and By office (how much of each
+// office's booked time was used for in-person sessions) — plus a site-wide utilization score.
+// In-person hours are per person (not per room), so each person's use rate (in-person ÷ reserved, max 100%) is
+// spread across the offices they booked, in proportion to the hours booked.
+async function clxOffice(){
+  const el=document.getElementById('clx-off'); if(!el) return;
+  const V=CLX_OFF.view==='office'?'office':'person';
+  const T='Office utilization — are reserved offices being used?', D=V==='office'?'How much of each office’s booked time was used to see clients in person (from closed pay periods).':'Hours each person reserved in Office Bookings vs the hours they actually saw clients in person (from closed pay periods).';
+  try{ await obLoad(); }catch(e){}
+  try{ const TS=(CL.stats&&CL.stats.team)||{}, n=(CLINICAL_HOURS_DATA.periodQuarter||[]).length||26;
+    const closed=[]; for(let i=0;i<n;i++){ const x=TS[clxKey(i)]; if(x&&Object.keys(x).some(function(k){ return x[k]&&x[k].inp!=null; })) closed.push(i); }
+    const pick=CLX_OFF.rng==='last'?closed.slice(-1):CLX_OFF.rng==='3'?closed.slice(-3):closed;
+    const tog='<span role="group" aria-label="View" style="display:inline-flex;border:1px solid #b9dfe5;border-radius:9px;overflow:hidden;margin-right:8px">'+[['person','By person'],['office','By office']].map(function(o,i){ const on=V===o[0];
+        return '<button type="button" onclick="CLX_OFF.view=\''+o[0]+'\';clxOffice()" aria-pressed="'+on+'" style="font:inherit;font-size:12.5px;font-weight:700;padding:6px 12px;border:0;'+(i?'border-left:1px solid #b9dfe5;':'')+'cursor:pointer;background:'+(on?'#0b4f56':'#fff')+';color:'+(on?'#fff':'#0b4f56')+'">'+o[1]+'</button>'; }).join('')+'</span>';
+    const sel=tog+'<select aria-label="Period" onchange="CLX_OFF.rng=this.value;clxOffice()">'+[['last','Last closed pay period'],['3','Last 3 closed pay periods'],['ytd','Year to date']].map(function(o){ return '<option value="'+o[0]+'"'+(CLX_OFF.rng===o[0]?' selected':'')+'>'+o[1]+'</option>'; }).join('')+'</select>';
+    if(!pick.length){ el.innerHTML=clxSec(4,'#5EBAC8','#edf8fa',T,D,sel,'<div class="clx-muted">In-person hours start with the next pay period that closes.'+(pvS('ppu','manage')?' <button class="clx-lk" onclick="clxRebuild()">Rebuild from closed pay periods</button>':' A Super Admin can rebuild them from closed pay periods.')+'</div>'); return; }
+    const days=[]; pick.forEach(function(i){ clxPPdays(i).forEach(function(d){ days.push(d); }); });
+    // every approved booking in the period, for everyone (site-wide score + office view need all bookers)
+    const P={}, B=[];   // P[sid]={res, inp, had}; B=[{sid,site,room,h}]
+    (OB.list||[]).forEach(function(b){ if(b.status!=='approved') return; let h=0; const bh=Math.max(0,(+b.end||0)-(+b.start||0)); days.forEach(function(d){ if(obOn(b,d)) h+=bh; }); if(!h) return;
+      B.push({sid:b.sid,site:b.site,room:b.room,h:h}); (P[b.sid]=P[b.sid]||{res:0,inp:0,had:false}).res+=h; });
+    const inpOf=function(sid){ let v=0, had=false; pick.forEach(function(i){ const r=(TS[clxKey(i)]||{})[sid]; if(r&&r.inp!=null){ v+=+r.inp||0; had=true; } }); return {v:v,had:had}; };
+    Object.keys(P).forEach(function(sid){ const x=inpOf(sid); P[sid].inp=x.v; P[sid].had=x.had; });
+    const rate=function(sid){ const p=P[sid]; return p&&p.res>0?Math.min(1,p.inp/p.res):0; };
+    const me=clMe(); let site=me&&me['Team']; if(!site||!B.some(function(b){ return b.site===site; })){ const c={}; B.forEach(function(b){ if(CLX.people.some(function(s){ return s._id===b.sid; })) c[b.site]=(c[b.site]||0)+b.h; }); const top=Object.keys(c).sort(function(a,b){ return c[b]-c[a]; })[0]; if(top) site=top; }
+    const sB=B.filter(function(b){ return b.site===site; }), sRes=sB.reduce(function(a,b){ return a+b.h; },0), sUsed=sB.reduce(function(a,b){ return a+b.h*rate(b.sid); },0);
+    const sPct=sRes>0?Math.round(sUsed/sRes*100):null, siteNm=site?String(obSiteName(site)||teamLabel(site)||site).replace(/ Team$/,''):'';
+    const col=function(p){ return p==null?'#9ca3af':p>=80?'#18A9B6':p>=50?'#F2A54B':'#dc2626'; };
+    const pl=function(p,res){ if(!res) return '<span class="clx-verd na">No office reserved</span>'; if(p==null) return '<span class="clx-pill na">—</span>';
+      return '<span class="clx-verd '+(p>=80?'ok':p>=50?'warn':'bad')+'" style="white-space:nowrap">'+p+'% used'+(p<50?' · mostly unused':p<80?' · partly used':'')+'</span>'; };
+    const bar=function(p,res){ if(!res) return ''; const w=Math.min(100,p||0); return '<div style="height:8px;background:#eef1f5;border-radius:4px;overflow:hidden;min-width:120px"><i style="display:block;height:100%;width:'+w+'%;background:'+col(p)+'"></i></div>'; };
+    const lab=pick.length===1?'PP'+(pick[0]+1):pick.length+' pay periods';
+    const siteTile='<div class="'+(sPct!=null&&sPct<50?'hot':'')+'" style="border:2px solid '+col(sPct)+'"><b style="color:'+col(sPct)+'">'+(sPct==null?'—':sPct+'%')+'</b><span>site-wide utilization · '+hesc(siteNm||'your site')+' (every office, everyone who booked)</span></div>';
+    let body='';
+    if(V==='person'){
+      const rows=CLX.people.map(function(s){ const p=P[s._id]||{res:0,inp:inpOf(s._id).v,had:inpOf(s._id).had}, sites={};
+          sB.concat(B.filter(function(b){ return b.site!==site; })).forEach(function(b){ if(b.sid===s._id) sites[b.site]=1; });
+          return {s:s,res:Math.round(p.res*10)/10,inp:Math.round(p.inp*10)/10,had:p.had,pct:p.res>0?Math.round(p.inp/p.res*100):null,sites:Object.keys(sites)}; })
+        .filter(function(r){ return r.res>0||r.inp>0; }).sort(function(a,b){ return (a.pct==null?999:a.pct)-(b.pct==null?999:b.pct); });
+      CLX.off=rows;
+      const tr=rows.reduce(function(a,r){ return a+r.res; },0), ti=rows.reduce(function(a,r){ return a+Math.min(r.inp,r.res||r.inp); },0), tp=tr>0?Math.round(ti/tr*100):null;
+      body='<div class="clx-sum">'+siteTile+'<div class="'+(tp!=null&&tp<50?'hot':'')+'"><b>'+(tp==null?'—':tp+'%')+'</b><span>your team’s utilization ('+lab+')</span></div><div><b>'+Math.round(tr)+'</b><span>office hours your team reserved</span></div></div>'
+        +(rows.length?'<table class="clx-t clx-plain"><thead><tr><th>Therapist</th><th>Site(s) reserved</th><th class="n">Reserved hrs</th><th class="n">In-person hrs</th><th style="width:22%">Used</th><th></th></tr></thead><tbody>'
+        +rows.map(function(r){ return '<tr><td><b>'+hesc(r.s['Clinician']||'')+'</b></td><td>'+(r.sites.map(function(x){ return hesc(String(obSiteName(x)||teamLabel(x)||x).replace(/ Team$/,'')); }).join(', ')||'—')+'</td><td class="n">'+r.res+'</td><td class="n">'+(r.had?r.inp:'—')+'</td><td>'+bar(r.pct,r.res)+'</td><td>'+pl(r.pct,r.res)+'</td></tr>'; }).join('')+'</tbody></table>'
+        :'<div class="clx-muted">No office reservations or in-person sessions for your team in '+lab+'.</div>')
+        +'<div class="clx-sm" style="margin-top:8px">Reserved = approved bookings (weekly ones minus freed-up days). In-person = credited session hours at any site.</div>';
+    } else {
+      const rooms={}; (site?obRooms(site):[]).forEach(function(r){ rooms[r.id]={id:r.id,name:r.name||r.id,res:0,used:0,who:{}}; });
+      sB.forEach(function(b){ const r=rooms[b.room]=rooms[b.room]||{id:b.room,name:'Office no longer listed ('+String(b.room||'?')+')',res:0,used:0,who:{}}; r.res+=b.h; r.used+=b.h*rate(b.sid); r.who[b.sid]=(r.who[b.sid]||0)+b.h; });
+      const rows=Object.keys(rooms).map(function(k){ const r=rooms[k]; r.pct=r.res>0?Math.round(r.used/r.res*100):null; return r; })
+        .sort(function(a,b){ return (a.pct==null?999:a.pct)-(b.pct==null?999:b.pct)||String(a.name).localeCompare(String(b.name),undefined,{numeric:true}); });
+      const nm=function(sid){ const s=(STAFF||[]).find(function(x){ return x._id===sid; }); return s?String(s['Clinician']||''):''; };
+      body='<div class="clx-sum">'+siteTile+'<div><b>'+Math.round(sRes)+'</b><span>office hours booked at '+hesc(siteNm||'the site')+' ('+lab+')</span></div><div><b>'+Math.round(sUsed)+'</b><span>of those used for in-person sessions</span></div></div>'
+        +(rows.length?'<table class="clx-t clx-plain"><thead><tr><th>Office</th><th class="n">Booked hrs</th><th class="n">Used hrs</th><th style="width:22%">Utilization</th><th></th><th>Booked by</th></tr></thead><tbody>'
+        +rows.map(function(r){ const who=Object.keys(r.who).sort(function(a,b){ return r.who[b]-r.who[a]; }), w=who.slice(0,3).map(nm).filter(Boolean);
+          return '<tr><td><b>'+hesc(r.name)+'</b></td><td class="n">'+Math.round(r.res*10)/10+'</td><td class="n">'+(r.res?Math.round(r.used*10)/10:'—')+'</td><td>'+bar(r.pct,r.res)+'</td><td>'+(r.res?pl(r.pct,r.res):'<span class="clx-verd na">Not booked</span>')+'</td>'
+            +'<td>'+(w.length?hesc(w.join(', '))+(who.length>3?' <span class="clx-dim">+'+(who.length-3)+'</span>':''):'<span class="clx-dim">—</span>')+'</td></tr>'; }).join('')+'</tbody></table>'
+        :'<div class="clx-muted">No offices set up for '+hesc(siteNm||'your site')+' yet.</div>')
+        +'<div class="clx-sm" style="margin-top:8px">Used hours = each booker’s in-person hours spread across the offices they booked (in proportion to hours booked, never more than booked). Site-wide = all offices at the site, everyone who booked them.</div>';
+    }
+    el.innerHTML=clxSec(4,'#5EBAC8','#edf8fa',T,D,sel,body+'<div style="margin-top:8px;text-align:right"><button class="clx-lk" onclick="showPage(\'offices\',document.getElementById(\'nav-offices\'))">Office Bookings →</button></div>');
+  }catch(e){ console.error('clxOffice',e); el.innerHTML=''; }
+}
+// ── 6. Missing information & overdue items — one row per person, simple tags, details on demand ──
+var CLX_MF='';
+async function clxMissing(){
+  const el=document.getElementById('clx-miss'); if(!el) return;
+  try{ if(!CLX.sign){ CLX.sign={}; try{ for(const cat of (typeof LIB_BOOK_CATS!=='undefined'?LIB_BOOK_CATS:[])){ const rs=((window.signStore&&await signStore.rounds(cat))||[]).sort(function(a,b){ return String(b.createdAt).localeCompare(String(a.createdAt)); }); const r=rs[0]; if(!r) continue;
+        const sg=(window.signStore&&signStore.roundSigs?await signStore.roundSigs(r.__id):null); CLX.sign[cat]={r:r,signed:sg?sg.map(function(x){ return x.sid; }):null}; } }catch(e){ console.error(e); } }
+    try{ if(!IF_DATA) await ifLoad(); }catch(e){}
+    let clin=[]; try{ clin=capClinicians(); }catch(e){}
+    // c170: each row knows which summary boxes it belongs to (r.cat) — clicking a box shows just those people
+    const today=hbmToday(), all=CLX.people.map(function(s){ const r={s:s,tags:[],fields:[],over:0,cat:{}};
+        try{ r.fields=(missingInfo(s)||[]).map(function(x){ return x.label||x; }); }catch(e){}
+        try{ if(!String(s['Gender']||'').trim()&&clin.some(function(x){ return x._id===s._id; })&&r.fields.indexOf('Gender')<0) r.fields.push('Gender'); }catch(e){}
+        Object.keys(CLX.sign).forEach(function(cat){ const o=CLX.sign[cat]; if(!o.signed||(o.r.sids||[]).indexOf(s._id)<0||o.signed.indexOf(s._id)>=0) return; const od=o.r.due&&o.r.due<today;
+          if(od){ r.over++; r.cat.over=1; } r.cat.sign=1; r.tags.push([od?'bad':'warn',(od?'Overdue: ':'To sign: ')+String(o.r.title||'manual').split(' — ')[0]]); });
+        try{ const row=(IF_DATA||[]).find(function(x){ return x.s&&x.s._id===s._id; }); if(clin.some(function(x){ return x._id===s._id; })){
+            if(!row||!row.p){ r.tags.push(['bad','Overdue: Clinical Profile not set up']); r.over++; r.cat.over=1; r.cat.prof=1; }
+            else { const a=ipAge(row.p); if(a!=null&&a>=IP_STALE_DAYS){ r.tags.push(['bad','Overdue: Clinical Profile not updated in '+a+' days (due every '+IP_STALE_DAYS+')']); r.over++; r.cat.over=1; r.cat.prof=1; } } } }catch(e){}
+        try{ const exp=s['Lic Exp Date']||s['License Expiration']||''; if(exp&&String(s['License']||'').trim()){ const d=new Date(exp); if(!isNaN(d)){ const k=Math.round((d-new Date(today+'T12:00'))/864e5); if(k<0){ r.tags.push(['bad','Overdue: license lapsed']); r.over++; r.cat.over=1; r.cat.lic=1; } else if(k<=60){ r.tags.push([k<=30?'bad':'warn','License expires '+usDate(capISO(d))]); r.cat.lic=1; } } } }catch(e){}
+        if(r.fields.length){ r.tags.push(['', r.fields.length+' Employee File field'+(r.fields.length===1?'':'s')+' missing']); r.cat.file=1; }
+        return r; }).filter(function(r){ return r.tags.length; })
+      .sort(function(a,b){ return b.over-a.over||b.tags.filter(function(t){ return t[0]==='bad'; }).length-a.tags.filter(function(t){ return t[0]==='bad'; }).length||b.tags.length-a.tags.length; });
+    CLX.miss=all;
+    // c184: one "Alerts & overdue items" list, condensed by TYPE. Each type shows how many people; click it to see
+    // who and exactly what. Includes the flags that used to sit in the people table (capacity, notes, no-shows, status).
+    const T=[['over','⏰','Overdue',''],['cap','📉','Behind on capacity',''],['notes','📝','Unsigned or late notes',''],['noshow','🚫','High no-show rate',''],['lic','🪪','Licenses lapsed or expiring',''],
+      ['prof','🗂','Clinical Profile overdue',''],['sign','✍','Manuals to sign',''],['file','📋','Employee File gaps',''],['status','ℹ️','Leave, offboarding & new hires','FYI']];
+    const items={}; T.forEach(function(t){ items[t[0]]=[]; });
+    const add=function(k,s,sev,txt,act){ items[k].push({s:s,sev:sev,t:txt,act:act||''}); };
+    const fileBtn=function(s){ return '<button class="clx-lk" onclick="clxOpenFile(\''+hesc(s._id)+'\')">Employee File →</button>'; };
+    all.forEach(function(r){ const s=r.s;
+      r.tags.forEach(function(t){ const txt=t[1], bad=t[0]==='bad';
+        if(/Clinical Profile/.test(txt)) add('prof',s,t[0],txt.replace(/^Overdue: /,''),'<button class="clx-lk" onclick="ipOpenFor(\''+hesc(s._id)+'\')">Profile →</button>');
+        else if(/license/i.test(txt)) add('lic',s,t[0],txt.replace(/^Overdue: /,''),fileBtn(s));
+        else if(/Employee File field/.test(txt)) add('file',s,'',r.fields.join(' · '),fileBtn(s));
+        else add('sign',s,t[0],txt.replace(/^(Overdue|To sign): /,'')+(bad?' — overdue':''),'<button class="clx-lk" onclick="showPage(\'clin-policies\',document.getElementById(\'nav-clin-policies\'))">Manuals →</button>');
+        if(bad) add('over',s,'bad',txt.replace(/^Overdue: /,''),''); }); });
+    (CLX.rows||[]).forEach(function(r){ const s=r.s; if(!s) return; const cap=r.clin?'<button class="clx-lk" onclick="clGoToCap(\''+hesc(r.id)+'\')">Capacity →</button>':'';
+      (r.flags||[]).forEach(function(f){ const txt=f.t+(f.d?' — '+f.d:''), sev=f.sev>=3?'bad':f.sev===2?'warn':'';
+        if(/capacity|tier review/i.test(f.t)) add('cap',s,sev,txt,cap);
+        else if(/notes/i.test(f.t)) add('notes',s,sev,txt,cap);
+        else if(/no-show/i.test(f.t)) add('noshow',s,sev,txt,cap);
+        else if(/leave|offboarding|new hire|no hours/i.test(f.t)) add('status',s,'',txt,'');
+        if(f.sev>=3&&!/license/i.test(f.t)) add('over',s,'bad',txt,cap); }); });
+    const people=function(L){ const o={}; L.forEach(function(x){ o[x.s._id]=1; }); return Object.keys(o).length; };
+    const shown=T.filter(function(t){ return items[t[0]].length; });
+    const nAll=people([].concat.apply([],T.filter(function(t){ return t[0]!=='status'; }).map(function(t){ return items[t[0]]; })));
+    const body=shown.length?'<div class="clx-sm" style="margin-bottom:10px;font-size:13px">'+(nAll?'<b>'+nAll+'</b> '+(nAll===1?'person needs':'people need')+' attention'+(items.over.length?' · <b style="color:#b91c1c">'+people(items.over)+'</b> with something overdue':'')+'.':'Nothing needs attention.')+' Click a type to see who and what.</div>'
+      +'<div class="clx-al">'+shown.map(function(t){ const L=items[t[0]].slice().sort(function(a,b){ const r=function(x){ return x.sev==='bad'?0:x.sev==='warn'?1:2; }; return r(a)-r(b)||String(a.s['Clinician']||'').localeCompare(String(b.s['Clinician']||'')); }),
+          on=CLX_MF===t[0], np=people(L), hot=t[0]==='over'||L.some(function(x){ return x.sev==='bad'; });
+        return '<div class="clx-alt'+(on?' on':'')+(hot?' hot':'')+(t[3]?' fyi':'')+'"><button type="button" class="clx-alh" aria-expanded="'+on+'" onclick="CLX_MF=CLX_MF===\''+t[0]+'\'?\'\':\''+t[0]+'\';clxMissing()">'
+          +'<span class="clx-ali">'+t[1]+'</span><span class="clx-all">'+t[2]+(t[3]?' <small>'+t[3]+'</small>':'')+'</span><span class="clx-aln">'+np+' '+(np===1?'person':'people')+'</span><span class="clx-alc">'+(on?'Hide ▲':'Show ▼')+'</span></button>'
+          +(on?'<div class="clx-alb">'+L.map(function(x){ return '<div class="clx-alr"><b>'+hesc(x.s['Clinician']||'')+'</b><span class="clx-tag '+x.sev+'">'+hesc(x.t)+'</span><span class="clx-ala">'+x.act+'</span></div>'; }).join('')+'</div>':'')+'</div>'; }).join('')+'</div>'
+        +(Object.keys(CLX.sign).some(function(k){ return CLX.sign[k].signed===null; })?'<div class="clx-sm" style="margin-top:8px">Manual signatures show once this version is deployed (it needs the updated permissions).</div>':'')
+      :'<div class="clx-muted" style="color:#16a34a;font-weight:700">✓ No alerts and nothing missing or overdue.</div>';
+    el.innerHTML=clxSec(5,'#0b4f56','#e9f2f2','Alerts & overdue items','Everything that needs attention, grouped by type. Click a type to see who and what.','',
+      '<style>.clx-al{display:flex;flex-direction:column;gap:8px}.clx-alt{border:1px solid #e3e7ee;border-radius:12px;background:#fff;overflow:hidden}.clx-alt.hot{border-left:5px solid #dc2626}.clx-alt.fyi{background:#fafbfc}'
+      +'.clx-alh{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-columns:34px 1fr auto auto;gap:12px;align-items:center;padding:12px 16px;cursor:pointer;font-size:15px}.clx-alh:hover{background:#f6f8fb}.clx-alh:focus-visible{outline:2px solid #18A9B6}'
+      +'.clx-ali{font-size:20px;text-align:center}.clx-all{font-weight:800;color:#122B67}.clx-all small{font-weight:700;color:#6b7280;font-size:11px;background:#eef1f5;border-radius:6px;padding:1px 6px;margin-left:4px}'
+      +'.clx-aln{font-weight:800;color:#122B67;background:#eef2fa;border-radius:999px;padding:3px 12px;font-size:13.5px}.clx-alt.hot .clx-aln{background:#fde8e8;color:#b91c1c}.clx-alc{font-size:12.5px;font-weight:700;color:#4b5563;min-width:62px;text-align:right}'
+      +'.clx-alb{border-top:1px solid #eef1f5;padding:6px 16px 10px}.clx-alr{display:grid;grid-template-columns:minmax(130px,190px) 1fr auto;gap:12px;align-items:center;padding:8px 0;border-top:1px solid #f3f4f6;font-size:14px}.clx-alr:first-child{border-top:0}'
+      +'.clx-alr .clx-tag{justify-self:start;white-space:normal;font-size:13px}.clx-ala{display:flex;gap:6px;justify-content:flex-end}@media (max-width:760px){.clx-alr{grid-template-columns:1fr}.clx-ala{justify-content:flex-start}}</style>'+body);
+  }catch(e){ console.error('clxMissing',e); el.innerHTML=''; }
+}
+function clxOpenFile(sid){ try{ capViewProfile(sid); }catch(e){ console.error(e); } }
+function clPtCss(){ return '<style>.cl-pt .cl-pg th{padding:8px 10px;font-size:11.5px;font-weight:800;letter-spacing:.02em;text-transform:none;text-align:center;color:#122B67}.cl-pt .cl-pg th small{font-weight:600;color:#6b7280}'
+  +'.cl-pt .cl-pg .g1{background:#e6ecf8;border-radius:10px 10px 0 0}.cl-pt .cl-pg .g2{background:#dff3f5;border-radius:10px 10px 0 0}.cl-pt .cl-pg .g3{background:#fdeedd;border-radius:10px 10px 0 0}'
+  +'.cl-pt .cl-pc th{background:#f9fafb;font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:#6b7280;border-bottom:1px solid #e5e7eb}'
+  +'.cl-pt .cl-pc th:nth-child(3),.cl-pt .cl-pc th:nth-child(4),.cl-pt .cl-pc th:nth-child(5){background:#eef2fa}.cl-pt .cl-pc th:nth-child(n+6):nth-child(-n+9){background:#ebf7f8}.cl-pt .cl-pc th:nth-child(n+10){background:#fdf4e9}'
+  +'.cl-pt tbody td:nth-child(3),.cl-pt tbody td:nth-child(4),.cl-pt tbody td:nth-child(5){background:#f7f9fd}.cl-pt tbody td:nth-child(n+6):nth-child(-n+9){background:#f4fbfc}.cl-pt tbody td:nth-child(n+10){background:#fffaf3}'
+  +'.cl-pt tbody td:nth-child(3),.cl-pt tbody td:nth-child(6),.cl-pt tbody td:nth-child(10),.cl-pt .cl-pc th:nth-child(3),.cl-pt .cl-pc th:nth-child(6),.cl-pt .cl-pc th:nth-child(10){border-left:3px solid #fff}'
+  +'.cl-pt tbody tr:hover td{filter:brightness(.97)}</style>'; }
 function renderClinLeadership(){
-  const body=document.getElementById('clin-leadership-body'); if(!body) return;
+  const TABS=clTabs(); if(TABS.length&&TABS.indexOf(CL.mode)<0){ let t=null; try{ t=localStorage.getItem('hb_myteam_tab'); }catch(e){} CL.mode=TABS.indexOf(t)>=0?t:TABS[0]; }
+  const SV=CL.mode==='supv', body=document.getElementById('clin-leadership-body'); if(!body) return;
+  const W=SV?{g:'Your supervisees',plus:', plus your supervisees',who:'The people you clinically supervise, wherever they sit.',pick:'My supervisees',off:' of your supervisees sit at another site.',teamTxt:'Everyone at your site who has a clinical supervisor, plus your own supervisees (some may sit at another site).'}
+    :{g:'Reports to you',plus:', plus the people who report to you',who:'The people who report to you, wherever they sit.',pick:'Reports to me',off:' of the people who report to you sit at another site.',teamTxt:'Everyone at your site. Your own supervisees at other sites are on the My supervisees tab.'};
   try{
     const sc=clScope();
-    if(!sc){ body.innerHTML='<div style="margin:24px;padding:24px;background:#fff;border:1px solid #e5e7eb;border-radius:14px;text-align:center;color:#6b7280">My Team is for supervisors and above.</div>'; return; }
+    if(!sc){ body.innerHTML='<div style="margin:24px;padding:24px;background:#fff;border:1px solid #e5e7eb;border-radius:14px;text-align:center;color:#6b7280">'+'My Team is for CTMs, CPMs and clinical supervisors — access is set in Roles &amp; permissions (My Team and My Supervisees).'+'</div>'; return; }
     if(!CL.stats){ CL.stats={loading:true}; clLoadStats(); }
     const S=CL.stats, statsReady=!!(S&&S.team), yr=String(CAP_YEAR);
     const meId=sc.me&&sc.me._id;
     const teams=Object.keys(CONFIG.siteDirectory||{}).filter(function(k){ return (STAFF||[]).some(function(x){ return x['Team']===k&&clActive(x); }); });
     let groups=[];
+    try{ const tt=document.querySelector('#page-clin-leadership'); if(tt) tt.setAttribute('data-mode',CL.mode); }catch(e){}
     const supRows=sc.sups.map(function(id){ return (STAFF||[]).find(function(x){ return x._id===id; }); }).filter(clActive).map(clRow);
+    // c174: My Team → "Just my supervisees" (Supervisor field names you) vs the entire site team
+    const mineRows=(!SV&&meId)?superviseesOf(meId).map(function(id){ return (STAFF||[]).find(function(x){ return x._id===id; }); }).filter(clActive).map(clRow):[];
+    const siteT=sc.level==='team'?sc.teams[0]:null, siteN=siteT?(STAFF||[]).filter(function(x){ return clActive(x)&&x._id!==meId&&x['Team']===siteT; }).length:0;
+    const siteLbl=siteT?(function(l){ return /team$/i.test(l)?l:l+' Team'; })(teamLabel(siteT)||siteT):'';
+    const tSc=(function(){ try{ return clScope('team'); }catch(e){ return null; } })(), tSite=tSc&&tSc.level==='team'?tSc.teams[0]:null, tLbl=tSite?(function(l){ return /team$/i.test(l)?l:l+' Team'; })(teamLabel(tSite)||tSite):'My team';
+    const tabLbl={team:'📍 '+tLbl,supv:'👥 My supervisees'}, tabSub={team:'everyone at your site',supv:'the people you supervise, at any site'};
+    const tvSeg='<div role="tablist" aria-label="My Team views" style="display:flex;gap:4px;flex-wrap:wrap;border-bottom:2px solid #d5ddef;margin-bottom:16px">'
+      +TABS.map(function(m){ const on=CL.mode===m; return '<button type="button" role="tab" aria-selected="'+on+'" onclick="clSetTab(\''+m+'\')" style="font:inherit;font-size:15px;font-weight:800;padding:11px 20px 10px;border:2px solid '+(on?'#d5ddef':'transparent')+';border-bottom:'+(on?'2px solid #f9fafb':'0')+';margin-bottom:-2px;border-radius:12px 12px 0 0;cursor:pointer;background:'+(on?'#f9fafb':'transparent')+';color:'+(on?'#122B67':'#6b7280')+'">'+tabLbl[m]
+        +'<span style="display:block;font-size:11.5px;font-weight:600;color:'+(on?'#4b5b85':'#9ca3af')+'">'+tabSub[m]+'</span></button>'; }).join('')+'</div>';
     if(sc.level==='all'){
       const okPick=function(v){ return v==='__all'||(v==='__mine'&&supRows.length)||teams.indexOf(v)>=0; };
       if(!CL.team||!okPick(CL.team)){ let saved=null; try{ saved=localStorage.getItem('hb_myteam_view'); }catch(e){} CL.team=saved&&okPick(saved)?saved:(supRows.length?'__mine':'__all'); }
     }
     if(sc.level==='all'&&CL.team==='__mine'){
-      groups.push({k:'sup',label:'Your supervisees',rows:supRows});
+      groups.push({k:'sup',label:W.g,rows:supRows});
     } else if(sc.level==='all'){
-      const pick=CL.team; const pool=(STAFF||[]).filter(function(x){ return clActive(x)&&x._id!==meId&&(pick==='__all'||x['Team']===pick); });
-      groups.push({k:'team',label:pick==='__all'?'All teams':teamLabel(pick),rows:pool.map(clRow)});
-      if(supRows.length) groups.push({k:'sup',label:'Your supervisees',rows:supRows});
+      const pick=CL.team; const pool=(STAFF||[]).filter(function(x){ return clActive(x)&&x._id!==meId&&(pick==='__all'||x['Team']===pick)&&(!SV||clHasSup(x)); });
+      groups.push({k:'team',label:(pick==='__all'?'All teams':teamLabel(pick))+(SV?' — everyone with a clinical supervisor':''),rows:pool.map(clRow)});
+      if(supRows.length) groups.push({k:'sup',label:W.g,rows:supRows});
+    } else if(sc.level==='team'&&!SV&&clTView()==='mine'){
+      groups.push({k:'sup',label:'Your clinical supervisees',rows:mineRows});
     } else if(sc.level==='team'){
       const t=sc.teams[0];
-      groups.push({k:'team',label:t?teamLabel(t):'Your team',rows:(STAFF||[]).filter(function(x){ return clActive(x)&&x._id!==meId&&t&&x['Team']===t; }).map(clRow)});
-      if(supRows.length) groups.push({k:'sup',label:'Your supervisees',rows:supRows});
-    } else groups.push({k:'sup',label:'Your supervisees',rows:supRows});
+      groups.push({k:'team',label:(t?teamLabel(t):'Your team')+(SV?' — supervisees at your site':''),rows:(STAFF||[]).filter(function(x){ return clActive(x)&&x._id!==meId&&t&&x['Team']===t&&(!SV||clHasSup(x)); }).map(clRow)});
+      if(supRows.length&&SV) groups.push({k:'sup',label:W.g,rows:supRows});   // c181: the site tab is the site only — people elsewhere show on My supervisees
+    } else groups.push({k:'sup',label:W.g,rows:supRows});
     const all={}; groups.forEach(function(g){ g.rows.forEach(function(r){ all[r.id]=r; }); }); const R=Object.keys(all).map(function(k){ return all[k]; });
+    groups.forEach(function(g){ g.rows=g.rows.map(function(r){ return all[r.id]; }); });   // c169: one row object per person, so every group shows the same note/no-show numbers
     // practice-wide numbers (YTD)
     let pracCaps=[]; try{ pracCaps=(STAFF||[]).filter(function(x){ return clActive(x)&&parseFloat(x['Weekly Capacity']||0)>=5; }).map(function(x){ try{ return capCompute(x); }catch(e){ return null; } }).filter(function(c){ return c&&c.hasData!==false&&c.attainPct!=null; }); }catch(e){}
     const prac=pracCaps.length?Math.round(pracCaps.reduce(function(a,c){ return a+c.attainPct; },0)/pracCaps.length):null;
@@ -2374,9 +2884,10 @@ function renderClinLeadership(){
     const sevCol=function(v){ return v>=3?'#b91c1c':v===2?'#b45309':'#475569'; };
     const tile=function(l,v,sub,col){ return '<div style="flex:1;min-width:150px;background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:11px 13px"><div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:#8a8f9e">'+l+'</div><div style="font-size:22px;font-weight:800;color:'+(col||'#122B67')+';font-family:Montserrat,sans-serif">'+v+'</div><div style="font-size:11.5px;color:#6b7280">'+(sub||'')+'</div></div>'; };
     let h='<div style="padding:18px 22px 80px;max-width:1240px;margin:0 auto">'
+      +tvSeg
       +'<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:12px"><div style="font-size:13px;color:#4b5563;max-width:720px">'
-      +(sc.level==='all'?(CL.team==='__mine'?'The people you supervise, wherever they sit. Switch the view to see a team or the whole practice.':CL.team==='__all'?'Every team'+(supRows.length?', plus your supervisees':'')+'.':teamLabel(CL.team)+(supRows.length?', plus your supervisees':'')+'.'):sc.level==='team'?'Your whole team, plus your supervisees (some may sit at another site).':'The people you supervise, wherever they sit.')+'</div>'
-      +(sc.level==='all'?'<label style="font-size:12px;font-weight:700;color:#6b7280">View <select id="cl-view" onchange="clSetTeam(this.value)" style="font:inherit;font-size:13px;padding:6px 9px;border:1px solid #d1d5db;border-radius:8px">'+(supRows.length?'<option value="__mine"'+(CL.team==='__mine'?' selected':'')+'>My supervisees ('+supRows.length+')</option>':'')+'<option value="__all"'+(CL.team==='__all'?' selected':'')+'>All teams</option>'
+      +(sc.level==='all'?(CL.team==='__mine'?W.who+' Switch the view to see a team or the whole practice.':CL.team==='__all'?'Every team'+(supRows.length?W.plus:'')+'.':teamLabel(CL.team)+(supRows.length?W.plus:'')+'.'):sc.level==='team'?(!SV&&clTView()==='mine'?'The people you clinically supervise (their Supervisor field names you), wherever they sit.'+(mineRows.length?'':' <b>Nobody lists you as their supervisor yet.</b>'):W.teamTxt):W.who)+'</div>'
+      +(sc.level==='all'?'<label style="font-size:12px;font-weight:700;color:#6b7280">View <select id="cl-view" onchange="clSetTeam(this.value)" style="font:inherit;font-size:13px;padding:6px 9px;border:1px solid #d1d5db;border-radius:8px">'+(supRows.length?'<option value="__mine"'+(CL.team==='__mine'?' selected':'')+'>'+W.pick+' ('+supRows.length+')</option>':'')+'<option value="__all"'+(CL.team==='__all'?' selected':'')+'>All teams</option>'
         +teams.map(function(t){ return '<option value="'+hesc(t)+'"'+(CL.team===t?' selected':'')+'>'+hesc(teamLabel(t))+'</option>'; }).join('')+'</select></label>':'')+'</div>';
     h+='<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px">'
       +tile('People',R.length,n(function(r){ return r.clin; })+' with a capacity goal')
@@ -2386,7 +2897,9 @@ function renderClinLeadership(){
       +tile('No-show rate',tRates.noshow==null?'—':tRates.noshow+'%',pRates.noshow==null?'this year':'practice '+pRates.noshow+'%',tRates.noshow==null?null:(pRates.noshow!=null&&tRates.noshow<=pRates.noshow?'#0f6f78':'#b45309'))
       +tile('Licenses ≤ 60 days',n(function(r){ return r.lic!=null&&r.lic<=60; }),'incl. lapsed',n(function(r){ return r.lic!=null&&r.lic<=30; })?'#b45309':null)
       +tile('Leave · offboarding · new',n(function(r){ return r.status==='On Leave'; })+' · '+n(function(r){ return r.status==='Off Boarding'; })+' · '+n(function(r){ try{ return isRamping(r.s); }catch(e){ return false; } }),'')+'</div>';
-    // ── Alerts, grouped by person ──
+    h+='<div id="cl-x">'+clxShell()+'</div>';   // c180: both tabs   // c168: My Team sections
+    // ── Alerts, grouped by person ── (c171: My Team uses Coaching & check-in recommendations instead; My Supervisees keeps this)
+    if(false){   // c180: old My Supervisees 'Notifications by person' card — the coaching list covers both tabs now
     const people=R.map(function(r){ return {r:r,fl:r.flags.filter(function(f){ return f.sev>=1; }).sort(function(a,b){ return b.sev-a.sev; })}; })
       .filter(function(p){ return p.fl.length; })
       .sort(function(a,b){ return b.fl[0].sev-a.fl[0].sev||b.fl.length-a.fl.length||a.r.name.localeCompare(b.r.name); });
@@ -2407,6 +2920,7 @@ function renderClinLeadership(){
     if(S&&S.loading) h+='<div style="font-size:11.5px;color:#9ca3af;padding-top:8px">Loading note status…</div>';
     else if(S&&S.denied) h+='<div style="font-size:11.5px;color:#9ca3af;padding-top:8px">Note status needs the Supervisor permission level (Roles & Permissions).</div>';
     h+='</div>';
+    }
     // ── Team vs practice ──
     const fmtv=function(v,suf){ return v==null?'—':v+(suf||''); };
     const diff=function(a,b,mode){ if(a==null||b==null) return '<span style="color:#cbd5e1">—</span>'; const d=Math.round((a-b)*10)/10; if(Math.abs(d)<0.05) return '<span style="color:#6b7280">same</span>';
@@ -2420,8 +2934,8 @@ function renderClinLeadership(){
       ['📝 Notes signed after 24 hrs (% of signed notes)',tRates.latePct,pRates.latePct,'%','low',100],
       ['📝 Avg days to sign a note',tRates.days,pRates.days,'','low'],
       ['🚫 No-show rate',tRates.noshow,pRates.noshow,'%','low']];
-    h+='<div style="'+card+'"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:6px"><div style="font-size:14px;font-weight:800">📊 Your team vs the practice — '+yr+'</div>'
-      +'<div style="font-size:11.5px;color:#6b7280"><span style="display:inline-block;width:10px;height:6px;border-radius:3px;background:#122B67;margin-right:4px"></span>'+(sc.level==='all'&&CL.team==='__all'?'Everyone shown':(sc.level==='sup'||(sc.level==='all'&&CL.team==='__mine'))?'Your supervisees':'Your team')+'<span style="display:inline-block;width:10px;height:6px;border-radius:3px;background:#9fdbe1;margin:0 4px 0 12px"></span>Practice</div></div>'
+    h+='<div style="'+card+'"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:6px"><div style="font-size:14px;font-weight:800">📊 '+(SV?'Your supervisees':'Your team')+' vs the practice — '+yr+'</div>'
+      +'<div style="font-size:11.5px;color:#6b7280"><span style="display:inline-block;width:10px;height:6px;border-radius:3px;background:#122B67;margin-right:4px"></span>'+(sc.level==='all'&&CL.team==='__all'?'Everyone shown':(sc.level==='sup'||(sc.level==='all'&&CL.team==='__mine'))?W.g:'Your team')+'<span style="display:inline-block;width:10px;height:6px;border-radius:3px;background:#9fdbe1;margin:0 4px 0 12px"></span>Practice</div></div>'
       +'<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12.5px;min-width:620px"><thead><tr style="font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:#6b7280"><th style="text-align:left;padding:6px 0">Measure</th><th style="text-align:right;padding:6px 8px">Team</th><th style="text-align:right;padding:6px 8px">Practice</th><th style="text-align:right;padding:6px 8px">Difference</th><th style="padding:6px 0 6px 12px;width:28%"></th></tr></thead><tbody>'
       +cmpRows.map(function(m){ return '<tr style="border-top:1px solid #f1f2f4"><td style="padding:7px 0">'+m[0]+'</td><td style="padding:7px 8px;text-align:right;font-weight:800;color:#122B67">'+fmtv(m[1],m[3])+'</td><td style="padding:7px 8px;text-align:right;color:#4b5563">'+fmtv(m[2],m[3])+'</td><td style="padding:7px 8px;text-align:right">'+diff(m[1],m[2],m[4])+'</td><td style="padding:7px 0 7px 12px">'+bar(m[1],m[2],m[5])+'</td></tr>'; }).join('')
       +'</tbody></table></div><div style="font-size:11px;color:#9ca3af;margin-top:6px">▲/▼ green = better than the practice, amber = worse. Note and no-show measures come from pay periods closed this year'+(tPeople?' ('+tPeople+' of your people have data)':'')+'.</div></div>';
@@ -2429,19 +2943,17 @@ function renderClinLeadership(){
     const ins=[]; if(avg!=null&&prac!=null) ins.push(avg===prac?'Right at the practice average attainment ('+prac+'%).':(avg>prac?'Above':'Below')+' the practice average attainment by '+Math.abs(avg-prac)+' pts.');
     const ew=clinR.filter(function(r){ return r.c.attainPct>=100; }).length; if(clinR.length) ins.push(ew+' of '+clinR.length+' clinicians are on or ahead of pace.');
     if(tRates.ontime!=null) ins.push(tAgg.unsigned?tAgg.unsigned+' note'+(tAgg.unsigned>1?'s were':' was')+' unsigned when their pay period closed this year.':'Every note was signed by the time its pay period closed.');
-    const offsite=supRows.filter(function(r){ return sc.level==='team'&&sc.teams[0]&&r.team!==sc.teams[0]; }); if(offsite.length) ins.push(offsite.length+' of your supervisees sit at another site.');
+    const offsite=supRows.filter(function(r){ return sc.level==='team'&&sc.teams[0]&&r.team!==sc.teams[0]; }); if(offsite.length) ins.push(offsite.length+W.off);
     const ramping=R.filter(function(r){ try{ return isRamping(r.s); }catch(e){ return false; } }); if(ramping.length) ins.push(ramping.length+' new hire'+(ramping.length>1?'s are':' is')+' still ramping up — their goals are reduced.');
     if(ins.length) h+='<div style="background:#f0fafb;border:1px solid #9fdbe1;border-radius:14px;padding:11px 16px;margin-bottom:14px;font-size:12.5px;color:#134e4a"><b>Insights</b><ul style="margin:4px 0 0 18px;padding:0">'+ins.map(function(x){ return '<li>'+hesc(x)+'</li>'; }).join('')+'</ul></div>';
     // groups
     const nCell=function(v,suf,bad,warn,lowerBad){ if(v==null) return '<span style="color:#cbd5e1">—</span>'; const isBad=lowerBad?v<bad:v>bad, isWarn=lowerBad?v<warn:v>warn; return '<span style="color:'+(isBad?'#b91c1c':isWarn?'#b45309':'#374151')+';font-weight:'+(isBad||isWarn?700:400)+'">'+v+(suf||'')+'</span>'; };
-    groups.forEach(function(g){
+    if(false) groups.forEach(function(g){   // c184: people table removed — its flags are in section 5 (Alerts & overdue items)
       const rows=g.rows.slice().sort(function(a,b){ const av=a.c&&a.c.attainPct!=null?a.c.attainPct:999, bv=b.c&&b.c.attainPct!=null?b.c.attainPct:999; return av-bv||a.name.localeCompare(b.name); });
       const th=function(t,al,pad){ return '<th style="padding:8px '+(pad||'8px')+';text-align:'+(al||'right')+'">'+t+'</th>'; };
       h+='<div style="background:#fff;border:1px solid #e5e7eb;border-radius:14px;overflow:hidden;margin-bottom:14px"><div style="padding:11px 16px;border-bottom:1px solid #eee;font-size:14px;font-weight:800">'+hesc(g.label)+' <span style="font-size:12px;font-weight:600;color:#9ca3af">'+rows.length+'</span></div>'
-        +(rows.length?'<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12.5px;min-width:1020px"><thead><tr style="background:#f9fafb;font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:#6b7280">'
-          +th('Name','left','14px')+th('Site','left')+th('Attainment')+th('YTD hrs')+th('To add / wk')
-          +'<th colspan="4" style="padding:8px;text-align:center;border-left:1px solid #eef0f3">📝 Note completion · 🚫 no-shows (YTD)</th>'+th('License','left')+th('Flags','left','14px')+'</tr>'
-          +'<tr style="background:#f9fafb;font-size:10px;color:#9ca3af"><th colspan="5"></th><th style="padding:0 8px 6px;text-align:right;border-left:1px solid #eef0f3;font-weight:600">after 24 hrs</th><th style="padding:0 8px 6px;text-align:right;font-weight:600">avg days</th><th style="padding:0 8px 6px;text-align:right;font-weight:600">unsigned</th><th style="padding:0 8px 6px;text-align:right;font-weight:600">no-show · site</th><th colspan="2"></th></tr></thead><tbody>'
+        +(rows.length?'<div style="overflow-x:auto">'+clPtCss()+'<table class="cl-pt" style="width:100%;border-collapse:collapse;font-size:12.5px;min-width:1020px"><thead><tr class="cl-pg"><th colspan="2"></th><th colspan="3" class="g1">📊 Capacity</th><th colspan="4" class="g2">📝 Notes · 🚫 No-shows <small>(this year)</small></th><th colspan="2" class="g3">🪪 License · flags</th></tr>'
+          +'<tr class="cl-pc">'+th('Name','left','14px')+th('Site','left')+th('Attainment')+th('YTD hrs')+th('To add / wk')+th('After 24 hrs')+th('Avg days to sign')+th('Unsigned')+th('No-show · site')+th('License','left')+th('Flags','left','14px')+'</tr></thead><tbody>'
           +rows.map(function(r){ const c=r.c, pct=c&&c.hasData!==false?c.attainPct:null, q=r.nr||{}, nn=r.n;
             return '<tr style="border-top:1px solid #f1f2f4'+(canCap&&r.clin?';cursor:pointer':'')+'"'+(canCap&&r.clin?' onclick="clGoToCap(\''+hesc(r.id)+'\')"':'')+'>'
               +'<td style="padding:8px 14px"><b>'+hesc(r.name)+'</b><div style="font-size:11px;color:#9ca3af">'+hesc(displayTitle(r.s)||'')+'</div></td>'
@@ -2456,7 +2968,8 @@ function renderClinLeadership(){
               +'<td style="padding:8px 14px">'+r.flags.map(function(f){ const col=sevCol(f.sev); return '<span style="display:inline-block;font-size:10.5px;font-weight:700;color:'+col+';background:'+col+'14;border-radius:8px;padding:1px 7px;margin:1px 3px 1px 0">'+hesc(f.t)+'</span>'; }).join('')+'</td></tr>'; }).join('')
           +'</tbody></table></div>':'<div style="padding:16px;color:#9ca3af;font-size:12.5px">No one here yet.</div>')+'</div>';
     });
-    body.innerHTML=h+'<div style="font-size:11.5px;color:#9ca3af">Attainment is year-to-date against each person’s adjusted goal (ramp, leave and capacity changes included). Note status counts sessions in pay periods closed this year: “≤ 3 days” = signed within 3 days of the session; “unsigned” = still unsigned when the pay period closed. Click a clinician for their capacity dashboard.</div></div>';
+    body.innerHTML=h+'</div>';
+    if(true){ try{ const w=body.firstElementChild||body; w.insertAdjacentHTML('beforeend','<div id="clx-coach" style="margin-top:18px"></div>'); }catch(e){} setTimeout(function(){ clxFill(R); },0); }   // c173: coaching list sits at the very bottom
   }catch(e){ console.error(e); body.innerHTML='<div style="margin:24px">⚠ Couldn’t load My Team.</div>'; }
 }
 
@@ -2621,7 +3134,7 @@ function pfDemoHtml(p){
     let cap='';
     if(isClinicianRec(p)){
       cap=pfM(p,'Format','Format')+pfM(p,'Capacity tier','Capacity Tier',hesc(capTierLabel(p['Capacity Tier'])||''))
-        +pfM(p,'Weekly capacity','Weekly Capacity',hesc(p['Weekly Capacity']||'')+' hrs/wk'+((pvA('roster','manage',p._id)||hbCan('edit-profiles'))?' <button class="me-x" style="color:#122B67;font-weight:700" onclick="capDlgOpen(\''+p._id+'\')">📈 Change</button>':''))
+        +pfM(p,'Weekly capacity','Weekly Capacity',hesc(p['Weekly Capacity']||'')+' hrs/wk')   // c182: changed only from ⚙ Admin actions → Change capacity…
         +pfF('Biweekly capacity',hesc(p['Biweekly Capacity']||''));
       const extra=capProfileRows(p); if(extra) cap+='<div class="pa-r wide pa-extra">'+extra+'</div>';
     }
@@ -2991,8 +3504,9 @@ function polMeStaff(){ const sid=polMeSid(); return (STAFF||[]).find(function(s)
 function polCur(p){ const v=(p&&p.versions)||[]; return v.length?v[v.length-1]:null; }
 function polSigId(pid,v,sid){ return pid+'_v'+v+'_'+sid; }
 function polLive(p){ return p&&p.status!=='retired'&&p.status!=='deleted'&&polCur(p); }
-function polAssigned(p,s){ try{ if(!polLive(p)||!s||p.sign===false) return false; const st=normStatus(s['Employee Status']); if(st==='Terminated') return false; return hbmAudMatches(p.aud,s); }catch(e){ return false; } }
+function polAssigned(p,s){ try{ if(!polLive(p)||!s||p.sign===false) return false; const st=normStatus(s['Employee Status']); if(st==='Terminated') return false; if(p.extra&&p.extra[s._id]) return true; return hbmAudMatches(p.aud,s); }catch(e){ return false; } }   // c183: + asked individually (Employee File)
 function polDue(p,ver,s){
+  const ex=s&&p&&p.extra&&p.extra[s._id]; if(ex&&!hbmAudMatches(p.aud,s)) return ex.due||'';   // c183: asked individually → their own sign-by date
   let due=ver&&ver.due||''; try{ const h=wfHire(s), pub=String(ver.at||'').slice(0,10); if(h&&pub&&h>pub){ const d2=rcAddDays(h,POL_NEW_HIRE_DAYS); if(!due||d2>due) due=d2; } }catch(e){}
   return due;
 }
@@ -3367,7 +3881,7 @@ async function polViewLog(p){
 }
 async function polViewEnd(p){ try{ const sid=polMeSid(), ver=polCur(p); if(!sid||!ver||!window.policyStore||!window.policyStore.viewEnd) return;
   await window.policyStore.viewEnd(p.id,sid,{readToEnd:true,endV:ver.v,endAt:new Date().toISOString(),pages:POLR.n||0}); }catch(e){ console.warn(e); } }
-function polAudPeople(p){ return (STAFF||[]).filter(function(s){ try{ return normStatus(s['Employee Status'])!=='Terminated'&&hbmAudMatches(p.aud,s); }catch(e){ return false; } }).sort(function(a,b){ return String(a['Clinician']||'').localeCompare(String(b['Clinician']||'')); }); }
+function polAudPeople(p){ return (STAFF||[]).filter(function(s){ try{ return normStatus(s['Employee Status'])!=='Terminated'&&(hbmAudMatches(p.aud,s)||!!(p.extra&&p.extra[s._id])); }catch(e){ return false; } }).sort(function(a,b){ return String(a['Clinician']||'').localeCompare(String(b['Clinician']||'')); }); }
 function polViewsOf(pid){ const m={}; (POL.views[pid]||[]).forEach(function(v){ m[v.sid]=v; }); return m; }
 function polViewStats(p){ const ppl=polAudPeople(p), m=polViewsOf(p.id); let viewed=0, end=0; ppl.forEach(function(s){ const v=m[s._id]; if(v){ viewed++; if(v.readToEnd) end++; } }); return {n:ppl.length,viewed:viewed,end:end}; }
 function polViewed(pid){ POL.viewed[pid]=POL.viewed[pid]||Date.now(); const a=document.getElementById('pol-agree'), n=document.getElementById('pol-name'), s=document.getElementById('pol-step1');
@@ -4989,7 +5503,7 @@ async function ipSave(confirmOnly,confirmReq){
   data.updatedAt=confirmOnly?(IP_DOC.updatedAt||now):now; data.confirmedAt=now; data.updatedBy=libWhoAmI();
   if(!before.updatedAt&&!data.firstAt) data.firstAt=now;   // first setup: items added before today aren't "new" to them
   if(reqChanged) data.reqUpdatedAt=now;
-  if(reqChanged||confirmReq) data.reqConfirmedAt=now;
+  if(reqChanged||confirmReq){ data.reqConfirmedAt=now; data.reqHist=(Array.isArray(data.reqHist)?data.reqHist:[]).concat([now]).slice(-12); }   // c170: for "avg time between profile updates"
   ["ip-save","ip-save2"].forEach(function(id){ const btn=document.getElementById(id); if(btn){ btn.disabled=true; btn.textContent="Saving…"; } });
   const ok=await window.ipStore.set(IP_SID,data);
   if(!ok){ showToast("⚠ Could not save — check your connection and try again"); ipMark(); return; }
@@ -6549,8 +7063,9 @@ function itxCondCred(c,label){ // best credit among the related terms; "no" only
     terms.filter(function(t){ return all.indexOf(t)>=0; }).forEach(function(t,i){ const v=vpmCred(c,t); if(v.no){ if(i===0) no=true; return; }
       const listed=ifConcernKind(t)==='mod'?v.k>0:((c[ifConcernKind(t)]||{})[t]!==undefined||(c.prefTypes||[]).indexOf(t)>=0); if(listed) best=Math.max(best,v.k||0); });
     return {k:no&&best<1?0:best,no:no&&best<1}; }catch(e){ return null; } }
+var ITX_PNT_PEN=25;   // c166: match-% penalty when the therapist prefers not to treat one of the client's concerns
 function itxScore(row,p){
-  try{ const s=row.s, c=row.p||{}, CK=[], W={ins:25,age:15,type:15,fmt:10,loc:10,gen:6,ident:7,lang:6,cond:7,slot:5}; let pts=0,max=0,fail='';
+  try{ const s=row.s, c=row.p||{}, CK=[], W={ins:25,age:15,type:15,fmt:10,loc:10,gen:6,ident:7,lang:6,cond:10,slot:5}; let pts=0,max=0,fail='',pen=0;   /* c166: concerns 7 → 10 */
     const add=function(k,l,lv,r){ CK.push({k:k,l:l,lv:lv,st:r[0],t:r[1]}); if(r[0]===2) return; max+=W[k]; pts+=r[0]===1?W[k]:r[0]===3?W[k]/2:0; if(r[0]===0&&lv==='Must match'&&!fail) fail=l+': '+r[1]; };
     if(c.status!=='open') fail='Not taking new clients';
     const dec=((p.hb&&p.hb.declined)||[]).find(function(d){ return d.sid===s._id; }); if(dec) fail='Declined this client '+vpmDt(dec.at);
@@ -6572,13 +7087,15 @@ function itxScore(row,p){
     const lg=String(p.lang||'').trim(), pl=(p.pLang||[]).filter(function(x){ return !/english/i.test(x); }).concat(lg&&!/english/i.test(lg)?[lg]:[]);
     const lt=(L.join(' ')+' '+String((c.ident&&c.ident.other)||'')).toLowerCase();
     add('lang','Language','Nice to have',!pl.length?[2,'None requested']:pl.some(function(x){ return lt.indexOf(String(x).toLowerCase())>=0; })?[1,pl.join(', ')]:[0,'Doesn’t list '+pl.join(', ')]);
-    const cn=(p.cond||[]); let cs=[]; try{ cs=cn.map(function(x){ return itxCondCred(c,x); }).filter(Boolean); }catch(e){}
-    if(cs.length){ const no=cs.some(function(v){ return v.no; }), k=cs.reduce(function(a,v){ return a+Math.min(1,v.k||0); },0), hit=cs.filter(function(v){ return v.k>=.75; }).length;
-      add('cond','Concerns','Nice to have',no?[0,'Prefers not to treat one of the concerns']:[k>=cs.length*.75?1:k>0?3:0,hit+' of '+cs.length+' concern'+(cs.length===1?'':'s')+' covered by their profile']); }
+    const cn=(p.cond||[]); let cs=[]; try{ cs=cn.map(function(x){ const v=itxCondCred(c,x); return v?Object.assign({lab:x},v):null; }).filter(Boolean); }catch(e){}
+    if(cs.length){ const nos=cs.filter(function(v){ return v.no; }), k=cs.reduce(function(a,v){ return a+Math.min(1,v.k||0); },0), hit=cs.filter(function(v){ return v.k>=.75; }).length;
+      /* c166: "Prefer not to treat" a client concern = likely kick-back → −ITX_PNT_PEN points off the final match % (usually drops them under the 75% line) */
+      if(nos.length) pen=ITX_PNT_PEN;
+      add('cond','Concerns','Nice to have',nos.length?[0,'⚠ Prefers not to treat '+nos.map(function(v){ return v.lab; }).join(', ')+' — likely to kick it back (−'+ITX_PNT_PEN+'%)']:[k>=cs.length*.75?1:k>0?3:0,hit+' of '+cs.length+' concern'+(cs.length===1?'':'s')+' covered by their profile']); }
     else add('cond','Concerns','Nice to have',[2,'None listed']);
     const fit=p.fmt==='virtual'?vs:p.fmt==='inperson'?ps.filter(function(x){ return !(F.sites||[]).length||(F.sites||[]).indexOf(x.site)>=0; }):sl;
     add('slot','Calendar openings','Nice to have',fit.length?[1,fit.length+' matching opening'+(fit.length===1?'':'s')+' a week']:[0,'No matching openings entered']);
-    return {pct:fail?0:Math.round(pts/Math.max(1,max)*100),fail:fail,ck:CK}; }catch(e){ console.error('itxScore',e); return {pct:0,fail:'Couldn’t score',ck:[]}; } }
+    return {pct:fail?0:Math.max(0,Math.round(pts/Math.max(1,max)*100)-pen),fail:fail,ck:CK,pnt:pen>0}; }catch(e){ console.error('itxScore',e); return {pct:0,fail:'Couldn’t score',ck:[]}; } }
 // c137: Valant upload lives at the top of Intake Matching (Michael, Dec 7). Uses vppFile → VPP.pend → vppSave (names/DOB/contact dropped
 // in the browser). Saved prospects are ranked automatically the next time the list draws.
 // c142: one-time "start over" for the prospect list (Super Admin only) — deletes every prospect, the upload log and the matching stats,
@@ -6641,6 +7158,8 @@ const ITX_SUBS={ther:[['sent','Waiting on therapist'],['over','Overdue answer'],
 function itxCat(k,ms,p){ // → [tab, sub]
   if(k==='arch') return ['hold','arch']; if(k==='hold') return ['hold','hard']; if(k==='screen') return ['screen','']; if(k==='refer') return ['refer',''];
   if(p&&p.gone&&k==='need') return ['',''];
+  /* c165: a matched client stays on the tab it was matched from until Intake marks it charted in Valant */
+  if(k==='chart'&&p&&p.hb&&!p.hb.charted&&Array.isArray(p.hb.mFrom)&&p.hb.mFrom[0]) return [p.hb.mFrom[0],p.hb.mFrom[1]||''];
   if(k==='need'||k==='chart') return ['assign','new']; if(k==='back') return ['assign','back'];
   // c145: With therapist tab (replaces Therapist Workflow Status) — where the client is in the therapist's own workflow
   if(k==='ther'&&p&&p.hb){ const s=p.hb.stage; if(s==='sent'){ let over=false; try{ over=vpmLeft(p)<=0; }catch(e){} return ['ther',over?'over':'sent']; } return ['ther',s==='confirmed'?'booking':'contact']; }
@@ -6649,7 +7168,7 @@ function itxCat(k,ms,p){ // → [tab, sub]
 function itxNote(p,k,ms){ try{ const h=p.hb||{}, fn=function(id){ return String((itcStaff(id)||{})['Clinician']||'').split(' ')[0]; }, bits=[];
     if(k==='need'&&h.unholdAt) bits.push('↩ Back from holding '+vpmDt(h.unholdAt)+' — '+fn(h.unholdSid)+' is now a match');
     if(k==='need'){ const n=ms.filter(function(m){ return !m.sc.fail; }).length; bits.push(n?n+' match'+(n===1?'':'es')+' at '+VPM_FLOOR+'%+ — pick one':'No clinician at '+VPM_FLOOR+'%+ yet'); try{ if(vppRisk(p).length) bits.push('safety screen: review first'); }catch(e){} }
-    else if(k==='chart') bits.push((h.override?'Intake override ('+(h.override.why||'')+') · ':'')+(h.charted?'Step 2 of 2 — send to '+fn(h.sid):'Step 1 of 2 — put '+fn(h.sid)+' on the chart in Valant'));
+    else if(k==='chart') bits.push((h.override?'Intake override ('+(h.override.why||'')+') · ':'')+(h.charted?'Step 2 of 2 — send to '+fn(h.sid):'Step 1 of 2 — put '+fn(h.sid)+' on the chart in Valant'+(Array.isArray(h.mFrom)&&h.mFrom[0]&&h.mFrom[0]!=='assign'?' (stays on this tab until it’s charted)':'')));
     else if(k==='ther') bits.push(fn(h.sid)+': '+String(vpmStatus(p).t||'').replace(/^Sent /,'sent ')+((h.reminders||[]).length?' · reminded '+vpmDt(h.reminders[h.reminders.length-1].at):''));
     else if(k==='back'){ if(h.stage==='returned') bits.push((h.unresp?'Unresponsive':'Returned'+(h.retWhy?' — '+h.retWhy:''))+' · from '+fn(h.sid)+' · '+vpmDt(h.at)+' — reassign');
       else { const d=(h.declined||[])[(h.declined||[]).length-1]; if(d) bits.push(fn(d.sid)+' didn’t take them · '+vpmDt(d.at)+' — reassign'); } }
@@ -6840,8 +7359,10 @@ async function itxNoteAdd(id){ try{ if(!vppCan('manage')||!window.prospectStore)
     const list=(p.inNotes||[]).concat([{t:t,by:vpmByName(),at:new Date().toISOString()}]).slice(-50);
     if(!(await (window.prospectStore.setNotes?window.prospectStore.setNotes(id,list):window.prospectStore.patch(id,{inNotes:list})))){ showToast('⚠ Couldn’t save the note'); return; } p.inNotes=list; showToast('✓ Note added'); renderIntakeFinder(); }catch(e){ console.error('itxNoteAdd',e); } }
 async function itxReassign(id,sid){ try{ const p=(VPP.rows||[]).find(function(x){ return x.id===id; }); if(!p) return; const h=p.hb||{};
+    let mFrom=null; try{ mFrom=(h.stage==='matched'&&Array.isArray(h.mFrom))?h.mFrom:itxCat(itxPst(p),[],p); }catch(e){}   /* c165: remember the tab it was matched from */
     if((h.stage==='returned'||itxWithTher(p))&&h.sid) p.hb=Object.assign({},h,{declined:(h.declined||[]).concat([{sid:h.sid,at:new Date().toISOString(),why:String(itxWithTher(p)?'Taken back by Intake':h.unresp?'Unresponsive':(h.retWhy||'Returned to Intake')).slice(0,120)}])});
     const keep={}; ['screenOk','screenAt','screenRefAt','holdAt','holdWhy','referAt','referSentAt','referSentBy','archAt','unholdAt','unholdSid','unholdWhy','reminders','notes'].forEach(function(k){ if(p.hb&&p.hb[k]!==undefined) keep[k]=p.hb[k]; });
+    if(mFrom&&mFrom[0]) keep.mFrom=[String(mFrom[0]),String(mFrom[1]||'')];
     ITX.open=''; await vpmMatch(id,sid); const q=(VPP.rows||[]).find(function(x){ return x.id===id; }); if(q&&q.hb&&q.hb.stage==='matched'&&Object.keys(keep).length){ await vpmPatchHb(q,Object.assign({},keep,q.hb)); renderIntakeFinder(); } }catch(e){ console.error('itxReassign',e); } }
 function itxTog(k,v){ try{ const M=ITX.m||(ITX.m={}), a=M[k]||(M[k]=[]), i=a.indexOf(v); if(i>=0) a.splice(i,1); else a.push(v); renderIntakeFinder(); }catch(e){} }
 document.addEventListener('click',function(e){ try{ if((ITX.dd||(window.ITF&&ITF.dd))&&!(e.target.closest&&e.target.closest('.itx-dd'))){ ITX.dd=''; if(window.ITF) ITF.dd=''; if(document.getElementById('traffic-body')) renderIntakeFinder(); } }catch(_){} });
@@ -6992,9 +7513,9 @@ function itxMatchTab(rows){
       let faces='';   // c151: one tidy row per clinician — avatar left, full name + one status line right (same layout as Previously with)
       const mrow=function(s,line,cls,click,title,star){ return '<'+(click?'button':'div')+' class="itx-mr'+(cls?' '+cls:'')+'"'+(click?' onclick="'+click+'"':'')+' title="'+hesc(title||s['Clinician']||'')+'">'+vpmAv(s,26)+'<span><b>'+hesc(s['Clinician']||'')+(star?' <i class="itx-star">★</i>':'')+'</b><em>'+line+'</em></span></'+(click?'button':'div')+'>'; };
       if(['chart','ther','booked'].indexOf(k)>=0){ const s=itcStaff(p.hb.sid)||{}, pc=p.hb.match&&p.hb.match.pct; faces='<div class="itx-ml2">'+mrow(s,(k==='chart'?'Matched':k==='booked'?'Booked':'Assigned')+(pc?' · '+pc+'%':'')+(p.hb.override?' · override':''),'cur','','',p.prefSid===s._id)+'</div>'; }
-      else if(ms.length) faces='<div class="itx-ml2">'+ms.slice(0,4).map(function(m){ const on=ITX.open===p.id+'|'+m.r.s._id, bad=!!m.sc.fail;
+      else if(ms.length) faces='<div class="itx-ml2">'+ms.slice(0,(ITX.mall&&ITX.mall[p.id])?ms.length:4).map(function(m){ const on=ITX.open===p.id+'|'+m.r.s._id, bad=!!m.sc.fail;
           const line=m.pref?(bad?'Requested</em><em class="no">✕ does not match':'Requested · '+m.sc.pct+'% match'):m.sc.pct+'% match';
-          return mrow(m.r.s,line,(on?'on ':'')+(bad?'bad':''),"ITX.open=(ITX.open==='"+p.id+'|'+m.r.s._id+"'?'':'"+p.id+'|'+m.r.s._id+"');renderIntakeFinder()",(m.r.s['Clinician']||'')+(bad?' — '+m.sc.fail:'')+' (click to see why)',m.pref); }).join('')+(ms.length>4?'<div class="vpm-sm">+'+(ms.length-4)+' more</div>':'')+'</div>';
+          return mrow(m.r.s,line,(on?'on ':'')+(bad?'bad':''),"ITX.open=(ITX.open==='"+p.id+'|'+m.r.s._id+"'?'':'"+p.id+'|'+m.r.s._id+"');renderIntakeFinder()",(m.r.s['Clinician']||'')+(bad?' — '+m.sc.fail:'')+' (click to see why)',m.pref); }).join('')+(ms.length>4?'<button type="button" class="itx-more" onclick="event.stopPropagation();ITX.mall=ITX.mall||{};ITX.mall[\''+p.id+'\']=!ITX.mall[\''+p.id+'\'];renderIntakeFinder()">'+((ITX.mall&&ITX.mall[p.id])?'Show fewer ▴':'+'+(ms.length-4)+' more ▾')+'</button>':'')+'</div>';
       else faces='<span class="itx-na">—</span>';
       let hist='<span class="itx-na">—</span>'; { const past=itxPast(p); if(past.length) hist='<div class="itx-pw">'+past.map(function(x){ const ks=itcStaff(x.sid); if(!ks) return ''; const lb=itxPastLabel(x.why);
           return '<div class="itx-pwr" title="'+hesc((ks['Clinician']||'')+' — '+(x.why||lb)+(x.at?' · '+vpmDt(x.at):''))+'">'+vpmAv(ks,26)+'<span><s>'+hesc(ks['Clinician']||'')+'</s><em>✕ '+lb+'</em></span></div>'; }).join('')+'</div>'; }   // c149: its own column, oldest first
@@ -7120,7 +7641,7 @@ function itxCss(){ return '<style>.itx-bar{display:flex;gap:8px;align-items:cent
   +'.itx-subs{display:flex;gap:6px;flex-wrap:wrap;margin:-4px 0 12px}.itx-sub{font:inherit;font-size:13px;font-weight:700;color:#122B67;background:#fff;border:1px solid #cfd8e3;border-radius:999px;padding:6px 12px;cursor:pointer}.itx-sub b{display:inline-block;background:#eef1f6;color:#475569;border-radius:999px;padding:0 7px;margin-left:4px;font-size:11.5px}.itx-sub.on{background:#122B67;color:#fff;border-color:#122B67}.itx-sub.on b{background:#18A9B6;color:#fff}'
   +'.itx-face.kb{cursor:default;position:relative}.itx-face.kb>*:first-child{filter:grayscale(1);opacity:.45}.itx-face.kb::after{content:"✕";position:absolute;top:-3px;right:6px;background:#b91c1c;color:#fff;font-size:10px;font-weight:900;border-radius:50%;width:16px;height:16px;display:flex;align-items:center;justify-content:center;pointer-events:none}.itx-face.kb>em{color:#94a3b8;text-decoration:line-through}.itx-face.kb>span{color:#b91c1c!important}'
   +'.itx-hist{background:#fff;border:1px solid #e3e8f0;border-radius:10px;padding:9px 12px;margin-top:10px}.itx-hist h5{margin:0 0 6px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#122B67}.itx-hist div{font-size:13px;padding:3px 0;border-top:1px solid #f0f2f5;display:flex;gap:12px}.itx-hist div span{color:#64748b;min-width:56px}'
-  +'.itx-t.fx td .vpm-sm{white-space:nowrap!important}.itx-act{font-size:12.5px!important;padding-left:9px!important}.itx-ml2,.itx-pw{display:flex;flex-direction:column;gap:6px;align-items:stretch}.itx-mr,.itx-pwr{display:flex;gap:8px;align-items:center;text-align:left;font:inherit;background:none;border:0;padding:2px 4px;border-radius:8px;width:100%}button.itx-mr{cursor:pointer}button.itx-mr:hover{background:#f3f6fb}.itx-mr.on{background:#e6f6f8}.itx-mr>span,.itx-pwr>span{display:flex;flex-direction:column;line-height:1.2;min-width:0}.itx-mr b{font-size:12.5px;color:#1d2433;white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis}.itx-mr em,.itx-pwr em{font-style:normal;font-size:11.5px;font-weight:700;color:#0f6f78;white-space:nowrap!important}.itx-mr em.no{color:#b91c1c!important}.itx-t.fx .itx-mr em,.itx-t.fx .itx-pwr em,.itx-t.fx .itx-mr b,.itx-t.fx .itx-pwr s{white-space:nowrap!important}.itx-mr.bad>*:first-child{filter:grayscale(1);opacity:.55}.itx-mr.cur em{color:#122B67}.itx-star{font-style:normal;color:#F2A54B}.itx-pwr s{font-size:12.5px;color:#94a3b8;font-weight:700;white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis}.itx-pwr em{color:#b91c1c}'
+  +'.itx-t.fx td .vpm-sm{white-space:nowrap!important}.itx-act{font-size:12.5px!important;padding-left:9px!important}.itx-more{font:inherit;font-size:12.5px;font-weight:700;color:#122B67;background:#eef1f8;border:0;border-radius:999px;padding:4px 12px;margin:4px 0 0 2px;cursor:pointer;align-self:flex-start}.itx-more:hover{background:#dfe5f3}.itx-ml2,.itx-pw{display:flex;flex-direction:column;gap:6px;align-items:stretch}.itx-mr,.itx-pwr{display:flex;gap:8px;align-items:center;text-align:left;font:inherit;background:none;border:0;padding:2px 4px;border-radius:8px;width:100%}button.itx-mr{cursor:pointer}button.itx-mr:hover{background:#f3f6fb}.itx-mr.on{background:#e6f6f8}.itx-mr>span,.itx-pwr>span{display:flex;flex-direction:column;line-height:1.2;min-width:0}.itx-mr b{font-size:12.5px;color:#1d2433;white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis}.itx-mr em,.itx-pwr em{font-style:normal;font-size:11.5px;font-weight:700;color:#0f6f78;white-space:nowrap!important}.itx-mr em.no{color:#b91c1c!important}.itx-t.fx .itx-mr em,.itx-t.fx .itx-pwr em,.itx-t.fx .itx-mr b,.itx-t.fx .itx-pwr s{white-space:nowrap!important}.itx-mr.bad>*:first-child{filter:grayscale(1);opacity:.55}.itx-mr.cur em{color:#122B67}.itx-star{font-style:normal;color:#F2A54B}.itx-pwr s{font-size:12.5px;color:#94a3b8;font-weight:700;white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis}.itx-pwr em{color:#b91c1c}'
   +'.itx-cl{display:flex;flex-direction:column;gap:1px;font-size:12px;line-height:1.3;color:#475569}.itx-cl b{font-size:12.5px;color:#122B67}.itx-pw{display:flex;flex-direction:column;gap:4px}.itx-pwr{display:flex;gap:6px;align-items:center}.itx-pwr>*:first-child{filter:grayscale(1);opacity:.5;flex-shrink:0}.itx-pwr span{display:flex;flex-direction:column;line-height:1.15;font-size:11.5px;white-space:nowrap!important}.itx-pwr em,.itx-pwr s{white-space:nowrap!important}.itx-pwr s{color:#94a3b8;font-weight:700}.itx-pwr em{font-style:normal;color:#b91c1c;font-weight:700;font-size:11px}'
   +'.itf-age{display:flex;gap:6px;align-items:center;font-size:13px;font-weight:700;color:#122B67}.itf-age input{width:80px;font:inherit;font-size:13px;border:1px solid #cfd8e3;border-radius:8px;padding:6px 8px}'
   +'.itx-mf{font:inherit;font-size:13px;font-weight:700;color:#122B67;background:#fff;border:1px solid #cfd8e3;border-radius:8px;padding:7px 12px;cursor:pointer}.itx-mf.on{border-color:#122B67;background:#eef2f8}.itx-mf b{display:inline-block;background:#18A9B6;color:#fff;border-radius:999px;padding:0 7px;margin-left:4px;font-size:11.5px}'
@@ -9142,7 +9663,7 @@ async function loadHomeIpAlert(){
 async function ipHomeConfirm(){
   const sid=(currentViewer()&&currentViewer()._id) || window.AUTH_STAFF_ID || null; if(!sid||!window.ipStore) return;
   const p=await window.ipStore.get(sid); if(!p) return;
-  p.confirmedAt=p.reqConfirmedAt=new Date().toISOString();
+  p.confirmedAt=p.reqConfirmedAt=new Date().toISOString(); p.reqHist=(Array.isArray(p.reqHist)?p.reqHist:[]).concat([p.reqConfirmedAt]).slice(-12);
   const ok=await window.ipStore.set(sid,p);
   showToast(ok?"✓ Thanks — your new client request is marked current":"⚠ Could not save — open your profile instead");
   if(ok){ if(IP_SID===sid) IP_DOC=null; loadHomeIpAlert(); }
@@ -10963,7 +11484,8 @@ function profileAdminBarHtml(p,hasCap){
   g('Files & records',[it('🎓','Training & CEU',"switchRosterTab('ceu')"),
     hbCan('see-files')&&it('📁','Non-Private Docs',"switchRosterTab('files')"),
     hbCan('see-comp')&&it('💲','Comp & Benes',"switchRosterTab('comp')"),
-    pvAllA('npd','view')&&it('✅','Compliance checklist',"switchRosterTab('files')")]);
+    pvAllA('npd','view')&&it('✅','Compliance checklist',"switchRosterTab('files')"),
+    polSA()&&it('✍','Ask to sign a document…',"switchRosterTab('files');pfAskSignOpen("+q+")")]);   // c183
   let access='';
   // New permissions (Nov 23 2026): the person's Roles & permissions templates, changeable right here
   let pvAccess=''; try{ if(typeof PV2!=='undefined'&&PV2.d&&PV2.d.tpl&&(pvOn()?pvCan('perm','view'):isAdminView())) pvAccess=pfPermHtml(p,id); }catch(e){ console.error(e); }
@@ -11080,7 +11602,7 @@ function renderRosterTabs(){
   if(rosterDetailTab==='files' && !(hbCan('see-files') || (s && (currentViewer()&&currentViewer()._id===s._id || window.AUTH_STAFF_ID===s._id)))) rosterDetailTab='demo';
   let content = rosterDetailTab==='files' ? filesPanel : rosterDetailTab==='priv' ? '<div id="priv-docs"><div class="hs-none">Loading…</div></div>' : rosterDetailTab==='off'&&s ? offCss()+offPanelHtml(s) : (panels[rosterDetailTab]||'');
   try{ if(s&&rosterDetailTab==='files'&&pvAllA('npd','view')) content=compChecklistHtml(s._id)+content; }catch(e){}
-  try{ if(s&&rosterDetailTab==='files') content+=sec('Signed documents')+'<div id="pf-signed" class="muted" style="font-size:12.5px">Loading…</div>'; }catch(e){}
+  try{ if(s&&rosterDetailTab==='files') content+=polCss()+sec('Documents to sign')+'<div id="pf-tosign" class="muted" style="font-size:12.5px">Loading…</div>'+sec('Signed documents')+'<div id="pf-signed" class="muted" style="font-size:12.5px">Loading…</div>'; }catch(e){}
   try{ if(s&&rosterDetailTab==='cred') content+=sec('Credentialing documents')+docsListHtml(s,'license');
     if(s&&rosterDetailTab==='comp'&&hbCan('see-comp')) content+=sec('Comp & pay documents')+docsListHtml(s,'comp'); }catch(e){}
   if(nonClin && rosterDetailTab==='demo' && s && s['_application']){ try{ content+='<div class="pfa-jonly">'+applicationDataSection(s['_application'])+'</div>'; }catch(e){} }
@@ -11108,7 +11630,7 @@ function renderRosterTabs(){
   if(rosterDetailTab==='files' && sid){ try{ loadProfileReviews(sid); }catch(e){} }
   if(rosterDetailTab==='priv' && sid){ try{ privDocsLoad(sid); }catch(e){} }
   if(rosterDetailTab==='off' && sid){ try{ offPaint(sid); }catch(e){} }
-  if(rosterDetailTab==='files' && sid){ try{ pfLoadSigned(sid); }catch(e){} }
+  if(rosterDetailTab==='files' && sid){ try{ pfLoadToSign(sid); pfLoadSigned(sid); }catch(e){} }
   // If the demo tab is showing and this person has a supervisee panel, paint its
   // add-list (the picker is built but its list is filled by JS).
   if(rosterDetailTab==='demo' && sid && document.getElementById('sup-add-list')){
@@ -11125,6 +11647,75 @@ function switchRosterTab(k){ k=String(k||'demo'); if(k.indexOf('demo:')===0){ wi
 const PRIV_CATS=[['investigation','Investigation'],['discipline','Corrective action / discipline'],['medical','Medical & accommodation'],['legal','Legal'],['separation','Separation'],['other','Other']];
 var PRIV={sid:null,list:null};
 function privCatLabel(k){ return (PRIV_CATS.find(function(c){ return c[0]===k; })||[k,k])[1]; }
+// ══ c183: Employee File → Non-Private Docs → Documents to sign ══
+// HR (Handbook & Manuals: Manage) can ask ONE person to sign any document that already exists in Documents & sign-offs.
+// Stored on the document: policies/{pid}.extra[sid] = {due, by, at, note}. polAssigned() treats that person as in the
+// audience, so it shows on their My Homebase / Handbook & Manuals "To sign" list, in the document's sign-off stats, and
+// the signed copy files into Signed documents as usual.
+function polExtraOf(p,sid){ return p&&p.extra&&sid&&p.extra[sid]?p.extra[sid]:null; }
+function polManualLabel(p){ const pg=polPageOf(p); return pg==='hpol'?'Employee Handbook':pg==='howto'?'Clinical How-To Manual':pg==='pol'?'Clinical Policies Manual':'Documents'; }
+async function pfLoadToSign(sid){
+  const el=document.getElementById('pf-tosign'); if(!el) return;
+  try{
+    if(!window.policyStore){ el.textContent='Documents to sign load on the live site.'; return; }
+    await polLoad(); const s=(STAFF||[]).find(function(x){ return x._id===sid; }); if(!s){ el.textContent=''; return; }
+    const rows=(await window.policyStore.mySigs(sid))||[], by={}; by[sid]={}; rows.forEach(function(r){ by[sid][r.pid]=by[sid][r.pid]||{}; by[sid][r.pid][r.v]=r; });
+    if(!document.getElementById('pf-tosign')) return;
+    const can=polSA();
+    const L=(POL.list||[]).filter(function(p){ return polAssigned(p,s); }).map(function(p){ const o={}; o[sid]=by[sid][p.id]||{}; return {p:p,st:polStatusFor(p,s,o),ex:polExtraOf(p,sid),aud:hbmAudMatches(p.aud,s)&&p.sign!==false}; })
+      .sort(function(a,b){ const rk=function(x){ return x.st.k==='signed'?2:x.st.overdue?0:1; }; return rk(a)-rk(b)||String(a.st.due||'9').localeCompare(String(b.st.due||'9'))||String(a.p.title).localeCompare(String(b.p.title)); });
+    const pill=function(st){ if(st.k==='signed') return '<span class="pol-pill ok">✓ Signed '+(st.sig&&st.sig.atISO?usDate(String(st.sig.atISO).slice(0,10)):'')+'</span>';
+      if(st.overdue) return '<span class="pol-pill bad">Overdue — was due '+usDate(st.due)+'</span>';
+      return '<span class="pol-pill warn">'+(st.k==='update'?'New version to sign':'To sign')+(st.due?' · by '+usDate(st.due):'')+'</span>'; };
+    const n=L.filter(function(x){ return x.st.k!=='signed'; }).length;
+    let h=(can?'<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px"><div style="font-size:12.5px;color:#475569">'+(n?'<b>'+n+'</b> still to sign.':'Nothing waiting.')+' Documents for everyone (or their team or role) show here automatically.</div>'
+        +'<button class="btn btn-primary" style="font-size:12.5px" onclick="pfAskSignOpen(\''+hesc(sid)+'\')">＋ Ask them to sign a document</button></div>':'');
+    if(!L.length){ el.className=''; el.innerHTML=h+'<div class="muted" style="font-size:12.5px">No documents assigned to sign.</div>'; return; }
+    h+='<div style="overflow-x:auto"><table class="rc-t" style="width:100%;font-size:12.5px"><thead><tr><th class="l">Document</th><th class="l">Where it lives</th><th class="l">Why they’re asked</th><th class="l">Status</th><th></th></tr></thead><tbody>'
+      +L.map(function(x){ const p=x.p, why=x.ex?'Asked individually'+(x.ex.by?' by '+hesc(x.ex.by):'')+(x.ex.at?' · '+usDate(String(x.ex.at).slice(0,10)):'')+(x.ex.note?'<div class="muted" style="font-size:11px">'+hesc(x.ex.note)+'</div>':'')+(x.aud?'<div class="muted" style="font-size:11px">also in the document’s audience</div>':''):'Audience: '+hesc(polAudText(p.aud));
+        return '<tr><td class="l"><b>'+hesc(p.title||'Document')+'</b><div class="muted" style="font-size:11px">version '+((polCur(p)||{}).v||1)+'</div></td><td class="l">'+hesc(polManualLabel(p))+'<div class="muted" style="font-size:11px">'+hesc(polCatLabel(p.cat||'other'))+'</div></td>'
+          +'<td class="l">'+why+'</td><td class="l">'+pill(x.st)+'</td>'
+          +'<td>'+(can&&x.ex&&x.st.k!=='signed'?'<button class="hcal-link del" onclick="pfAskSignRemove(\''+hesc(sid)+'\',\''+hesc(p.id)+'\')">Remove</button>':'')+'</td></tr>'; }).join('')+'</tbody></table></div>';
+    el.className=''; el.innerHTML=h;
+  }catch(e){ console.error('pfLoadToSign',e); el.textContent='Couldn’t load documents to sign.'; }
+}
+async function pfAskSignOpen(sid){
+  if(!polSA()){ showToast('🔒 Needs Handbook & Manuals: Manage'); return; }
+  try{ await polLoad(); }catch(e){}
+  const s=(STAFF||[]).find(function(x){ return x._id===sid; }); if(!s) return;
+  const avail=(POL.list||[]).filter(function(p){ return polLive(p)&&p.sign!==false&&!polAssigned(p,s); });
+  if(!avail.length){ showToast('Every document that needs a signature is already assigned to them'); return; }
+  const groups={}; avail.forEach(function(p){ const g=polManualLabel(p); (groups[g]=groups[g]||[]).push(p); });
+  const opts=Object.keys(groups).sort().map(function(g){ return '<optgroup label="'+hesc(g)+'">'+groups[g].sort(function(a,b){ return String(a.title).localeCompare(String(b.title)); })
+    .map(function(p){ return '<option value="'+hesc(p.id)+'">'+hesc(p.title)+' · '+hesc(polCatLabel(p.cat||'other'))+' · v'+((polCur(p)||{}).v||1)+'</option>'; }).join('')+'</optgroup>'; }).join('');
+  hbmModal('✍ Ask '+hesc(s['Clinician']||'')+' to sign a document',
+    '<div style="font-size:12.5px;color:#4b5563;margin-bottom:10px">Pick from the documents already in Documents &amp; sign-offs. Only they are added — the document’s other readers don’t change. It shows on their My Homebase and in Handbook &amp; Manuals under “To sign”.</div>'
+    +'<div style="display:grid;gap:12px">'+hbmL('Document *','<select id="ask-pid" style="'+HBM_F+'"><option value="">Choose a document…</option>'+opts+'</select>',true)
+    +hbmL('Sign by','<input id="ask-due" type="date" value="'+rcAddDays(capISO(new Date()),14)+'">',true)
+    +hbmL('Note to them (optional)','<input id="ask-note" maxlength="200" style="'+HBM_F+'" placeholder="e.g. Required for your new role">',true)+'</div>',
+    'pfAskSignSave(\''+hesc(sid)+'\')','Ask them to sign');
+}
+async function pfAskSignSave(sid){
+  try{
+    const pid=(document.getElementById('ask-pid')||{}).value||'', due=(document.getElementById('ask-due')||{}).value||'', note=String((document.getElementById('ask-note')||{}).value||'').trim();
+    if(!pid){ showToast('⚠ Choose a document'); return; }
+    const p=(POL.list||[]).find(function(x){ return x.id===pid; }); if(!p) return;
+    const me=(typeof currentViewer==='function'&&currentViewer())||{};
+    const nx=Object.assign({},p); delete nx.id; nx.extra=Object.assign({},p.extra||{}); nx.extra[sid]={due:due,by:polWho()||me['Clinician']||'',at:new Date().toISOString()}; if(note) nx.extra[sid].note=note;
+    if(!(await window.policyStore.set(pid,nx))){ showToast('⚠ Could not save — check your access'); return; }
+    hbmClose(); await polLoad(true); showToast('✍ Asked '+((STAFF||[]).find(function(x){ return x._id===sid; })||{})['Clinician']+' to sign “'+p.title+'”');
+    try{ polRefresh(); }catch(e){} pfLoadToSign(sid);
+  }catch(e){ console.error('pfAskSignSave',e); showToast('⚠ Could not save'); }
+}
+async function pfAskSignRemove(sid,pid){
+  try{
+    const p=(POL.list||[]).find(function(x){ return x.id===pid; }); if(!p||!polExtraOf(p,sid)) return;
+    if(!confirm('Stop asking them to sign “'+p.title+'”?')) return;
+    const nx=Object.assign({},p); delete nx.id; nx.extra=Object.assign({},p.extra||{}); delete nx.extra[sid];
+    if(!(await window.policyStore.set(pid,nx))){ showToast('⚠ Could not save — check your access'); return; }
+    await polLoad(true); showToast('Removed'); try{ polRefresh(); }catch(e){} pfLoadToSign(sid);
+  }catch(e){ console.error('pfAskSignRemove',e); showToast('⚠ Could not save'); }
+}
 // Employee File → Non-Private Docs → Signed documents (Nov 16): every policy/handbook/document this person signed,
 // with the signed copy (PDF + signature page). Reads policySigs (admins, or the person themself).
 async function pfLoadSigned(sid){
@@ -11796,7 +12387,7 @@ async function teamHistSave(){
 function teamHistLine(p){
   try{ const h=staffTeamHist(p); const tl=function(t){ try{ return teamLabel(t)||t; }catch(e){ return t; } };
     const txt=h.length>1?h.map(function(x,i){ return hesc(tl(x.team))+(i?' from '+usDate(x.from):''); }).join(' → '):hesc(tl(p['Team']||''));
-    return txt+((pvA('roster','manage')||hbCan('edit-profiles'))?' <button class="me-x" style="color:#122B67;font-weight:700" onclick="teamHistOpen(\''+p._id+'\')">🗓 Team history</button>':''); }catch(e){ return hesc(p['Team']||''); }
+    return txt; }catch(e){ return hesc(p['Team']||''); }   // c182: Team history lives in ⚙ Admin actions only
 }
 // ── Homebase User Stats (Dec 3 2026) ─────────────────────────────────────────
 // Records, for the signed-in person only: sessions (each time Homebase is opened), which pages they open and how long
@@ -12158,7 +12749,7 @@ function capEfHistHtml(p){
     if(tl.hist.length>1) notes.push(tl.hist.map(function(h,i){ return '<b>'+h.weekly+'</b> hrs/wk'+(i===0?(h.from?' from '+capUS(h.from):' to start'):' from '+capUS(h.from)); }).join(' → '));
     if(capUsesRamp(p)&&tl.hire) notes.push('New-hire ramp '+capUS(tl.hire)+' – '+capUS(new Date(capRampEnd(tl.hire).getTime()-CAP_DAY_MS))+' (capacity changes can start '+capUS(capRampEnd(tl.hire))+' or later)');
     if(!notes.length) return '';
-    return '<div style="font-size:11.5px;color:#475569;line-height:1.5">'+notes.join('<br>')+'<br><span style="color:#94a3b8">Remove a change in Capacity Dashboard → ⚙ Capacity adjustments.</span></div>';
+    return '<div style="font-size:11.5px;color:#475569;line-height:1.5">'+notes.join('<br>')+'<br><span style="color:#94a3b8">Remove a change in ⚙ Admin actions → Change capacity….</span></div>';
   }catch(e){ return ''; }
 }
 function capEfWhen(grid){ const r=(grid||document).querySelector('input[name=ef-capwhen]:checked'); return r?r.value:''; }
@@ -13743,7 +14334,7 @@ function capDateOf(v){
   const t=String(v).trim(); if(!t) return null;
   const m=t.match(/^(\d{4})-(\d{2})-(\d{2})/);
   const d=m?new Date(+m[1],+m[2]-1,+m[3]):new Date(t);
-  if(isNaN(d)) return null; d.setHours(0,0,0,0); return d;
+  if(isNaN(d)||d.getFullYear()<1900) return null; d.setHours(0,0,0,0); return d;   // c182: no year < 1900 (0026 → 1926 bug)
 }
 function capISO(d){ return d?d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'):''; }
 function capUS(d){ return d?(d.getMonth()+1)+'/'+d.getDate()+'/'+d.getFullYear():''; }
@@ -14091,12 +14682,13 @@ function pvCap(cap){ const m=PV_CAPMAP[cap]; if(!m) return pvIsSA();
     if(me&&t&&t._id!==me._id&&pv2IsSLT(me)&&pv2IsSLT(t)) return false; }catch(e){} }
   return pvSees(m[0],m[1],m[2]?PV_TGT:null); }
 // Page → area (View unless noted). Pages not listed are open to everyone signed in.
-var PV_PAGE={capacity:['cap'],'ceu-upload':['bulk','manage'],'clin-leadership':['team'],'clin-policies':['hbm'],coderules:['pset','manage'],discharge:['dt'],
+var PV_PAGE={capacity:['cap'],'ceu-upload':['bulk','manage'],'clin-leadership':['team'],supervisees:['supv'],'clin-policies':['hbm'],coderules:['pset','manage'],discharge:['dt'],
   ecans:['paper'],paperwork:['paper'],reflib:['paper'],'hr-dashboard':['onb'],'intake-finder':['birds'],'intake-profile':['ip'],insurances:['cap'],meetings:['mtg'],'meetings-hr':['mtg','manage'],
   offices:['ob'],onboarding:['onb'],paysnap:['snap'],ppu:['ppu','manage'],'rec-tasks':['rec'],recruitment:['rec'],'report-center':['rc'],reviews:['rev'],'reviews-hr':['rev','manage'],
   roster:['roster'],supplies:['supplies'],'therapy-thrive':['thrive'],'team-dashboard':['__none']};
 function pvPage(pageId){ if(pageId==='home') return true; if(pageId==='admin'){ try{ return hbmSections().length>0; }catch(e){ return false; } }
-  const m=PV_PAGE[pageId]; if(!m) return true; if(m[0]==='__none') return false; if(pageId==='clin-leadership'){ try{ return !!clScope(); }catch(e){ return false; } }
+  const m=PV_PAGE[pageId]; if(!m) return true; if(m[0]==='__none') return false; if(pageId==='clin-leadership'){ try{ return clTabs().length>0; }catch(e){ return false; } }
+  if(pageId==='supervisees') return false;   // c180: now a tab on My Team
   if(pageId==='inssettings') return issCan();
   if(pageId==='traffic') return trafficCan();
   if(pageId==='intake-finder') return true;   // Dec 3: everyone — clinicians see My prospects (only what Intake sent them); the rest is by permission   // Dec 2: Profile status for site leads / supervisors
@@ -14143,7 +14735,8 @@ function canSeePage(pageId){
     if(pageId==='admin') return hbCan('manage-permissions')||hbCan('manage-homebase')||hbCan('manage-offices');
     if(pageId==='roster') return true;
     if(pageId==='clin-policies'&&((cr.pages||[]).indexOf('handbook')>=0||(cr.pages||[]).indexOf('clin-policies')>=0)) return true;
-    if(pageId==='clin-leadership'&&(cr.pages||[]).indexOf(pageId)>=0){ try{ return !!clScope(); }catch(e){ return false; } }
+    if(pageId==='clin-leadership'&&((cr.pages||[]).indexOf(pageId)>=0||(cr.pages||[]).indexOf('supervisees')>=0)){ try{ return clTabs().length>0; }catch(e){ return false; } }
+    if(pageId==='supervisees') return false;
     return (cr.pages||[]).indexOf(pageId)>=0; } }catch(e){}
   if(pageId==='admin' && currentRole()!=='superadmin'){ try{ if(hbCan('manage-permissions')||hbCan('manage-homebase')||hbCan('manage-offices')) return true; }catch(e){} }
   return canSeePageBase(currentRole(), pageId);
@@ -14167,7 +14760,8 @@ async function renderClientMgmt(){
 function canSeePageBase(role, pageId){
   if((pageId==='reviews'||pageId==='reviews-hr') && HB_REVIEWS_HIDDEN) return false;
   if(pageId==='ppu'||pageId==='coderules') return role==='superadmin'; // pay period upload + its rules: super admin only
-  if(pageId==='clin-leadership'){ if(role!==currentRole()) return role!=='therapist'; try{ return !!clScope(); }catch(e){ return false; } }  // supervisors and above
+  if(pageId==='clin-leadership'){ if(role!==currentRole()) return role!=='therapist'; try{ return clTabs().length>0; }catch(e){ return false; } }  // c180: CTMs / CPMs (team tab) and clinical supervisors (supervisees tab)
+  if(pageId==='supervisees'){ return false; }  // c167: clinical supervisors, CTMs / CPMs
   if(pageId==='admin')   return role==='superadmin'||role==='admin';  // Homebase Control Panel (Roles & permissions inside: Super Admin)
   if(pageId==='hr-dashboard') return role!=='therapist';  // birthdays/anniversaries/raises: not for therapists
   if(role==='admin' || role==='superadmin') return true;
@@ -15744,19 +16338,111 @@ function capAdjustAdminHtml(s){
     const b=function(lbl,fn){ return '<button onclick="'+fn+'" style="font:inherit;font-size:11.5px;font-weight:700;padding:4px 10px;border-radius:7px;border:1px solid #d4ddd7;background:#fff;cursor:pointer;color:#122B67">'+lbl+'</button>'; };
     const x=function(fn){ return ' <button onclick="'+fn+'" title="Remove" style="font:inherit;font-size:13px;border:0;background:none;color:#b91c1c;cursor:pointer;padding:0 4px">×</button>'; };
     const row=function(label,body){ return '<div style="display:flex;gap:12px;padding:8px 0;border-top:1px solid #f1f2f4;align-items:flex-start;flex-wrap:wrap"><div style="width:150px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:#6b7280;padding-top:3px">'+label+'</div><div style="flex:1;min-width:220px;font-size:12.5px;color:#1f2937;line-height:1.8">'+body+'</div></div>'; };
-    const hist=tl.hist.length?tl.hist.map(function(h,i){ return '<div>'+h.weekly+' hrs/wk '+(h.from?'from '+capUS(h.from):'(before first change)')+capHistExtra(h)+(i>0?x("capAdjDelChange('"+id+"',"+i+")"):'')+'</div>'; }).join('')
+    const hist=tl.hist.length?tl.hist.map(function(h,i){ return '<div>'+h.weekly+' hrs/wk '+(h.from?'from '+capUS(h.from):'(before first change)')+capHistExtra(h)+'</div>'; }).join('')
       :'<div>'+tl.cur+' hrs/wk all year <span style="color:#9ca3af">(no changes recorded)</span></div>';
     const lv=tl.leaves.length?(s._leaves||[]).map(function(l,i){ const st=capDateOf(l.start), en=capDateOf(l.end);
-      return '<div>'+capUS(st)+' – '+(en?capUS(en):'<b>still on leave</b>')+' '+b(en?'Change return…':'Set return…',"capAdjSetReturn('"+id+"',"+i+")")+x("capAdjDelLeave('"+id+"',"+i+")")+'</div>'; }).join('')
+      return '<div>'+capUS(st)+' – '+(en?capUS(en):'<b>still on leave</b>')+'</div>'; }).join('')
       :'<div style="color:#9ca3af">None</div>';
-    const off=(tl.notice||tl.term)?'<div>Notice given '+(tl.notice?capUS(tl.notice):'—')+' · Term date '+(tl.term?capUS(tl.term):'—')+' '+b('Edit…',"capAdjSetOffboard('"+id+"')")+x("capAdjClearOffboard('"+id+"')")+'</div>':'<div style="color:#9ca3af">None</div>';
+    const off=(tl.notice||tl.term)?'<div>Notice given '+(tl.notice?capUS(tl.notice):'—')+' · Term date '+(tl.term?capUS(tl.term):'—')+'</div>':'<div style="color:#9ca3af">None</div>';
     return '<div style="background:#fff;border:1px solid #e8e8e8;border-radius:12px;padding:12px 18px 8px;margin-bottom:16px">'
-      +'<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:4px"><div style="font-size:13px;font-weight:800;flex:1">⚙ Capacity adjustments <span style="font-size:11px;font-weight:600;color:#9ca3af">Admin · usually set from the profile when Status or Weekly Capacity changes</span></div>'
-      +b('+ Capacity change',"capAdjAddChange('"+id+"')")+b('+ Leave',"capAdjAddLeave('"+id+"')")+b('Offboarding dates…',"capAdjSetOffboard('"+id+"')")+'</div>'
+      +'<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:4px"><div style="font-size:13px;font-weight:800;flex:1">⚙ Capacity adjustments <span style="font-size:11px;font-weight:600;color:#9ca3af">Change these in their Employee File → ⚙ Admin actions</span></div>'
+      +b('Open Employee File →',"openRoster('"+id+"')")+'</div>'
       +row('Weekly Capacity',hist)+row('Leave',lv)+row('Offboarding',off)+'</div>';
   }catch(e){ console.error(e); return ''; }
 }
 function capAdjStaff(id){ return STAFF.find(function(x){ return x._id===id; }); }
+// ══ c182: date boxes for Admin actions — Month / Day / Year, labeled, real dates only ══
+// Every date field in the admin dialogs (Change capacity, Team history, Leave of absence, Offboarding dates, Update
+// license, Edit record) becomes three labeled boxes: Month ## / Day ## / Year ####. The original input stays in the
+// page (hidden) with its id, data-key and onchange, so existing code keeps reading .value. It only gets a value
+// once the three boxes make a real calendar date (year 1900–2100) — no more half-typed years turning into 1926.
+var HBD_SCOPE='#capdlg,#licdlg,#lvdlg,#hbm-modal,#m-edit,#offdlg';
+var HBD_TEXT={'ef-hire':1,'ef-dob':1,'ef-creddob':1,'ef-liceff':1,'ef-licexpalt':1};   // text fields in Edit record that hold dates (kept as M/D/YYYY)
+var HBD_VAL=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');
+function hbdDim(y,m){ return new Date(y,m,0).getDate(); }
+function hbdParse(v){ const d=capDateOf(v); return d&&d.getFullYear()>=1900&&d.getFullYear()<=2100?d:null; }
+function hbdFill(w,v){ const d=hbdParse(v), q=function(c){ return w.querySelector(c); };
+  q('.hbd-m').value=d?String(d.getMonth()+1).padStart(2,'0'):''; q('.hbd-d').value=d?String(d.getDate()).padStart(2,'0'):''; q('.hbd-y').value=d?String(d.getFullYear()):'';
+  delete w.dataset.bad; q('.hbd-err').textContent=''; w.classList.remove('bad'); }
+function hbdCheck(w){ const q=function(c){ return w.querySelector(c).value.trim(); }, m=q('.hbd-m'), d=q('.hbd-d'), y=q('.hbd-y');
+  if(!m&&!d&&!y) return {empty:true};
+  if(!m||!d||!y) return {err:'Fill in month, day and year.'};
+  const M=+m, D=+d, Y=+y;
+  if(!(M>=1&&M<=12)) return {err:'Month must be 1–12.'};
+  if(y.length!==4) return {err:'Year needs 4 digits (e.g. '+new Date().getFullYear()+').'};
+  if(!(Y>=1900&&Y<=2100)) return {err:'Year must be between 1900 and 2100.'};
+  const dim=hbdDim(Y,M); if(!(D>=1&&D<=dim)) return {err:'That month has '+dim+' days.'};
+  return {d:new Date(Y,M-1,D)};
+}
+function hbdSync(w,final){
+  const inp=w.querySelector('input[data-hbd]'), r=hbdCheck(w), err=w.querySelector('.hbd-err');
+  let nv=''; if(r.d) nv=inp.dataset.hbdFmt==='us'?capUS(r.d):capISO(r.d);
+  const bad=!!r.err; if(bad) w.dataset.bad='1'; else delete w.dataset.bad;
+  if(final||!bad){ err.textContent=bad?r.err:''; w.classList.toggle('bad',bad); }
+  // the value updates as they type (so Save reads it); change/input events fire once, when they leave the boxes —
+  // some dialogs redraw on change, which would otherwise interrupt typing
+  if(r.empty||r.d) HBD_VAL.set.call(inp,nv); else if(final) HBD_VAL.set.call(inp,'');
+  if(final&&HBD_VAL.get.call(inp)!==(w._v0==null?'':w._v0)){ w._v0=HBD_VAL.get.call(inp); inp.dispatchEvent(new Event('input',{bubbles:true})); inp.dispatchEvent(new Event('change',{bubbles:true})); }
+}
+function hbdUpgrade(inp){
+  if(!inp||inp.dataset.hbd||!inp.parentNode) return;
+  const text=inp.type!=='date', val=HBD_VAL.get.call(inp);
+  inp.dataset.hbd='1'; inp.dataset.hbdFmt=text?'us':'iso';
+  const w=document.createElement('span'); w.className='hbd';
+  const seg=function(cls,lbl,ph,n){ return '<label class="hbd-f"><span>'+lbl+'</span><input class="'+cls+'" type="text" inputmode="numeric" autocomplete="off" maxlength="'+n+'" placeholder="'+ph+'" aria-label="'+lbl+'"'+(inp.disabled||inp.readOnly?' disabled':'')+'></label>'; };
+  w.innerHTML=seg('hbd-m','Month','MM',2)+'<span class="hbd-s">/</span>'+seg('hbd-d','Day','DD',2)+'<span class="hbd-s">/</span>'+seg('hbd-y','Year','YYYY',4)+'<span class="hbd-err" role="alert"></span>';
+  inp.parentNode.insertBefore(w,inp); inp.type='hidden'; HBD_VAL.set.call(inp,val); w.appendChild(inp);
+  Object.defineProperty(inp,'value',{configurable:true,get:function(){ return HBD_VAL.get.call(inp); },set:function(v){ HBD_VAL.set.call(inp,v==null?'':String(v)); hbdFill(w,v); }});
+  hbdFill(w,val);
+  const segs=w.querySelectorAll('.hbd-f input');
+  segs.forEach(function(s,i){
+    s.addEventListener('input',function(){ const c=s.value.replace(/\D/g,''); if(c!==s.value) s.value=c; if(i<2&&c.length===2&&segs[i+1]) segs[i+1].focus(); hbdSync(w,false); });
+    s.addEventListener('keydown',function(e){ if(e.key==='Backspace'&&!s.value&&i>0){ segs[i-1].focus(); } if(e.key==='/'&&i<2){ e.preventDefault(); segs[i+1].focus(); } });
+  });
+  w._v0=val; w.addEventListener('focusin',function(e){ if(!w.contains(e.relatedTarget)) w._v0=HBD_VAL.get.call(inp); });
+  w.addEventListener('focusout',function(e){ if(!w.contains(e.relatedTarget)) hbdSync(w,true); });
+}
+function hbdScan(root){ try{ (root||document).querySelectorAll('input').forEach(function(inp){ if(inp.dataset.hbd) return;
+    if(inp.type==='date'&&inp.closest(HBD_SCOPE)) hbdUpgrade(inp); else if(HBD_TEXT[inp.id]&&inp.closest('#m-edit')) hbdUpgrade(inp); }); }catch(e){ console.error('hbdScan',e); } }
+(function(){ try{
+  const st=document.createElement('style'); st.textContent='.hbd{display:inline-flex;flex-wrap:wrap;align-items:flex-end;gap:4px;vertical-align:bottom}.hbd-f{display:flex;flex-direction:column;gap:2px;font-size:10.5px;font-weight:700;color:#6b7280;margin:0}'
+    +'.hbd-f input{font:inherit;font-size:14px;font-weight:600;color:#111827;text-align:center;padding:7px 4px;border:1px solid #cbd5e1;border-radius:7px;background:#fff;box-sizing:border-box}.hbd-m,.hbd-d{width:46px!important}.hbd-y{width:66px!important}'
+    +'.hbd-f input:focus{outline:2px solid #18A9B6;outline-offset:0;border-color:#18A9B6}.hbd-s{font-size:16px;color:#94a3b8;padding-bottom:7px}.hbd.bad .hbd-f input{border-color:#b91c1c;background:#fff5f5}'
+    +'.hbd-err{flex-basis:100%;font-size:11.5px;font-weight:700;color:#b91c1c;min-height:0}.hbd-err:empty{display:none}';
+  document.head.appendChild(st);
+  new MutationObserver(function(ms){ ms.forEach(function(m){ m.addedNodes.forEach(function(n){ if(n.nodeType===1) hbdScan(n.tagName==='INPUT'?n.parentNode:n); }); }); }).observe(document.body,{childList:true,subtree:true});
+  // a Save in an admin dialog waits until every date box holds a real date
+  document.addEventListener('click',function(e){ const b=e.target.closest&&e.target.closest('button'); if(!b||/cancel|close|×|✕/i.test(b.textContent||'')) return;
+    const box=b.closest(HBD_SCOPE+',.modal-overlay'); if(!box) return; const bad=box.querySelector('.hbd[data-bad]'); if(!bad) return;
+    if(bad.closest('[style*="display:none"],[style*="display: none"]')) return;
+    e.preventDefault(); e.stopPropagation(); hbdSync(bad,true); const f=bad.querySelector('.hbd-f input'); if(f) f.focus();
+    try{ showToast('⚠ Fix the date first — '+(bad.querySelector('.hbd-err').textContent||'it isn’t a real date')); }catch(x){} },true);
+}catch(e){ console.error('hbd init',e); } })();
+// Offboarding dates (Admin actions → Offboarding dates…): notice + term date, or clear them — replaces the old prompts.
+function capAdjSetOffboard(id){
+  const s=capAdjStaff(id); if(!s) return;
+  const n=capDateOf(s['Notice Date']), t=capDateOf(s['Term Date']);
+  let ov=document.getElementById('offdlg'); if(ov) ov.remove();
+  ov=document.createElement('div'); ov.id='offdlg'; ov.style.cssText='position:fixed;inset:0;background:rgba(17,24,39,.45);z-index:100000;display:flex;align-items:flex-start;justify-content:center;padding:8vh 16px;overflow:auto';
+  ov.onclick=function(e){ if(e.target===ov) ov.remove(); };
+  ov.innerHTML='<div style="background:#fff;border-radius:14px;max-width:520px;width:100%;padding:18px 20px;box-shadow:0 20px 50px rgba(0,0,0,.25)">'
+    +'<h3 style="margin:0 0 4px;font-size:17px;color:#122B67">🚪 Offboarding dates — '+hesc(s['Clinician']||'')+'</h3><div style="font-size:12.5px;color:#475569;margin-bottom:12px">Their capacity goal stops after the term date.</div>'
+    +'<div style="display:grid;gap:12px"><label style="font-size:12.5px;font-weight:700;color:#334155;display:flex;flex-direction:column;gap:5px">Date they gave notice<input type="date" id="off-notice" value="'+(n?capISO(n):'')+'"></label>'
+    +'<label style="font-size:12.5px;font-weight:700;color:#334155;display:flex;flex-direction:column;gap:5px">Term date (last day) *<input type="date" id="off-term" value="'+(t?capISO(t):'')+'"></label></div>'
+    +'<div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;margin-top:16px">'+((n||t)?'<button class="btn btn-secondary" style="color:#b91c1c" onclick="document.getElementById(\'offdlg\').remove();capAdjClearOffboard(\''+hesc(id)+'\')">Clear offboarding</button>':'<span></span>')
+    +'<span style="display:flex;gap:8px"><button class="btn btn-secondary" onclick="document.getElementById(\'offdlg\').remove()">Cancel</button><button class="btn btn-primary" onclick="capOffSave(\''+hesc(id)+'\')">Save</button></span></div></div>';
+  document.body.appendChild(ov);
+}
+async function capOffSave(id){
+  const s=capAdjStaff(id); if(!s) return;
+  const n=(document.getElementById('off-notice')||{}).value||'', t=(document.getElementById('off-term')||{}).value||'';
+  if(!t){ showToast('⚠ Enter the term date'); return; }
+  if(n&&t<n){ showToast('⚠ The term date is before the notice date'); return; }
+  s['Notice Date']=n; s['Term Date']=t; try{ if(normStatus(s['Employee Status'])!=='Terminated') s['Employee Status']='Off Boarding'; }catch(e){}
+  const ov=document.getElementById('offdlg'); if(ov) ov.remove();
+  await capAdjSave(s); try{ offEnsureRun(s); }catch(e){} try{ openRoster(s._id); }catch(e){}
+}
+
 function capAskDate(msg,def){
   const v=prompt(msg+'\n(M/D/YYYY)',def?capUS(capDateOf(def)):''); if(v===null) return undefined;
   if(!String(v).trim()) return '';
@@ -16116,7 +16802,7 @@ async function capAdjDelLeave(id,i){
   const s=capAdjStaff(id); if(!s||!s._leaves||!s._leaves[i]||!confirm('Remove this leave? Those days will count toward the goal again.')) return;
   s._leaves=s._leaves.filter(function(l,k){ return k!==i; }); staffLeaveSyncStatus(s); await capAdjSave(s);
 }
-async function capAdjSetOffboard(id){
+async function capAdjSetOffboardOld(id){
   const s=capAdjStaff(id); if(!s) return;
   const n=capAskDate('Date they gave notice:',s['Notice Date']||new Date()); if(n===undefined) return;
   const t=capAskDate('Term date (last day — the goal stops after this):',s['Term Date']||''); if(!t) return;
@@ -17326,7 +18012,8 @@ const PAGE_META={
   'team-dashboard':{title:'Leadership Dashboard',sub:'Site leaderboard — clinical-hours attainment'},
   'admin':{title:'Homebase Control Panel',sub:'What everyone sees on Homebase, sites, access and payroll setup'},
   'hr-dashboard':{title:'HR Dashboard',sub:'Birthdays, anniversaries, and raise eligibility'},
-  'clin-leadership':{title:'My Team',sub:'Your team and supervisees — capacity, alerts and insights'},
+  'clin-leadership':{title:'My Team',sub:'Your site team and your supervisees — capacity, intake, offices and check-ins'},
+  'supervisees':{title:'My Supervisees',sub:'The clinicians you clinically supervise — capacity, notes, licenses and alerts'},
   'ppu':{title:'Payroll Processing',sub:'Upload one pay period’s Valant export, review every employee, close and save'},
   'coderules':{title:'Payroll Settings',sub:'Differentials & bonuses, and the Service Code Workbook — how each Valant code counts'},
 };
@@ -17458,6 +18145,7 @@ function showPage(id,btn,_fromHistory){
   try{ if(id!=='notifications'&&typeof nfReturn==='function') nfReturn(); }catch(e){}
   try{ if(id!=='paysnap'&&typeof PSNAP!=='undefined') PSNAP.fromCap=null; capPPAskClose(); }catch(e){}
   if(id==='coderules'){ try{ HBM.sec='payset'; }catch(e){} id='admin'; btn=document.getElementById('nav-admin'); }
+  if(id==='supervisees'){ try{ CL.mode='supv'; }catch(e){} id='clin-leadership'; btn=document.getElementById('nav-clin-leadership'); }   // c180: My Supervisees is a tab on My Team
   if(id==='ceu-upload'){ try{ HBM.sec='bulk'; }catch(e){} id='admin'; btn=document.getElementById('nav-admin'); }   // Bulk Record Upload lives in Homebase Control Panel   // Payroll Settings lives in Homebase Control Panel now
   if(id==='meetings-hr'){ try{ PPU.view='mtg'; }catch(e){} id='ppu'; btn=document.getElementById('nav-ppu'); }   // old HR page lives in Payroll Processing now
   if(id==='crisis'){ try{ SAFETY.tab='crisis'; }catch(e){} id='safety'; btn=document.getElementById('nav-safety'); }   // old crisis page → Emergency & Safety
@@ -17515,7 +18203,8 @@ function showPage(id,btn,_fromHistory){
   if(id==='reviews-hr'){renderReviewsHr();return;}
 
   if(id==='hr-dashboard'){renderHrDashboard();return;}
-  if(id==='clin-leadership'){CL.stats=null;renderClinLeadership();return;}
+  if(id==='clin-leadership'){CL.team=null;CL.stats=null;renderClinLeadership();return;}
+  if(id==='supervisees'){CL.mode='supv';CL.team=null;CL.stats=null;showPage('clin-leadership',document.getElementById('nav-clin-leadership'));return;}   // c180: My Supervisees is a tab on My Team
   if(id==='ppu'){ (async function(){ try{ if(PPU.loaded&&window.mtgStore) PPU.meetings=await window.mtgStore.all()||PPU.meetings; }catch(e){} renderPPU(); })(); return; }
   if(id==='coderules'){CR.draft=CR.dirty?CR.draft:null;renderCodeRules();return;}
   if(id==='onboarding')renderOnboarding();
@@ -18752,7 +19441,8 @@ const PV2_CAT=[
   ['supplies','Supply Ordering',['See supply orders.','Place, change and fulfil supply orders.'],['none','view','manage'],0],
  ]],
  ['👥 People & HR',[
-  ['team','My Team',['See the team page: capacity, KPIs, note status, licenses and flags.','Same as View today — My Team is a read-only report.'],['none','view','manage'],1],
+  ['team','My Team — site tab (reports to)',['See the site tab on My Team: capacity, KPIs, note status, licenses and flags for the people whose “Reports to” names them. Whose data “Their supervisees” here = their direct reports; “Their site” adds everyone at their site.','Same as View today — My Team is a read-only report.'],['none','view','manage'],1],
+  ['supv','My Team — My supervisees tab (clinical)',['See the My supervisees tab on My Team: the same report for the people whose “Clinical supervisor” names them. “Their site” adds everyone at their site who has a clinical supervisor.','Same as View today — a read-only report.'],['none','view','manage'],1],
   ['roster','Roster & Employee Files (profile)',['See the roster and profiles: contact, job and capacity details.','Edit records, add or archive people, change photos, and use Admin actions (license update, hire date, capacity changes).'],['none','view','manage'],1],
   ['privdet','Private personal details',['See date of birth, home address and emergency contact.','Change date of birth, home address and emergency contact.'],['none','view','manage'],1],
   ['selfdemo','Update own demographics',['See their own record (no editing).','Use “Update my information” on their own Employee File: legal/preferred name, pronouns, date of birth, home address, alternate phone and email, emergency contact — nothing else (not start date, title, team, capacity or pay).'],['none','view','manage'],0],
@@ -18798,9 +19488,9 @@ function pv2Defaults(){
    every:Object.assign({id:'every',n:'Everyone',c:'#5EBAC8',d:'Everyone gets this automatically.',auto:1,m:E}),
    sa:{id:'sa',n:'Super Admin',c:'#122B67',d:'Manage on everything. Only Super Admins can give it.',m:pv2Map(ALL),locked:1},
    slt:t('slt','SLT','#7c2d12','Given automatically to anyone with Senior Leadership checked. Sees everything except other SLT members’ pay rates; can’t make anyone a Super Admin.',Object.assign({},ALL),{auto:1,slt:1}),
-   lead:t('lead','Leadership','#0f6f78','Directors and managers.',{cap:'view:all',team:'view:all',roster:'view:all',cred:'view:all',ceu:'view:all',rc:'view:all',birds:'view:all',ob:'manage:site',cal:'manage',news:'manage',pnot:'manage',rev:'view:all',onb:'view:all'}),
-   ctm:t('ctm','CTM / CPM','#18A9B6','Runs a site.',{cap:'view:site',team:'view:site',roster:'view:site',ob:'manage:site',obs:'manage',ip:'view:site',dt:'manage:site',cred:'view:site',ceu:'view:site',rc:'view:site',birds:'view:site',snot:'manage:site'}),
-   sup:t('sup','Clinical Supervisor','#2f6fd1','Supervises clinicians.',{cap:'view:sup',team:'view:sup',roster:'view:sup',ip:'view:sup',dt:'view:sup',ceu:'view:sup',rev:'manage:sup'}),
+   lead:t('lead','Leadership','#0f6f78','Directors and managers.',{cap:'view:all',team:'view:all',supv:'view:all',roster:'view:all',cred:'view:all',ceu:'view:all',rc:'view:all',birds:'view:all',ob:'manage:site',cal:'manage',news:'manage',pnot:'manage',rev:'view:all',onb:'view:all'}),
+   ctm:t('ctm','CTM / CPM','#18A9B6','Runs a site.',{cap:'view:site',team:'view:site',supv:'view:site',roster:'view:site',ob:'manage:site',obs:'manage',ip:'view:site',dt:'manage:site',cred:'view:site',ceu:'view:site',rc:'view:site',birds:'view:site',snot:'manage:site'}),
+   sup:t('sup','Clinical Supervisor','#2f6fd1','Supervises clinicians.',{cap:'view:sup',supv:'view:sup',roster:'view:sup',ip:'view:sup',dt:'view:sup',ceu:'view:sup',rev:'manage:sup'}),
    hr:t('hr','HR','#9a5b10','People records, onboarding, comp and benefits.',{roster:'manage:all',privdet:'manage:all',cred:'manage:all',ceu:'manage:all',npd:'manage:all',rev:'manage:all',onb:'manage:all',rec:'manage',snot:'manage:all',hbm:'manage',team:'view:all'}),
    bill:t('bill','Billing','#b45309','Claims, insurance and payroll inputs.',{roster:'view:all',rc:'view:all',mtg:'view:all',snap:'view:all',snot:'manage:all'}),
    cred:t('cred','Credentialing','#4b5563','Licenses and payer credentialing.',{cred:'manage:all',roster:'view:all',snot:'manage:all'}),
@@ -18819,6 +19509,9 @@ async function pv2Load(force){
   // new areas added later get the template's starting value
   Object.keys(d.tpl).forEach(function(id){ const t=d.tpl[id], dt=def[id]||def.every; Object.keys(PV2_IDX).forEach(function(k){ if(!t.m[k]) t.m[k]=Object.assign({},dt.m[k]); }); });
   d.tpl.sa.m=def.sa.m; d.ppl=d.ppl||{}; d.log=d.log||[];
+  // c167: My Team is now for CTMs / CPMs only by default — take it off the saved Clinical Supervisor template once (unless someone already changed it); they get My Supervisees instead
+  try{ if(!d.teamSplitV1){ const touched=(d.log||[]).some(function(x){ return /Clinical Supervisor template · My Team/.test(x.what||''); }); const t=d.tpl.sup&&d.tpl.sup.m;
+      if(t&&!touched&&t.team&&t.team.lv==='view'&&t.team.sc==='sup') t.team={lv:'none',sc:'own'}; d.teamSplitV1=1; } }catch(e){}
   try{ if(!d.selfdemoV2){ const touched=(d.log||[]).some(function(x){ return /Everyone template · Update own demographics/.test(x.what||''); });
       if(!touched&&d.tpl.every&&d.tpl.every.m.selfdemo&&d.tpl.every.m.selfdemo.lv==='view') d.tpl.every.m.selfdemo={lv:'manage',sc:'own'}; d.selfdemoV2=1; } }catch(e){}
   PV2.d=d; PV2.loaded=true; pvSetLive(d); return d;
@@ -19917,8 +20610,8 @@ async function locReopen(code){
 var HBM={sec:null};
 function hbmCanContent(){ try{ if(pvOn()) return pvCan('news','manage')||pvCan('pnot','manage')||pvCan('cal','manage')||pvCan('loc','manage'); return hbCan('manage-homebase'); }catch(e){ return false; } }
 function hbmCanRoles(){ try{ if(pvOn()) return pvCan('perm','view'); return isSuperAdminView()||hbCan('manage-permissions'); }catch(e){ return false; } }
-function hbmGo(sec){ HBM.sec=sec; showPage('admin',document.getElementById('nav-admin')); }
-function hbmRefresh(){ try{ const pg=document.getElementById('page-admin'); if(pg&&pg.classList.contains('active')) renderAdmin(); }catch(e){} }
+function hbmGo(sec){ if(sec==='alerts'){ try{ NF.view='manage'; }catch(e){} showPage('notifications',document.getElementById('nav-notifications')); return; } HBM.sec=sec; showPage('admin',document.getElementById('nav-admin')); }   // c172: notifications moved to their page
+function hbmRefresh(){ try{ const pg=document.getElementById('page-admin'); if(pg&&pg.classList.contains('active')) renderAdmin(); }catch(e){} try{ if(document.querySelector('#page-notifications.active')&&NF.view==='manage') nfManagePaint(); }catch(e){} }
 function hbmToday(){ return hcalIso(new Date()); }
 const HBM_GROUPS=[['clin','Clinicians'],['sup','Supervisors & team managers'],['nonclin','Non-clinical staff'],['admin','Admins & leadership']];
 function hbmGroupsOf(s){
@@ -20205,13 +20898,13 @@ async function newsTypesSave(){
     NTYPE_DRAFT=null; showToast('🏷 Post types saved'); hbmRefresh();
   }catch(e){ console.error('newsTypesSave',e); showToast('⚠ Could not save the types'); } }
 // ══ the page ══
-function hbmSections(){ try{ if(pvOn()) return pvHbmSections(); }catch(e){ return []; } const s=[]; try{ if(isAdminView()) s.push(['groups','👪 Group control panel'],['mtgset','🕒 Meeting & admin time settings'],['hrgoal','🎯 Clinical hours goal'],['ipq','🗂 Clinical profile questions']); }catch(e){} if(hbmCanContent()){ s.push(['alerts','🔔 Notifications'],['news','📣 Announcements'],['events','📅 Events calendar'],['locations','📍 Locations']); } try{ if(hbCan('manage-offices')) s.push(['offices','🚪 Office settings']); }catch(e){} try{ if(isAdminView()) s.push(['offb','🚪 Offboarding checklist']); }catch(e){} if(hbmCanRoles()){ s.push(['perm2','🔐 Roles & permissions'],['rt','🏷 Roles & job titles']); s.push(['roles','🗂 Current roles (in effect now)']); } try{ if(isSuperAdminView()) s.push(['sugg','📬 Suggestions']); }catch(e){} try{ if(isAdminView()) s.push(['bulk','📂 Bulk record upload']); }catch(e){} try{ if(isSuperAdminView()) s.push(['docs','✍️ Documents & sign-offs'],['ins','🏥 Insurance Catalogue'],['ben','🩺 Benefits & premiums'],['payset','💵 Payroll Settings']); }catch(e){} return s; }
+function hbmSections(){ try{ if(pvOn()) return pvHbmSections(); }catch(e){ return []; } const s=[]; try{ if(isAdminView()) s.push(['groups','👪 Group control panel'],['mtgset','🕒 Meeting & admin time settings'],['hrgoal','🎯 Clinical hours goal'],['ipq','🗂 Clinical profile questions']); }catch(e){} if(hbmCanContent()){ s.push(['news','📣 Announcements'],['events','📅 Events calendar'],['locations','📍 Locations']); } try{ if(hbCan('manage-offices')) s.push(['offices','🚪 Office settings']); }catch(e){} try{ if(isAdminView()) s.push(['offb','🚪 Offboarding checklist']); }catch(e){} if(hbmCanRoles()){ s.push(['perm2','🔐 Roles & permissions'],['rt','🏷 Roles & job titles']); s.push(['roles','🗂 Current roles (in effect now)']); } try{ if(isSuperAdminView()) s.push(['sugg','📬 Suggestions']); }catch(e){} try{ if(isAdminView()) s.push(['bulk','📂 Bulk record upload']); }catch(e){} try{ if(isSuperAdminView()) s.push(['docs','✍️ Documents & sign-offs'],['ins','🏥 Insurance Catalogue'],['ben','🩺 Benefits & premiums'],['payset','💵 Payroll Settings']); }catch(e){} return s; }
 // New permissions: one area per Homebase Control Panel section (Nov 18 2026)
 function pvHbmSections(){ const s=[], C=function(k,l){ return pvCan(k,l||'manage')&&pvSc(k,l||'manage')==='all'; };   // c127: Control Panel = practice-wide settings — 'manage their own' (e.g. a therapist's own profile or meetings) doesn't count
   if(C('mtg')) s.push(['groups','👪 Group control panel'],['mtgset','🕒 Meeting & admin time settings']);
   if(C('rc')) s.push(['hrgoal','🎯 Clinical hours goal']);
   if(C('ip')||C('birds')||pvIsSA()) s.push(['ipq','🗂 Clinical profile questions']);
-  if(C('pnot')) s.push(['alerts','🔔 Notifications']); if(C('news')) s.push(['news','📣 Announcements']); if(C('cal')) s.push(['events','📅 Events calendar']);
+  if(C('news')) s.push(['news','📣 Announcements']); if(C('cal')) s.push(['events','📅 Events calendar']);
   if(C('loc')) s.push(['locations','📍 Locations']); if(C('obs')) s.push(['offices','🚪 Office settings']);
   if(C('onb')) s.push(['offb','🚪 Offboarding checklist']);
   if(C('perm','view')) s.push(['perm2','🔐 Roles & permissions']); if(C('perm')||pvIsSA()) s.push(['rt','🏷 Roles & job titles']); if(pvIsSA()) s.push(['roles','🗂 Access levels (old system)']);
@@ -20290,7 +20983,7 @@ async function hbmRenderAlerts(el){
   const items=await hbmLoad('app_practice_alerts',PALERTS);
   try{ if(window.alertClearStore&&alertClearStore.all) ACLR_ALL=(await alertClearStore.all())||[]; }catch(e){ ACLR_ALL=null; }
   let indiv=null; try{ if(window.alertStore&&alertStore.all&&hbCan('issue-alerts')) indiv=((await alertStore.all())||[]).filter(function(a){ return a.status!=='done'; }); }catch(e){}
-  if(!document.getElementById('hbm-sec')) return;
+  if(!el.isConnected) return;   // c172: also drawn on Notifications & Alerts → Send & manage
   const order={active:0,between:1,scheduled:2,ended:3};
   const list=items.slice().sort(function(a,b){ return order[hbmStatus(a)]-order[hbmStatus(b)]||String(b.start||'').localeCompare(String(a.start||'')); });
   let h='<div class="hbm-head"><div><b>Notifications</b><div class="hbm-sub">Show at the top of <b>Needs your attention</b> for everyone they’re aimed at, from the start date until the end date. Critical ones are red and pinned. Each person clicks <b>Done ✓</b> to clear it from their own list. <b>Reminders</b> repeat on a schedule (weekly, monthly…) and come back each time they come round, even if cleared last time.</div></div><div style="display:flex;gap:8px"><button class="btn btn-secondary" onclick="hbmAlertEdit(null,1)">🔁 New reminder</button><button class="btn btn-primary" onclick="hbmAlertEdit()">+ New notification</button></div></div>';
@@ -20692,7 +21385,10 @@ function nfCss(){ return '<style>'
   +'#nf-list .hs-alert[data-cat=intake]{order:21}#nf-list .nf-h[data-c=intake],#nf-list .nf-empty[data-c=intake]{order:20}'
   +'#nf-list .hs-alert[data-cat=general]{order:31}#nf-list .nf-h[data-c=general],#nf-list .nf-empty[data-c=general]{order:30}'
   +'#nf-list .nf-empty{order:12}#nf-list .nf-empty[data-c=intake]{order:22}#nf-list .nf-empty[data-c=general]{order:32}'
-  +'.nf-h{display:flex;align-items:baseline;gap:8px;margin:14px 0 2px;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.07em;color:#122B67}.nf-h:first-child{margin-top:0}.nf-h small{font-weight:500;text-transform:none;letter-spacing:0;color:#6b7280;font-size:12px}'
+  +'.nf-h{display:flex;align-items:center;gap:10px;margin:26px 0 6px;padding:12px 16px;border-radius:14px;font-size:16px;font-weight:800;color:#122B67;background:var(--bg);border-left:6px solid var(--acc)}.nf-h:first-child{margin-top:0}.nf-h small{font-weight:500;color:#4b5563;font-size:12.5px}.nf-h .nf-hc{margin-left:auto;background:var(--acc);color:#fff;border-radius:999px;padding:2px 10px;font-size:13px}'
+  +'.nf-h[data-c=caseload]{--acc:#122B67;--bg:#eef2fa}.nf-h[data-c=intake]{--acc:#18A9B6;--bg:#e8f7f8}.nf-h[data-c=general]{--acc:#F2A54B;--bg:#fff6ea}'
+  +'#nf-list .hs-alert[data-cat]{margin-left:16px}#nf-list .hs-alert[data-cat=caseload]{box-shadow:-10px 0 0 -4px #122B67}#nf-list .hs-alert[data-cat=intake]{box-shadow:-10px 0 0 -4px #18A9B6}#nf-list .hs-alert[data-cat=general]{box-shadow:-10px 0 0 -4px #F2A54B}'
+  +'#nf-list .nf-empty{margin-left:16px}'
   +'.nf-empty{font-size:13px;color:#9ca3af;background:#fff;border:1px dashed #e5e7eb;border-radius:10px;padding:10px 14px}'
   +'#nf-list[data-f=all] .nf-empty{display:none!important}'
   +'#nf-list[data-f=caseload] .hs-alert:not([data-cat=caseload]),#nf-list[data-f=caseload] .nf-h:not([data-c=caseload]),#nf-list[data-f=caseload] .nf-empty:not([data-c=caseload]){display:none!important}'
@@ -20702,29 +21398,34 @@ function nfCss(){ return '<style>'
   +'.nf-done{display:flex;gap:12px;align-items:flex-start;background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:10px 14px;margin-bottom:8px}.nf-done .t{font-weight:700;color:#1f2937;font-size:14px}.nf-done .s{font-size:12px;color:#6b7280;margin-top:2px}'
   +'.nf-cat{display:inline-block;font-size:10.5px;font-weight:800;border-radius:6px;padding:2px 7px;background:#eef1f8;color:#122B67;margin-right:6px;vertical-align:1px}'
   +'.nf-bar{margin:0 0 12px;font-size:12.5px;color:#6b7280;line-height:1.5}'
-  +'.nav-badge.nf-crit{background:#dc2626!important;color:#fff!important}'
+  +'.nav-badge.nf-crit{background:#dc2626!important;color:#fff!important}.nf-tab.nf-mg{border-color:#F2A54B}.nf-tab.nf-mg.on{background:#F2A54B;border-color:#F2A54B;color:#3b2300}'
   +'</style>'; }
 function renderNotifications(){
   const el=document.getElementById('nf-body'); if(!el) return;
   try{ if(!document.getElementById('home-alertlist')&&!document.querySelector('#nf-list [id^="home-"]')) renderHome(); }catch(e){}
   if(!document.getElementById('nf-list')){
     el.innerHTML=nfCss()+'<div id="nf-head"></div><div id="nf-list" data-f="all">'
-      +NF_CATS.map(function(c){ return '<div class="nf-h" data-c="'+c[0]+'">'+c[2]+' '+c[1]+' <small>'+c[3]+'</small></div><div class="nf-empty" data-c="'+c[0]+'">Nothing in '+c[1]+' right now.</div>'; }).join('')
-      +'<div class="hs-clear" id="nf-allclear" style="display:none;order:99"><span class="hs-check" aria-hidden="true">✓</span><span><b>All done</b>Nothing needs your attention right now.</span></div></div><div id="nf-donelist" style="display:none"></div>';
+      +NF_CATS.map(function(c){ return '<div class="nf-h" data-c="'+c[0]+'"><span>'+c[2]+' '+c[1]+'</span><small>'+c[3]+'</small><span class="nf-hc" data-nfn="'+c[0]+'">0</span></div><div class="nf-empty" data-c="'+c[0]+'">Nothing in '+c[1]+' right now.</div>'; }).join('')
+      +'<div class="hs-clear" id="nf-allclear" style="display:none;order:99"><span class="hs-check" aria-hidden="true">✓</span><span><b>All done</b>Nothing needs your attention right now.</span></div></div><div id="nf-donelist" style="display:none"></div><div id="nf-manage" style="display:none"></div>';
   }
-  nfHead(); nfAdopt(); nfWatch(); nfReload(); if(NF.view==='done') nfDonePaint();
+  if(NF.view==='manage'&&!nfCanManage()) NF.view='open';
+  nfHead(); nfAdopt(); nfWatch(); nfReload(); if(NF.view==='done') nfDonePaint(); if(NF.view==='manage') nfManagePaint();
 }
 function nfHead(){
   const h=document.getElementById('nf-head'); if(!h) return;
   h.innerHTML='<div class="nf-tabs">'+[['all','All','🔔']].concat(NF_CATS).map(function(c){ return '<button class="nf-tab'+(NF.view==='open'&&NF.tab===c[0]?' on':'')+'" onclick="nfSet(\''+c[0]+'\')">'+(c[0]==='all'?'':c[2]+' ')+c[1]+' <b data-nfn="'+c[0]+'">0</b></button>'; }).join('')
     +'<button class="nf-tab'+(NF.view==='done'?' on':'')+'" onclick="nfSet(\'done\')">✓ Done &amp; cleared</button>'
+    +(nfCanManage()?'<button class="nf-tab nf-mg'+(NF.view==='manage'?' on':'')+'" onclick="nfSet(\'manage\')">📣 Send &amp; manage</button>':'')
     +'<button class="nf-tab" style="margin-left:auto" title="Check for new items" onclick="nfReload();showToast(\'↻ Refreshing…\')">↻ Refresh</button></div>'
-    +'<div class="nf-bar">'+(NF.view==='done'?'Notifications you’ve finished in the last 90 days. Practice notices you cleared can be brought back.':'Everything that needs you, in one place. The same items show in <b>Needs your attention</b> on My Homebase. Click <b>Done ✓</b> when you’ve finished one.')+'</div>';
-  const L=document.getElementById('nf-list'), D=document.getElementById('nf-donelist');
-  if(L){ L.setAttribute('data-f',NF.tab); L.style.display=NF.view==='done'?'none':''; } if(D) D.style.display=NF.view==='done'?'':'none';
+    +'<div class="nf-bar">'+(NF.view==='manage'?'Send practice notifications and reminders, and follow up on alerts sent to individuals. (Moved here from Homebase Control Panel.)':NF.view==='done'?'Notifications you’ve finished in the last 90 days. Practice notices you cleared can be brought back.':'Everything that needs you, in one place. The same items show in <b>Needs your attention</b> on My Homebase. Click <b>Done ✓</b> when you’ve finished one.')+'</div>';
+  const L=document.getElementById('nf-list'), D=document.getElementById('nf-donelist'), M=document.getElementById('nf-manage');
+  if(L){ L.setAttribute('data-f',NF.tab); L.style.display=NF.view==='open'?'':'none'; } if(D) D.style.display=NF.view==='done'?'':'none'; if(M) M.style.display=NF.view==='manage'?'':'none';
   nfSync();
 }
-function nfSet(k){ if(k==='done'){ NF.view='done'; nfHead(); nfDonePaint(); return; } NF.view='open'; NF.tab=k; nfHead(); }
+function nfSet(k){ if(k==='done'){ NF.view='done'; nfHead(); nfDonePaint(); return; } if(k==='manage'){ if(!nfCanManage()) return; NF.view='manage'; nfHead(); nfManagePaint(); return; } NF.view='open'; NF.tab=k; nfHead(); }
+// c172: practice notifications + individual alerts are managed here (was Homebase Control Panel → Notifications)
+function nfCanManage(){ try{ if(pvOn()) return (pvCan('pnot','manage')&&pvSc('pnot','manage')==='all')||pvCan('snot','manage'); let a=false; try{ a=hbCan('issue-alerts'); }catch(e){} return a||hbmCanContent(); }catch(e){ return false; } }
+function nfManagePaint(){ const el=document.getElementById('nf-manage'); if(!el) return; try{ hbmRenderAlerts(el); }catch(e){ console.error(e); } }
 async function nfDonePaint(){
   const el=document.getElementById('nf-donelist'); if(!el) return; el.innerHTML='<div class="hs-none">Loading…</div>';
   try{ const me=homeMe(); if(!me){ el.innerHTML='<div class="hs-none">Sign in with your staff account to see your history.</div>'; return; }
@@ -25246,16 +25947,23 @@ async function ppuSavePracticeStats(ppId,R){
 // Counts only — no clients, codes, dates or pay. Rules: Supervisor permission level and up can read.
 async function ppuSaveTeamStats(ppId,R){
   try{
-    const out={};
+    const out={}; let DG={}; try{ DG=await capDelGuide(); }catch(e){}   // c169: in-person hours for My Team → Office utilization
     R.emps.forEach(function(E){
       if(!E.sid||String(E.pid).indexOf('staff:')===0) return;
       const a=ppuProgressOf(R.lines.filter(function(L){ return L.pid===E.pid; }));
       if(!a.sessions&&!a.noShows) return;
       const o={}; ['sessions','noShows','signed','onTime','late24','daysSum','unsigned','eveWknd','clin'].forEach(function(k){ o[k]=a[k]||0; });
-      const prev=out[E.sid]; if(prev){ Object.keys(o).forEach(function(k){ prev[k]+=o[k]; }); } else out[E.sid]=o;
+      // c168: credited hours by session category for My Team → Session types (ind / cpl / grp / oth, same split as Insights)
+      let inp=0; try{ R.lines.forEach(function(L){ if(L.pid!==E.pid||(L.status&&L.status!=='counted')) return; const h=L.head||''; if(h===PPU_NOSHOW_PAID||h===PPU_NOSHOW_UNPAID||h===PPU_SUP_PAID||h===PPU_SUP_UNPAID) return; if(capLineDel(L,DG)==='p') inp+=(+L.clin||0)/100; }); }catch(e){}
+      const cat={ind:0,cpl:0,grp:0,oth:0}; try{ Object.keys(a.byHead||{}).forEach(function(h){ cat[hrgHeadCat(h)]+=(+(a.byHead[h]||{}).clin||0)/100;   /* clin is stored in hundredths of an hour */ }); Object.keys(cat).forEach(function(k){ cat[k]=Math.round(cat[k]*100)/100; }); }catch(e){}
+      const prev=out[E.sid]; if(prev){ Object.keys(o).forEach(function(k){ prev[k]+=o[k]; }); Object.keys(cat).forEach(function(k){ prev.cat[k]=Math.round((prev.cat[k]+cat[k])*100)/100; }); prev.inp=Math.round(((prev.inp||0)+inp)*100)/100; } else { o.cat=cat; o.inp=Math.round(inp*100)/100; out[E.sid]=o; }
     });
     let doc={}; try{ const r=await window.storage.get('app_team_stats'); if(r&&r.value) doc=JSON.parse(r.value)||{}; }catch(e){}
-    doc[ppId]=out; await window.storage.set('app_team_stats',JSON.stringify(doc));
+    // c174: supervision hours each supervisor PROVIDED (SUP PAID + SUP UNPAID, from their pay-period lines) → doc['sup_'+ppId][sid]={m:minutes,n:sessions}
+    const sup={}; try{ R.emps.forEach(function(E){ if(!E.sid) return; let m=0,k=0;
+        if(E.supProv&&E.supProv.n){ m=+E.supProv.mins||0; k=+E.supProv.n||0; } else (R.lines||[]).forEach(function(L){ if(L.pid===E.pid&&L.supMins){ m+=+L.supMins||0; k++; } });
+        if(!k) return; const x=sup[E.sid]=sup[E.sid]||{m:0,n:0}; x.m+=m; x.n+=k; }); }catch(e){ console.error(e); }
+    doc[ppId]=out; doc['sup_'+ppId]=sup; await window.storage.set('app_team_stats',JSON.stringify(doc));
   }catch(e){ console.error(e); }
 }
 // Pay Period Snapshot (employee view) for a closed pay period — hours only; $ only for $25/hr meetings.
@@ -27834,9 +28542,12 @@ window.prospectStore = {
       for (let i = 0; i < ids.length; i += 400) { const b = writeBatch(db);
         ids.slice(i, i + 400).forEach(sid => b.set(doc(db, 'prospects', '_st_' + sid), Object.assign({ at: prac.at, prac: prac.prac }, per[sid])));
         await b.commit(); }
+      // c168: per-person numbers for My Team / My Supervisees (rules: those page holders + Intake)
+      try { const by = {}; ids.forEach(sid => { if (per[sid] && per[sid].me) by[sid] = per[sid].me; }); await setDoc(doc(db, 'prospects', '_team'), { at: prac.at, prac: prac.prac, by }); } catch (e) { console.warn(e); }
       return true; } catch (e) { console.error('prospectStore.saveStats', e); return false; }
   },
   myStats: async (sid) => { try { const s = await getDoc(doc(db, 'prospects', '_st_' + sid)); return s.exists() ? s.data() : null; } catch (e) { return null; } },
+  teamStats: async () => { try { const s = await getDoc(doc(db, 'prospects', '_team')); return s.exists() ? s.data() : null; } catch (e) { return null; } },
   all: async () => {
     try { const snap = await getDocs(collection(db, 'prospects')); const rows = []; let log = [];
       const notes = {};   // c155: Intake notes live in prospects/_n_<id> (therapists can't read those docs)

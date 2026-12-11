@@ -383,7 +383,8 @@ service cloud.firestore {
     // One signature per person per round, id = {rid}_{staffId}. You can only
     // sign as yourself, and can't change a signature afterwards.
     match /libSignatures/{id} {
-      allow read: if isAdmin() || pvLv('hbm') >= 2 || (isDomain() && resource.data.sid == myStaffId());
+      // c168: My Team / My Supervisees holders read signatures too (who signed which manual round — no content)
+      allow read: if isAdmin() || pvLv('hbm') >= 2 || pvLv('team') >= 1 || pvLv('supv') >= 1 || isOldSupervisor() || (isDomain() && resource.data.sid == myStaffId());
       allow create: if isDomain()
         && request.resource.data.sid == myStaffId()
         && id == request.resource.data.rid + '_' + myStaffId()
@@ -448,6 +449,8 @@ service cloud.firestore {
       // c123: matching stats — every signed-in clinician reads the practice summary and only their own _st_<staffId> doc
       allow read: if isSuperAdmin() || pvLv('vpp') >= 1
         || (isDomain() && (id == '_stats' || id == '_st_' + myStaffId()))
+        // c168: per-person matching numbers (counts only) for My Team / My Supervisees
+        || (id == '_team' && (isAdmin() || isOldSupervisor() || pvLv('team') >= 1 || pvLv('supv') >= 1))
         || (isDomain() && resource.data.hb.sid == myStaffId()
             && resource.data.hb.stage in ['sent', 'accepted', 'contacted', 'confirmed', 'booked', 'returned']);
       allow update: if isDomain() && resource.data.hb.sid == myStaffId()
@@ -590,7 +593,7 @@ service cloud.firestore {
         || (key == 'app_recruit' && pvLv('rec') >= 1)
         || (key == 'app_comp_checklist' && pvAll('npd', 1))
         // app_team_stats = per-person note status / no-show counts for My Team: Supervisor level and up (new: My Team View)
-        || (key == 'app_team_stats' && isDomain() && (isAdmin() || isOldSupervisor() || pvLv('team') >= 1 || pvLv('ppu') >= 1))
+        || (key == 'app_team_stats' && isDomain() && (isAdmin() || isOldSupervisor() || pvLv('team') >= 1 || pvLv('supv') >= 1 || pvLv('ppu') >= 1))   // c168: + My Supervisees
         || (!(key in ['app_payroll_detail', 'app_recruit', 'app_comp_data', 'app_comp_checklist', 'app_team_stats']) && !key.matches('app_payroll_detail_[0-9]{4}') && isDomain());
       allow write: if ((key in ['app_payroll_detail', 'app_comp_data'] || key.matches('app_payroll_detail_[0-9]{4}')) && isSuperAdmin())
         || (key in ['app_recruit', 'app_comp_checklist'] && isAdmin())
