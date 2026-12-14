@@ -903,6 +903,7 @@ h1,h2,h3,.page-title,.nav-sec-label,.hs-h,.ip-name{font-family:var(--font-head)}
     <div class="nav-sec"><div class="nav-sec-label">My Homebase</div>
       <button class="nav-item" id="nav-home" data-page="home" onclick="showPage('home',this)"><span class="nav-icon">🏠</span>My Homebase</button>
       <button class="nav-item" id="nav-notifications" data-page="notifications" onclick="showPage('notifications',this)"><span class="nav-icon">🔔</span>Notifications &amp; Alerts<span class="nav-badge" id="nf-badge" style="display:none;background:#F2A54B;color:#3b2300;font-weight:800"></span></button>
+      <button class="nav-item" id="nav-events" data-page="events" onclick="showPage('events',this)"><span class="nav-icon">📅</span>Events</button>
       <button class="nav-item" id="nav-clin-leadership" data-page="clin-leadership" onclick="showPage('clin-leadership',this)"><span class="nav-icon">👥</span>My Team</button>
       <button class="nav-item" id="nav-supervisees" data-page="supervisees" onclick="showPage('supervisees',this)"><span class="nav-icon">🎓</span>My Supervisees</button>
       <button class="nav-item" id="nav-org" data-page="org" onclick="showPage('org',this)"><span class="nav-icon">🌳</span>Org Chart</button>
@@ -1208,6 +1209,7 @@ h1,h2,h3,.page-title,.nav-sec-label,.hs-h,.ip-name{font-family:var(--font-head)}
   <!-- EMERGENCY & SAFETY (Nov 22 2026): numbers + panic buttons + safety policy + crisis guide in one page -->
   <div class="page" id="page-safety" style="overflow-y:auto;background:#f5f6f8"><div id="safety-page"></div></div>
   <div class="page" id="page-org" style="overflow-y:auto;background:#f5f6f8"><div id="org-page"></div></div>
+  <div class="page" id="page-events" style="overflow-y:auto;background:#f5f6f8"><div id="events-body"></div></div>
   <div class="page" id="page-insurances" style="overflow-y:auto;background:#f5f6f8"><div id="tins-page"></div></div>
 
   <!-- PLACEHOLDER PAGES -->
@@ -2418,6 +2420,10 @@ function clxCoach(R){
 // Periods closed before c174 have no sup_ entry: payroll staff rebuild them once (automatic), and anyone who can read
 // a supervisor's Pay Period Snapshots gets those periods from summary.supProv instead.
 var CLX_SUP={rebuilt:false, st:{}};
+// c185: one shared rebuild of kv/app_team_stats from closed pay-period snapshots (adds in-person hours, session types,
+// supervision hours to periods closed before those were saved). Payroll staff only; runs once per visit.
+var CLX_RB=null;
+function clxRebuildStats(){ if(CLX_RB) return CLX_RB; CLX_SUP.rebuilt=true; CLX_RB=(async function(){ try{ if(typeof kpiBackfill==='function') await kpiBackfill(true); const r=await window.storage.get('app_team_stats'); const d=r&&r.value?(JSON.parse(r.value)||{}):null; if(d&&CL.stats) CL.stats.team=d; }catch(e){ console.error('clxRebuildStats',e); } })(); return CLX_RB; }
 function clxSupMode(){ let sc=null; try{ sc=clScope(); }catch(e){} return {mine:!!(sc&&CL.mode==='supv'&&sc.level==='sup'), site:sc&&sc.level==='team'?sc.teams[0]:null}; }
 function clxSupList(M){
   const me=clMe(), lc=function(v){ return String(v||'').trim().toLowerCase(); }, out={};
@@ -2447,8 +2453,8 @@ async function clxSup(){
     const pps=function(){ return Object.keys(TS).filter(function(k){ return /^\d{4}-\d{2}$/.test(k)&&k.slice(0,4)===yr; }).sort(); };
     let closed=pps(), miss=closed.filter(function(k){ return !TS['sup_'+k]; });
     if(miss.length&&!CLX_SUP.rebuilt&&pvS('ppu','manage')&&typeof kpiBackfill==='function'){   // one-time rebuild of older closed periods
-      CLX_SUP.rebuilt=true; el.innerHTML=wrap('<div class="clx-muted">Adding supervision hours from the pay periods closed so far…</div>');
-      try{ await kpiBackfill(true); const r=await window.storage.get('app_team_stats'); const d=r&&r.value?(JSON.parse(r.value)||{}):null; if(d&&CL.stats){ CL.stats.team=d; TS=d; } }catch(e){ console.error(e); }
+      el.innerHTML=wrap('<div class="clx-muted">Adding supervision hours from the pay periods closed so far…</div>');
+      await clxRebuildStats(); TS=(CL.stats&&CL.stats.team)||TS;
       if(document.getElementById('clx-sup')!==el) return;
       closed=pps(); miss=closed.filter(function(k){ return !TS['sup_'+k]; });
     }
@@ -2606,7 +2612,7 @@ function clxHoursPaint(){
     const leg=M==='ytd'?ytdHead+'<div class="clx-leg"><span><i style="background:#122B67;height:3px;vertical-align:3px"></i>'+(CLX.who==='__team'?'your team':'this person')+' — hours so far ÷ hours expected so far</span><span><i style="background:#9ca3af;height:3px;vertical-align:3px"></i>entire practice</span><span><i style="background:#F2A54B;height:3px;vertical-align:3px"></i>100% = on pace for the yearly goal</span><span>dot: <b style="color:#16a34a">●</b> on pace <b style="color:#F2A54B">●</b> 90–99% <b style="color:#dc2626">●</b> under 90%</span></div>':M==='types'?'<div class="clx-leg">'+CC.map(function(c){ return '<span><i style="background:'+c[1]+'"></i>'+c[2]+'</span>'; }).join('')+'<span>· hours from closed pay periods</span></div>'
       :'<div class="clx-leg"><span><i style="background:#16a34a"></i>met the goal</span><span><i style="background:#122B67"></i>under</span>'+(M==='hours'?'<span><i style="background:#F2A54B;height:3px;vertical-align:3px"></i>goal for that pay period</span>':'')+'<span>faded bar = uploaded, not closed yet</span></div>';
     const noTypes=M==='types'&&!Object.keys(S.cats).length;
-    h+=leg+(noTypes?'<div class="clx-muted">Session types per person start with the next pay period that closes.'+(pvS('ppu','manage')?' <button class="clx-lk" onclick="clxRebuild()">Rebuild from closed pay periods</button>':' A Super Admin can rebuild them from closed pay periods.')+'</div>'
+    h+=leg+(noTypes?'<div class="clx-muted">'+(pvS('ppu','manage')?'Adding session types from the pay periods closed so far…':'Session types for the pay periods closed so far aren’t in yet — they’re added automatically the next time someone with Payroll Processing access opens My Team (signed in as themselves, not “See it as”).')+'</div>'
       :(idx.length?'<svg viewBox="0 0 '+W+' '+H+'" width="100%" style="display:block">'+svg+'</svg>':'<div class="clx-muted">No pay periods with hours yet this year.</div>'));
     if(!noTypes) h+=clxRank(M);
     // report for the selected pay period
@@ -2622,6 +2628,7 @@ function clxHoursPaint(){
             :'<td class="n">'+Math.round(r.h*10)/10+'</td><td class="n">'+Math.round(r.g*10)/10+'</td><td class="n">'+pl(pc(r.h,r.g))+'</td>')+'<td class="n"><button class="clx-lk" onclick="clGoToCap(\''+hesc(r.s._id)+'\')">Capacity →</button></td></tr>'; }).join('')
         +(M==='types'?'':'<tr class="tot"><td>Team total</td><td class="n">'+Math.round(S.hrs[i]*10)/10+'</td><td class="n">'+Math.round(S.goal[i]*10)/10+'</td><td class="n">'+pl(pc(S.hrs[i],S.goal[i]))+'</td><td></td></tr>')+'</tbody></table></div>'); }
     el.innerHTML=wrap(h);
+    if(noTypes&&pvS('ppu','manage')&&!CLX_RB) clxRebuildStats().then(function(){ if(Object.keys(clxSeries().cats||{}).length) clxHoursPaint(); else { const m=el.querySelector('.clx-muted'); if(m) m.textContent='No session types found in the closed pay periods.'; } });   // c185
   }catch(e){ console.error('clxHoursPaint',e); el.innerHTML=''; }
 }
 async function clxRebuild(){ try{ await kpiBackfill(false); CL.stats=null; await clLoadStats(); }catch(e){ console.error(e); } }
@@ -2688,11 +2695,17 @@ async function clxOffice(){
   try{ await obLoad(); }catch(e){}
   try{ const TS=(CL.stats&&CL.stats.team)||{}, n=(CLINICAL_HOURS_DATA.periodQuarter||[]).length||26;
     const closed=[]; for(let i=0;i<n;i++){ const x=TS[clxKey(i)]; if(x&&Object.keys(x).some(function(k){ return x[k]&&x[k].inp!=null; })) closed.push(i); }
-    const pick=CLX_OFF.rng==='last'?closed.slice(-1):CLX_OFF.rng==='3'?closed.slice(-3):closed;
+    // c185: periods closed before in-person hours were saved have no .inp — show reservations anyway, and payroll staff
+    // rebuild the missing numbers automatically (once) from the closed pay periods
+    const closedAny=[]; for(let i=0;i<n;i++){ const x=TS[clxKey(i)]; if(x&&Object.keys(x).length) closedAny.push(i); }
+    const noInp=!closed.length, base=noInp?closedAny:closed;
+    const pick=CLX_OFF.rng==='last'?base.slice(-1):CLX_OFF.rng==='3'?base.slice(-3):base;
     const tog='<span role="group" aria-label="View" style="display:inline-flex;border:1px solid #b9dfe5;border-radius:9px;overflow:hidden;margin-right:8px">'+[['person','By person'],['office','By office']].map(function(o,i){ const on=V===o[0];
         return '<button type="button" onclick="CLX_OFF.view=\''+o[0]+'\';clxOffice()" aria-pressed="'+on+'" style="font:inherit;font-size:12.5px;font-weight:700;padding:6px 12px;border:0;'+(i?'border-left:1px solid #b9dfe5;':'')+'cursor:pointer;background:'+(on?'#0b4f56':'#fff')+';color:'+(on?'#fff':'#0b4f56')+'">'+o[1]+'</button>'; }).join('')+'</span>';
     const sel=tog+'<select aria-label="Period" onchange="CLX_OFF.rng=this.value;clxOffice()">'+[['last','Last closed pay period'],['3','Last 3 closed pay periods'],['ytd','Year to date']].map(function(o){ return '<option value="'+o[0]+'"'+(CLX_OFF.rng===o[0]?' selected':'')+'>'+o[1]+'</option>'; }).join('')+'</select>';
-    if(!pick.length){ el.innerHTML=clxSec(4,'#5EBAC8','#edf8fa',T,D,sel,'<div class="clx-muted">In-person hours start with the next pay period that closes.'+(pvS('ppu','manage')?' <button class="clx-lk" onclick="clxRebuild()">Rebuild from closed pay periods</button>':' A Super Admin can rebuild them from closed pay periods.')+'</div>'); return; }
+    if(noInp&&closedAny.length&&pvS('ppu','manage')&&!CLX_RB){ el.innerHTML=clxSec(4,'#5EBAC8','#edf8fa',T,D,sel,'<div class="clx-muted">Adding in-person hours from the pay periods closed so far…</div>');
+      await clxRebuildStats(); if(document.getElementById('clx-off')===el){ clxOffice(); try{ if(CLX.metric==='types') clxHoursPaint(); }catch(e){} } return; }
+    if(!pick.length){ el.innerHTML=clxSec(4,'#5EBAC8','#edf8fa',T,D,sel,'<div class="clx-muted">Office use shows once payroll closes a pay period.</div>'); return; }
     const days=[]; pick.forEach(function(i){ clxPPdays(i).forEach(function(d){ days.push(d); }); });
     // every approved booking in the period, for everyone (site-wide score + office view need all bookers)
     const P={}, B=[];   // P[sid]={res, inp, had}; B=[{sid,site,room,h}]
@@ -2700,10 +2713,10 @@ async function clxOffice(){
       B.push({sid:b.sid,site:b.site,room:b.room,h:h}); (P[b.sid]=P[b.sid]||{res:0,inp:0,had:false}).res+=h; });
     const inpOf=function(sid){ let v=0, had=false; pick.forEach(function(i){ const r=(TS[clxKey(i)]||{})[sid]; if(r&&r.inp!=null){ v+=+r.inp||0; had=true; } }); return {v:v,had:had}; };
     Object.keys(P).forEach(function(sid){ const x=inpOf(sid); P[sid].inp=x.v; P[sid].had=x.had; });
-    const rate=function(sid){ const p=P[sid]; return p&&p.res>0?Math.min(1,p.inp/p.res):0; };
+    const rate=function(sid){ const p=P[sid]; return p&&p.res>0&&p.had?Math.min(1,p.inp/p.res):0; };
     const me=clMe(); let site=me&&me['Team']; if(!site||!B.some(function(b){ return b.site===site; })){ const c={}; B.forEach(function(b){ if(CLX.people.some(function(s){ return s._id===b.sid; })) c[b.site]=(c[b.site]||0)+b.h; }); const top=Object.keys(c).sort(function(a,b){ return c[b]-c[a]; })[0]; if(top) site=top; }
     const sB=B.filter(function(b){ return b.site===site; }), sRes=sB.reduce(function(a,b){ return a+b.h; },0), sUsed=sB.reduce(function(a,b){ return a+b.h*rate(b.sid); },0);
-    const sPct=sRes>0?Math.round(sUsed/sRes*100):null, siteNm=site?String(obSiteName(site)||teamLabel(site)||site).replace(/ Team$/,''):'';
+    const sPct=sRes>0&&!noInp?Math.round(sUsed/sRes*100):null, siteNm=site?String(obSiteName(site)||teamLabel(site)||site).replace(/ Team$/,''):'';
     const col=function(p){ return p==null?'#9ca3af':p>=80?'#18A9B6':p>=50?'#F2A54B':'#dc2626'; };
     const pl=function(p,res){ if(!res) return '<span class="clx-verd na">No office reserved</span>'; if(p==null) return '<span class="clx-pill na">—</span>';
       return '<span class="clx-verd '+(p>=80?'ok':p>=50?'warn':'bad')+'" style="white-space:nowrap">'+p+'% used'+(p<50?' · mostly unused':p<80?' · partly used':'')+'</span>'; };
@@ -2714,10 +2727,10 @@ async function clxOffice(){
     if(V==='person'){
       const rows=CLX.people.map(function(s){ const p=P[s._id]||{res:0,inp:inpOf(s._id).v,had:inpOf(s._id).had}, sites={};
           sB.concat(B.filter(function(b){ return b.site!==site; })).forEach(function(b){ if(b.sid===s._id) sites[b.site]=1; });
-          return {s:s,res:Math.round(p.res*10)/10,inp:Math.round(p.inp*10)/10,had:p.had,pct:p.res>0?Math.round(p.inp/p.res*100):null,sites:Object.keys(sites)}; })
+          return {s:s,res:Math.round(p.res*10)/10,inp:Math.round(p.inp*10)/10,had:p.had,pct:p.res>0&&p.had?Math.round(p.inp/p.res*100):null,sites:Object.keys(sites)}; })
         .filter(function(r){ return r.res>0||r.inp>0; }).sort(function(a,b){ return (a.pct==null?999:a.pct)-(b.pct==null?999:b.pct); });
       CLX.off=rows;
-      const tr=rows.reduce(function(a,r){ return a+r.res; },0), ti=rows.reduce(function(a,r){ return a+Math.min(r.inp,r.res||r.inp); },0), tp=tr>0?Math.round(ti/tr*100):null;
+      const tr=rows.reduce(function(a,r){ return a+r.res; },0), ti=rows.reduce(function(a,r){ return a+Math.min(r.inp,r.res||r.inp); },0), tp=tr>0&&!noInp?Math.round(ti/tr*100):null;
       body='<div class="clx-sum">'+siteTile+'<div class="'+(tp!=null&&tp<50?'hot':'')+'"><b>'+(tp==null?'—':tp+'%')+'</b><span>your team’s utilization ('+lab+')</span></div><div><b>'+Math.round(tr)+'</b><span>office hours your team reserved</span></div></div>'
         +(rows.length?'<table class="clx-t clx-plain"><thead><tr><th>Therapist</th><th>Site(s) reserved</th><th class="n">Reserved hrs</th><th class="n">In-person hrs</th><th style="width:22%">Used</th><th></th></tr></thead><tbody>'
         +rows.map(function(r){ return '<tr><td><b>'+hesc(r.s['Clinician']||'')+'</b></td><td>'+(r.sites.map(function(x){ return hesc(String(obSiteName(x)||teamLabel(x)||x).replace(/ Team$/,'')); }).join(', ')||'—')+'</td><td class="n">'+r.res+'</td><td class="n">'+(r.had?r.inp:'—')+'</td><td>'+bar(r.pct,r.res)+'</td><td>'+pl(r.pct,r.res)+'</td></tr>'; }).join('')+'</tbody></table>'
@@ -2726,17 +2739,18 @@ async function clxOffice(){
     } else {
       const rooms={}; (site?obRooms(site):[]).forEach(function(r){ rooms[r.id]={id:r.id,name:r.name||r.id,res:0,used:0,who:{}}; });
       sB.forEach(function(b){ const r=rooms[b.room]=rooms[b.room]||{id:b.room,name:'Office no longer listed ('+String(b.room||'?')+')',res:0,used:0,who:{}}; r.res+=b.h; r.used+=b.h*rate(b.sid); r.who[b.sid]=(r.who[b.sid]||0)+b.h; });
-      const rows=Object.keys(rooms).map(function(k){ const r=rooms[k]; r.pct=r.res>0?Math.round(r.used/r.res*100):null; return r; })
+      const rows=Object.keys(rooms).map(function(k){ const r=rooms[k]; r.pct=r.res>0&&!noInp?Math.round(r.used/r.res*100):null; return r; })
         .sort(function(a,b){ return (a.pct==null?999:a.pct)-(b.pct==null?999:b.pct)||String(a.name).localeCompare(String(b.name),undefined,{numeric:true}); });
       const nm=function(sid){ const s=(STAFF||[]).find(function(x){ return x._id===sid; }); return s?String(s['Clinician']||''):''; };
       body='<div class="clx-sum">'+siteTile+'<div><b>'+Math.round(sRes)+'</b><span>office hours booked at '+hesc(siteNm||'the site')+' ('+lab+')</span></div><div><b>'+Math.round(sUsed)+'</b><span>of those used for in-person sessions</span></div></div>'
         +(rows.length?'<table class="clx-t clx-plain"><thead><tr><th>Office</th><th class="n">Booked hrs</th><th class="n">Used hrs</th><th style="width:22%">Utilization</th><th></th><th>Booked by</th></tr></thead><tbody>'
         +rows.map(function(r){ const who=Object.keys(r.who).sort(function(a,b){ return r.who[b]-r.who[a]; }), w=who.slice(0,3).map(nm).filter(Boolean);
-          return '<tr><td><b>'+hesc(r.name)+'</b></td><td class="n">'+Math.round(r.res*10)/10+'</td><td class="n">'+(r.res?Math.round(r.used*10)/10:'—')+'</td><td>'+bar(r.pct,r.res)+'</td><td>'+(r.res?pl(r.pct,r.res):'<span class="clx-verd na">Not booked</span>')+'</td>'
+          return '<tr><td><b>'+hesc(r.name)+'</b></td><td class="n">'+Math.round(r.res*10)/10+'</td><td class="n">'+(r.res&&!noInp?Math.round(r.used*10)/10:'—')+'</td><td>'+bar(r.pct,r.res)+'</td><td>'+(r.res?pl(r.pct,r.res):'<span class="clx-verd na">Not booked</span>')+'</td>'
             +'<td>'+(w.length?hesc(w.join(', '))+(who.length>3?' <span class="clx-dim">+'+(who.length-3)+'</span>':''):'<span class="clx-dim">—</span>')+'</td></tr>'; }).join('')+'</tbody></table>'
         :'<div class="clx-muted">No offices set up for '+hesc(siteNm||'your site')+' yet.</div>')
         +'<div class="clx-sm" style="margin-top:8px">Used hours = each booker’s in-person hours spread across the offices they booked (in proportion to hours booked, never more than booked). Site-wide = all offices at the site, everyone who booked them.</div>';
     }
+    if(noInp) body='<div class="clx-sm" style="background:#fff8ee;border:1px solid #F2A54B;border-radius:10px;padding:9px 12px;margin-bottom:10px;font-size:13px;color:#7c4a03">Showing reserved hours. <b>In-person hours and % used aren’t in yet</b> for these pay periods'+(pvS('ppu','manage')?' — <button class="clx-lk" onclick="CLX_RB=null;clxRebuildStats().then(function(){ clxOffice(); })">Add them from closed pay periods</button>':' — they’re added automatically the next time someone with Payroll Processing access opens My Team.')+'</div>'+body;
     el.innerHTML=clxSec(4,'#5EBAC8','#edf8fa',T,D,sel,body+'<div style="margin-top:8px;text-align:right"><button class="clx-lk" onclick="showPage(\'offices\',document.getElementById(\'nav-offices\'))">Office Bookings →</button></div>');
   }catch(e){ console.error('clxOffice',e); el.innerHTML=''; }
 }
@@ -2794,7 +2808,7 @@ async function clxMissing(){
           +(on?'<div class="clx-alb">'+L.map(function(x){ return '<div class="clx-alr"><b>'+hesc(x.s['Clinician']||'')+'</b><span class="clx-tag '+x.sev+'">'+hesc(x.t)+'</span><span class="clx-ala">'+x.act+'</span></div>'; }).join('')+'</div>':'')+'</div>'; }).join('')+'</div>'
         +(Object.keys(CLX.sign).some(function(k){ return CLX.sign[k].signed===null; })?'<div class="clx-sm" style="margin-top:8px">Manual signatures show once this version is deployed (it needs the updated permissions).</div>':'')
       :'<div class="clx-muted" style="color:#16a34a;font-weight:700">✓ No alerts and nothing missing or overdue.</div>';
-    el.innerHTML=clxSec(5,'#0b4f56','#e9f2f2','Alerts & overdue items','Everything that needs attention, grouped by type. Click a type to see who and what.','',
+    el.innerHTML=clxSec(5,'#0b4f56','#e9f2f2','My Team’s Overdue Alerts and Tasks','Everything that needs attention, grouped by type. Click a type to see who and what.','',
       '<style>.clx-al{display:flex;flex-direction:column;gap:8px}.clx-alt{border:1px solid #e3e7ee;border-radius:12px;background:#fff;overflow:hidden}.clx-alt.hot{border-left:5px solid #dc2626}.clx-alt.fyi{background:#fafbfc}'
       +'.clx-alh{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-columns:34px 1fr auto auto;gap:12px;align-items:center;padding:12px 16px;cursor:pointer;font-size:15px}.clx-alh:hover{background:#f6f8fb}.clx-alh:focus-visible{outline:2px solid #18A9B6}'
       +'.clx-ali{font-size:20px;text-align:center}.clx-all{font-weight:800;color:#122B67}.clx-all small{font-weight:700;color:#6b7280;font-size:11px;background:#eef1f5;border-radius:6px;padding:1px 6px;margin-left:4px}'
@@ -3504,9 +3518,9 @@ function polMeStaff(){ const sid=polMeSid(); return (STAFF||[]).find(function(s)
 function polCur(p){ const v=(p&&p.versions)||[]; return v.length?v[v.length-1]:null; }
 function polSigId(pid,v,sid){ return pid+'_v'+v+'_'+sid; }
 function polLive(p){ return p&&p.status!=='retired'&&p.status!=='deleted'&&polCur(p); }
-function polAssigned(p,s){ try{ if(!polLive(p)||!s||p.sign===false) return false; const st=normStatus(s['Employee Status']); if(st==='Terminated') return false; if(p.extra&&p.extra[s._id]) return true; return hbmAudMatches(p.aud,s); }catch(e){ return false; } }   // c183: + asked individually (Employee File)
+function polAssigned(p,s){ try{ if(!polLive(p)||!s||p.sign===false) return false; const st=normStatus(s['Employee Status']); if(st==='Terminated') return false; if(p.extra&&p.extra[s._id]) return true; if(p.excl&&p.excl[s._id]) return false; return hbmAudMatches(p.aud,s); }catch(e){ return false; } }   // c183: + asked individually (Employee File)
 function polDue(p,ver,s){
-  const ex=s&&p&&p.extra&&p.extra[s._id]; if(ex&&!hbmAudMatches(p.aud,s)) return ex.due||'';   // c183: asked individually → their own sign-by date
+  const ex=s&&p&&p.extra&&p.extra[s._id]; if(ex&&(ex.due||!hbmAudMatches(p.aud,s))) return ex.due||'';   // c194: their own sign-by date wins   // c183: asked individually → their own sign-by date
   let due=ver&&ver.due||''; try{ const h=wfHire(s), pub=String(ver.at||'').slice(0,10); if(h&&pub&&h>pub){ const d2=rcAddDays(h,POL_NEW_HIRE_DAYS); if(!due||d2>due) due=d2; } }catch(e){}
   return due;
 }
@@ -3881,7 +3895,7 @@ async function polViewLog(p){
 }
 async function polViewEnd(p){ try{ const sid=polMeSid(), ver=polCur(p); if(!sid||!ver||!window.policyStore||!window.policyStore.viewEnd) return;
   await window.policyStore.viewEnd(p.id,sid,{readToEnd:true,endV:ver.v,endAt:new Date().toISOString(),pages:POLR.n||0}); }catch(e){ console.warn(e); } }
-function polAudPeople(p){ return (STAFF||[]).filter(function(s){ try{ return normStatus(s['Employee Status'])!=='Terminated'&&(hbmAudMatches(p.aud,s)||!!(p.extra&&p.extra[s._id])); }catch(e){ return false; } }).sort(function(a,b){ return String(a['Clinician']||'').localeCompare(String(b['Clinician']||'')); }); }
+function polAudPeople(p){ return (STAFF||[]).filter(function(s){ try{ return normStatus(s['Employee Status'])!=='Terminated'&&((hbmAudMatches(p.aud,s)&&!(p.excl&&p.excl[s._id]))||!!(p.extra&&p.extra[s._id])); }catch(e){ return false; } }).sort(function(a,b){ return String(a['Clinician']||'').localeCompare(String(b['Clinician']||'')); }); }
 function polViewsOf(pid){ const m={}; (POL.views[pid]||[]).forEach(function(v){ m[v.sid]=v; }); return m; }
 function polViewStats(p){ const ppl=polAudPeople(p), m=polViewsOf(p.id); let viewed=0, end=0; ppl.forEach(function(s){ const v=m[s._id]; if(v){ viewed++; if(v.readToEnd) end++; } }); return {n:ppl.length,viewed:viewed,end:end}; }
 function polViewed(pid){ POL.viewed[pid]=POL.viewed[pid]||Date.now(); const a=document.getElementById('pol-agree'), n=document.getElementById('pol-name'), s=document.getElementById('pol-step1');
@@ -4167,7 +4181,7 @@ function polCsv(pid){
     rcCsv('policy_audit_'+p.title.replace(/[^\w]+/g,'_')+'.csv',rows);
   }catch(e){ console.error(e); }
 }
-function polCss(){ return '<style>'
+function polCss(){ return '<style>'+'.pf-sact{font:inherit;font-size:12px;font-weight:700;color:#122B67;background:#fff;border:1.5px solid #122B67;border-radius:8px;padding:4px 9px;cursor:pointer}.pf-sact.rc{color:#9a3412;border-color:#F2A54B}#pf-tosign .pol-pill{display:inline-block;line-height:1.35}.pf-sact:hover{background:#eef2fa}'
  +'.pol-reader{background:#525a66;border-radius:12px;overflow:hidden;border:1px solid #3f4651}'
  +'.pol-rbar{display:flex;align-items:center;gap:6px;padding:7px 10px;background:#122B67;color:#fff;font-size:12.5px}'
  +'.pol-zb{border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);color:#fff;border-radius:7px;min-width:30px;padding:3px 8px;font:inherit;font-weight:700;cursor:pointer}.pol-zb:hover{background:rgba(255,255,255,.22)}'
@@ -6051,8 +6065,11 @@ async function vppFile(inp){
     objs=null; // names and contact details go no further than this function
     await vppLoad();
     const have={}; (VPP.rows||[]).forEach(function(p){ have[p.id]=p; });
+    // c187: same Valant code as a DIFFERENT prospect already in Homebase (any stage, archive included) → possible duplicate
+    let nDup=0; rows.forEach(function(r){ const c=String(r.code||'').toUpperCase(); const D=(VPP.rows||[]).filter(function(q){ return q.id!==r.id&&String(q.codeFix||q.code||'').toUpperCase()===c; });
+      if(D.length){ nDup++; r.chk=(r.chk?r.chk+'; ':'')+'possible duplicate — same Valant code as '+D.map(function(q){ return itxDupLabel(q); }).join(', ')+' prospect in Homebase'; } });
     VPP.pend={name:String(file.name).slice(0,80),rows:rows,skipped:skipped,nNew:rows.filter(function(r){ return !have[r.id]; }).length,
-      nGone:(VPP.rows||[]).filter(function(p){ return !p.gone&&!p.manual&&!seen[p.id]; }).length,nChk:rows.filter(function(r){ return r.chk; }).length};
+      nDup:nDup,nGone:(VPP.rows||[]).filter(function(p){ return !p.gone&&!p.manual&&!seen[p.id]; }).length,nChk:rows.filter(function(r){ return r.chk; }).length};
   }catch(e){ console.error('vppFile',e); VPP.pend={err:'Couldn’t read that file. Upload the prospect grid exported from Valant (CSV or .xlsx).'}; }
   VPP.busy=false; try{ inp.value=''; }catch(e){} renderIntakeFinder();
 }
@@ -6126,6 +6143,8 @@ async function vppFixCode(id){
   try{ if(!vppCan('manage')||!window.prospectStore) return; const p=(VPP.rows||[]).find(function(x){ return x.id===id; }); if(!p) return;
     const el=document.getElementById('vpp-fix-'+id); const v=String(el&&el.value||'').trim().replace(/[^A-Za-z0-9]/g,'').slice(0,20);   // Valant IDs aren't always 6 capitals (e.g. lower-case name IDs)
     if(!v){ showToast('Type the code from Valant'); return; }
+    { const D=(VPP.rows||[]).filter(function(q){ return q.id!==id&&String(q.codeFix||q.code||'').toUpperCase()===v.toUpperCase(); });   // c187
+      if(D.length&&!confirm('⚠ Possible duplicate: '+v+' is already used by '+D.length+' other prospect'+(D.length===1?'':'s')+' in Homebase ('+D.map(function(q){ return itxDupLabel(q)+(q.req?', requested '+usDate(String(q.req).slice(0,10)):''); }).join('; ')+').\n\nSave this code anyway? It will be flagged as a possible duplicate.')) return; }
     const ok=await window.prospectStore.patch(id,{codeFix:v===p.code?'':v,chkOk:true}); if(!ok){ showToast('⚠ Couldn’t save'); return; }
     p.codeFix=v===p.code?'':v; p.chkOk=true; showToast('✓ Code saved'); renderIntakeFinder(); }catch(e){ console.error('vppFixCode',e); } }
 
@@ -6326,7 +6345,7 @@ function vpmCss(){ return '<style>.vpm{display:grid;grid-template-columns:300px 
   +'.vbc-s{display:flex;flex-direction:column;align-items:center;gap:1px;flex-shrink:0;width:48px}.vbc-s em{font-style:normal;font-size:10.5px;color:#5b6472;text-align:center;line-height:1.2}.vbc-hd{display:flex;align-items:center;gap:8px}.vbc-hd .vbc-s{flex-direction:row;width:auto;gap:6px}.vbc-hd em{font-style:normal;font-size:12px;color:#5b6472}'
   +'.vbc-t{display:flex;flex-direction:column;gap:2px;min-width:0}.vbc-l{font-size:13px;font-weight:600}.vbc-l.bad{color:#b91c1c}.vbc-l.warn{color:#a35f00}.vbc-l.ok{color:#0f8f9a}.vbc-n{font-size:12px;color:#122B67;font-weight:700}'
   +'.vbc-b{display:flex;gap:6px;margin-top:4px;flex-wrap:wrap}.vbc-b .vpm-btn{padding:6px 10px;flex:1}.vbg{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}'
-  +'.vphi{font-size:12.5px;color:#8a5a12;background:#fdf6ea;border-radius:8px;padding:6px 10px;margin:0 0 8px}.vphi-strip{font-size:13.5px;color:#5c3d0a;background:#fdf6ea;border:1px solid #f4d9a8;border-radius:10px;padding:9px 14px;margin:0 0 12px}'
+  +'.vphi{font-size:12.5px;color:#8a5a12;background:#fdf6ea;border-radius:8px;padding:6px 10px;margin:0 0 8px}.vphi-strip{font-size:12px;color:#5c3d0a;background:#fdf6ea;border:1px solid #f4d9a8;border-radius:8px;padding:5px 12px;margin:0 0 10px}'
   +'.vmx{border:1px solid var(--b);background:#fff;border-radius:12px;padding:12px 14px;margin-bottom:10px}.vmx-h{display:flex;gap:12px;align-items:center;margin-bottom:6px;padding-bottom:8px;border-bottom:1px solid #eef0f3}'
   +'.vmx-h>span:last-child{display:flex;flex-direction:column}.vmx-p{font-size:30px;font-weight:800;line-height:1;background:var(--bg);border-radius:10px;padding:8px 10px}.vmx.big .vmx-p{font-size:36px}'
   +'.vmx-r{display:grid;grid-template-columns:110px minmax(0,1fr);gap:8px;font-size:13.5px;padding:4px 0}.vmx-k{font-weight:700}.vmx-r.ok{color:#0b6b73}.vmx-r.pt{color:#8a5a12}.vmx-r.no{color:#b91c1c}.vmx-r span:last-child{color:#1d2433}'
@@ -6479,7 +6498,7 @@ function vpmQueueTab(){
           else if(can&&p.hb.stage==='returned') act='<button class="vpm-btn" onclick="vpmUnmatch(\''+p.id+'\')">Back to waiting list</button>';
           else if(can&&['sent','accepted','contacted','confirmed'].indexOf(p.hb.stage)>=0) act='<button class="vpm-btn" onclick="vpmUnmatch(\''+p.id+'\')">Take back</button>';
           if(p.hb.stage!=='matched'){ const u=vpmUnread(p,'i'); act='<button class="vpm-btn" onclick="vpmOpenDr(\''+p.id+'\',\'i\')">'+(u?'💬 '+u+' new':'Notes &amp; attempts')+'</button> '+act; } }
-        return '<tr><td>'+(s?'<div class="vpm-who">'+vpmAv(s,28)+'<button class="if-cname" onclick="VPM.sel=\''+s._id+'\';IF_TAB=\'match\';renderIntakeFinder()">'+hesc(s['Clinician']||'')+'</button></div>':'<span class="vpm-sm">—</span>')+'</td>'
+        return '<tr><td>'+(s?'<div class="vpm-who">'+vpmAv(s,28)+'<button class="if-cname" onclick="VPM.sel=\''+s._id+'\';IF_TAB=\'match\';renderIntakeFinder()">'+hesc(s['Clinician']||'')+'</button>'+itxCredTag(s)+'</div>':'<span class="vpm-sm">—</span>')+'</td>'
           +'<td>'+(p.hb&&typeof p.hb.sym==='number'?'<span style="float:left;margin:0 8px 0 0">'+vpmSymSvg(p.hb.sym,28)+'</span>':'')+'<span class="vpm-code">'+hesc(p.codeFix||p.code)+'</span><div class="vpm-sm">'+vpmSum(p)+' · waiting '+(d===null?'?':d)+'d</div></td><td>'+st+'</td><td style="text-align:right">'+act+'</td></tr>'; }).join('')+'</tbody></table></div>';
     return h+'</div>'+vpmDrawer();
   }catch(e){ console.error('vpmQueueTab',e); return '<div class="ifb-empty">Couldn’t show the match queue.</div>'; } }
@@ -7106,13 +7125,16 @@ async function itxClearAll(){ try{ if(!(typeof isSuperAdminView==='function'&&is
     VPP.busy=true; renderIntakeFinder(); const ok=await window.prospectStore.clearAll(); VPP.busy=false;
     if(!ok){ showToast('⚠ Couldn’t delete everything — check your access'); await vppLoad(true); renderIntakeFinder(); return; }
     VPP.pend=null; await vppLoad(true); showToast('✓ Prospect list cleared — upload a fresh Valant export'); renderIntakeFinder(); }catch(e){ console.error('itxClearAll',e); VPP.busy=false; } }
+function itxUpBtnHtml(){ try{ if(!vppCan('manage')) return ''; const last=(VPP.log||[])[0];
+    const tip=(last?'Last upload '+vpmDt(last.at,true)+(last.by?' by '+last.by:'')+' · '+(last.n||0)+' prospects'+(last.nNew?' ('+last.nNew+' new)':''):'No upload yet')+'. CSV or .xlsx from Valant. Names become the Valant code; names, birth dates, addresses, phone, email and notes are dropped before anything is saved. New prospects are ranked against every clinician automatically.';
+    return '<label class="itx-crit itx-upb" title="'+hesc(tip)+'">'+(VPP.busy?'Reading…':'⬆ Upload Valant export')+(last?' <span class="itx-upl">'+hesc(vpmDt(last.at))+'</span>':'')+'<input type="file" accept=".csv,.xlsx,.xls,text/csv" style="display:none" onchange="vppFile(this)"'+(VPP.busy?' disabled':'')+'></label>'
+      +((typeof isSuperAdminView==='function'&&isSuperAdminView())?'<button class="itx-clr" onclick="itxClearAll()" title="Super Admin only">Start over</button>':''); }catch(e){ console.error('itxUpBtnHtml',e); return ''; } }
 function itxUploadHtml(){ try{ if(!vppCan('manage')) return ''; const P=VPP.pend, last=(VPP.log||[])[0];
-    let h='<div class="itx-up"><div class="itx-up-t"><b>⬆ Upload the Valant prospect export</b><span class="vpm-sm">CSV or .xlsx. Names become the Valant code; names, birth dates, addresses, phone, email and Valant notes are dropped before anything is saved. New prospects are ranked against every clinician automatically.</span>'
-      +(last?'<span class="vpm-sm">Last upload: '+hesc(vpmDt(last.at,true))+(last.by?' by '+hesc(last.by):'')+' · '+(last.n||0)+' prospects'+(last.nNew?' ('+last.nNew+' new)':'')+'</span>':'')+'</div>'
-      +((typeof isSuperAdminView==='function'&&isSuperAdminView())?'<button class="itx-clr" onclick="itxClearAll()" title="Super Admin only">Start over (delete all prospects)</button>':'')+'<label class="vpm-btn pri itx-up-b">'+(VPP.busy?'Reading…':'Choose file')+'<input type="file" accept=".csv,.xlsx,.xls,text/csv" style="display:none" onchange="vppFile(this)"'+(VPP.busy?' disabled':'')+'></label></div>';
+    // c192: upload button lives in the search bar (itxUpBtnHtml); only the save preview shows here
+    let h='';
     if(P&&P.err) h+='<div class="vpp-pend" style="border-color:#f2c48a"><b>⚠ '+hesc(P.err)+'</b> <button class="ifb-link" onclick="vppCancel()">OK</button></div>';
     else if(P) h+='<div class="vpp-pend"><b>'+hesc(P.name)+'</b> — ready to save<ul><li><b>'+P.rows.length+'</b> prospects ('+P.nNew+' new, '+(P.rows.length-P.nNew)+' updated)</li>'
-      +(P.nGone?'<li>'+P.nGone+' in Homebase aren’t in this file — they’ll be marked “not in latest upload”</li>':'')+(P.nChk?'<li>'+P.nChk+' Valant code'+(P.nChk===1?'':'s')+' to double-check</li>':'')
+      +(P.nGone?'<li>'+P.nGone+' in Homebase aren’t in this file — they’ll be marked “not in latest upload”</li>':'')+(P.nDup?'<li style="color:#b91c1c;font-weight:700">⚠ '+P.nDup+' possible duplicate'+(P.nDup===1?'':'s')+' — same Valant code as a prospect already in Homebase (archive included). They’re flagged “Possible duplicate” after saving.</li>':'')+(P.nChk?'<li>'+P.nChk+' Valant code'+(P.nChk===1?'':'s')+' to double-check</li>':'')
       +(P.skipped?'<li>'+P.skipped+' row'+(P.skipped===1?'':'s')+' skipped (no name or request date)</li>':'')
       +'</ul><button class="btn btn-primary" onclick="vppSave()"'+(VPP.busy?' disabled':'')+'>'+(VPP.busy?'Saving…':'Save and rank matches')+'</button> <button class="btn btn-secondary" onclick="vppCancel()">Cancel</button></div>';
     return (typeof vppCss==='function'?vppCss():'')+h; }catch(e){ console.error('itxUploadHtml',e); return ''; } }
@@ -7153,14 +7175,14 @@ function itxFmt(p){ return p.fmt==='virtual'?'Virtual only':p.fmt==='inperson'?'
 // c132 (Dec 7, layout C + status tabs): Prospect · Status (label + one note) · Waiting · Client (chips) · Matches · Next step
 // c143 (Michael's sketch, Dec 7): Prospect upload (every prospect ever, any status) · Needs assignment (New & reassigns · Kicked back) ·
 // Needs screening · Refer out (send email) · Holding pattern / Archive (Hard to place — waiting list · Archived / unresponsive).
-const ITX_TABS=[['','Prospect upload — all prospects'],['assign','Needs assignment'],['ther','With therapist'],['screen','Needs screening'],['refer','Refer out'],['hold','Holding pattern / Archive']];
-const ITX_SUBS={ther:[['sent','Waiting on therapist'],['over','Overdue answer'],['contact','Taken — contacting'],['booking','Booking'],['booked','Booked (30 days)']],assign:[['new','New & reassigns'],['back','Kicked back prospects']],hold:[['hard','Hard to place (waiting list)'],['arch','Archived / unresponsive']]};
+const ITX_TABS=[['','Prospect upload — all prospects'],['assign','Needs assignment'],['ther','With therapist'],['kick','Kicked back from Therapist'],['screen','Needs screening'],['refer','Refer out'],['hold','Holding pattern / Archive']];
+const ITX_SUBS={ther:[['sent','Waiting on therapist'],['over','Overdue answer'],['contact','Taken — contacting'],['booking','Booking'],['booked','Booked (30 days)']],kick:[['unresp','Unresponsive'],['decl','Declined by therapist']],hold:[['hard','Hard to place (waiting list)'],['arch','Archived / unresponsive']]};
 function itxCat(k,ms,p){ // → [tab, sub]
   if(k==='arch') return ['hold','arch']; if(k==='hold') return ['hold','hard']; if(k==='screen') return ['screen','']; if(k==='refer') return ['refer',''];
   if(p&&p.gone&&k==='need') return ['',''];
   /* c165: a matched client stays on the tab it was matched from until Intake marks it charted in Valant */
   if(k==='chart'&&p&&p.hb&&!p.hb.charted&&Array.isArray(p.hb.mFrom)&&p.hb.mFrom[0]) return [p.hb.mFrom[0],p.hb.mFrom[1]||''];
-  if(k==='need'||k==='chart') return ['assign','new']; if(k==='back') return ['assign','back'];
+  if(k==='need'||k==='chart') return ['assign','']; if(k==='back') return ['kick',(p&&p.hb&&p.hb.stage==='returned'&&p.hb.unresp)?'unresp':'decl'];   // c187: own tab
   // c145: With therapist tab (replaces Therapist Workflow Status) — where the client is in the therapist's own workflow
   if(k==='ther'&&p&&p.hb){ const s=p.hb.stage; if(s==='sent'){ let over=false; try{ over=vpmLeft(p)<=0; }catch(e){} return ['ther',over?'over':'sent']; } return ['ther',s==='confirmed'?'booking':'contact']; }
   if(k==='booked'&&p&&p.hb){ try{ if(Date.now()-new Date(p.hb.bookedAt||p.hb.at).getTime()<30*864e5) return ['ther','booked']; }catch(e){} }
@@ -7170,7 +7192,7 @@ function itxNote(p,k,ms){ try{ const h=p.hb||{}, fn=function(id){ return String(
     if(k==='need'){ const n=ms.filter(function(m){ return !m.sc.fail; }).length; bits.push(n?n+' match'+(n===1?'':'es')+' at '+VPM_FLOOR+'%+ — pick one':'No clinician at '+VPM_FLOOR+'%+ yet'); try{ if(vppRisk(p).length) bits.push('safety screen: review first'); }catch(e){} }
     else if(k==='chart') bits.push((h.override?'Intake override ('+(h.override.why||'')+') · ':'')+(h.charted?'Step 2 of 2 — send to '+fn(h.sid):'Step 1 of 2 — put '+fn(h.sid)+' on the chart in Valant'+(Array.isArray(h.mFrom)&&h.mFrom[0]&&h.mFrom[0]!=='assign'?' (stays on this tab until it’s charted)':'')));
     else if(k==='ther') bits.push(fn(h.sid)+': '+String(vpmStatus(p).t||'').replace(/^Sent /,'sent ')+((h.reminders||[]).length?' · reminded '+vpmDt(h.reminders[h.reminders.length-1].at):''));
-    else if(k==='back'){ if(h.stage==='returned') bits.push((h.unresp?'Unresponsive':'Returned'+(h.retWhy?' — '+h.retWhy:''))+' · from '+fn(h.sid)+' · '+vpmDt(h.at)+' — reassign');
+    else if(k==='back'){ if(h.stage==='returned') bits.push((h.unresp?'Unresponsive':'Returned'+(h.retWhy?' — '+h.retWhy:''))+' · from '+fn(h.sid)+' · '+vpmDt(h.at)+' — reassign or archive');
       else { const d=(h.declined||[])[(h.declined||[]).length-1]; if(d) bits.push(fn(d.sid)+' didn’t take them · '+vpmDt(d.at)+' — reassign'); } }
     else if(k==='booked') bits.push('With '+fn(h.sid)+' · '+String(vpmStatus(p).t||'').replace(/^✓ /,''));
     else if(k==='screen') bits.push(h.screenRef?'With the screener · '+vpmDt(h.screenRefAt||h.at):h.stage==='screen'?'Sent to screening'+(h.screenAt?' · '+vpmDt(h.screenAt):''):'Safety screen answered yes — screen before placing');
@@ -7178,12 +7200,13 @@ function itxNote(p,k,ms){ try{ const h=p.hb||{}, fn=function(id){ return String(
     else if(k==='hold') bits.push((h.holdWhy||'On hold')+(h.holdAt?' · '+vpmDt(h.holdAt):''));
     else if(k==='arch') bits.push((h.archUnresp?'Unresponsive':'Archived')+(h.archWhy&&!h.archUnresp?' — '+h.archWhy:'')+' · '+vpmDt(h.archAt||h.at)+(p.gone?' · no longer in Valant’s list':''));
     const pr=ms.find(function(m){ return m.pref; }); if(pr&&(k==='need'||k==='back')) bits.push('requested '+fn(pr.r.s._id)+(pr.sc.fail?' (✕)':''));
-    const q=k==='arch'?null:itcDupOf(p); if(q) bits.push('was archived as unresponsive '+vpmDt(q.hb.archAt||q.hb.at));
+    { const D=itxDupsOf(p); if(D.length) bits.push('⚠ same Valant code as '+D.map(function(q){ return itxDupLabel(q).toLowerCase(); }).join(', ')); }   // c187 (full detail in the tag’s tooltip)
     return bits.join(' · '); }catch(e){ return ''; } }
 function itxNext(p,k,ms){ const id=p.id, fn=hesc(String((itcStaff(p.hb&&p.hb.sid)||{})['Clinician']||'').split(' ')[0]);
   if(!vppCan('manage')) return '';
   const top=(ms||[]).find(function(m){ return !m.sc.fail; });
-  if(k==='need'||k==='back') return top?'<button class="vpm-btn'+(k==='back'?' pri':'')+'" onclick="ITX.open=\''+id+'|'+top.r.s._id+'\';renderIntakeFinder()">'+(k==='back'?'Reassign':'Review match')+'</button>':'';
+  if(k==='back') return (top?'<button class="vpm-btn pri" onclick="ITX.open=\''+id+'|'+top.r.s._id+'\';renderIntakeFinder()">Reassign</button>':'<button class="vpm-btn pri" onclick="itxDo(\''+id+'\',\'find\')">Reassign</button>')+' <button class="vpm-btn" onclick="itxArchiveKick(\''+id+'\')">Archive</button>';   // c187
+  if(k==='need') return top?'<button class="vpm-btn" onclick="ITX.open=\''+id+'|'+top.r.s._id+'\';renderIntakeFinder()">Review match</button>':'';
   if(k==='chart') return p.hb.charted?'<button class="vpm-btn pri" onclick="vpmSend(\''+id+'\')">Send to '+fn+'</button>':'<button class="vpm-btn" onclick="vpmCharted(\''+id+'\',true)">✓ On the chart</button>';
   if(k==='hold') return '<button class="vpm-btn" onclick="itcDo(\''+id+'\',\'rematch\')">Match now</button>';
   if(k==='arch') return '<button class="vpm-btn" onclick="itcDo(\''+id+'\',\'rematch\')">Reopen</button>';
@@ -7194,6 +7217,7 @@ const ITX_HARD=['Insurance','Limited availability (prospect)','Requirements too 
 // happen yet the click explains what's needed. Holding / archiving / screening / reassigning a prospect who is with a therapist
 // asks once, then takes it back from them (it leaves their Client Intake board).
 function itxMenu(p,k,ms){ if(!vppCan('manage')) return '<button class="itx-act" onclick="ITX.exp=(ITX.exp===\''+p.id+'\'?\'\':\''+p.id+'\');renderIntakeFinder()">See details</button>';
+  if(k==='back') return '<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="vpm-btn pri" onclick="itxDo(\''+p.id+'\',\'find\')">↻ Reassign</button><button class="vpm-btn" onclick="itxArchiveKick(\''+p.id+'\')">🗄 Archive</button></div>';   // c187: Kicked back from Therapist — two choices
   const fn=function(id){ return String((itcStaff(id)||{})['Clinician']||'').split(' ')[0]; }, h=p.hb||{}, who=h.sid?fn(h.sid):'the therapist';
   const top=(ms||[]).find(function(m){ return !m.sc.fail; });
   const G=[['Place',[['best',top?'Match with best — '+fn(top.r.s._id)+' ('+top.sc.pct+'%)':'Match with best match'],['find','Find another match / reassign'],['any','Match with any clinician (override)'],['chart','Mark therapist on the chart → send'],['send','Send to '+who],['undo','Undo match / take back from '+who]]],
@@ -7322,7 +7346,7 @@ async function itxDo(id,v){ try{ if(!v) return; const p=(VPP.rows||[]).find(func
     if(v==='refer'){ if(!itxOkPull(p,'Referring out')) return; if(await itxPatch(p,{stage:'referout',referAt:new Date().toISOString()})){ showToast('✓ Moved to Refer out — send the referral email next'); renderIntakeFinder(); } return; }
     if(v==='email'){ itxReferMail(p); return; }
     if(v==='emailed'){ if(st!=='referout'){ if(!itxOkPull(p,'Referring out')) return; } if(await itxPatch(p,{stage:'referout',referAt:h.referAt||new Date().toISOString(),referSentAt:new Date().toISOString(),referSentBy:vpmByName()})){ showToast('✓ Referral email marked as sent'); renderIntakeFinder(); } return; }
-    if(v==='arch'){ if(!confirm('Archive this prospect? You can reopen it later.')||!itxOkPull(p,'Archiving')) return; if(await itxPatch(p,{stage:'closed',archAt:new Date().toISOString(),archWhy:h.unresp?'Unresponsive':'Archived by Intake',archUnresp:!!h.unresp})){ showToast('✓ Archived'); renderIntakeFinder(); } return; }
+    if(v==='arch'){ if(!confirm('Archive this prospect? You can reopen it later.')||!itxOkPull(p,'Archiving')) return; if(await itxPatch(p,{stage:'closed',archAt:new Date().toISOString(),archWhy:h.unresp?'Unresponsive':'Archived by Intake',archUnresp:!!h.unresp})){ showToast('✓ Archived'); await renderIntakeFinder(); itxTimelineOpen(id); } return; }
     if(v.indexOf('hard:')===0){ if(!itxOkPull(p,'Holding')) return; const hm=itxMatchesFor(p,IF_DATA||[]).filter(function(m){ return !m.sc.fail&&m.sc.pct>=VPM_FLOOR; }).map(function(m){ return m.r.s._id; });
       if(await itxPatch(p,{stage:'hold',holdWhy:('Holding — '+v.slice(5)).slice(0,80),holdAt:new Date().toISOString(),holdMatches:hm})){ showToast('✓ In the holding pattern'); renderIntakeFinder(); } return; }
   }catch(e){ console.error('itxDo',e); } }
@@ -7425,7 +7449,7 @@ function itfTab(rows){
         +groups.map(function(g){ return (groups.length>1?'<div class="itx-ddh">'+g[1]+'</div>':'')+(g[2].length?g[2].map(function(o){ return '<label><input type="checkbox"'+((M[g[0]]||[]).indexOf(o[0])>=0?' checked':'')+' onchange="itfTog(\''+g[0]+'\',\''+esc(o[0])+'\')"> '+hesc(o[1])+'</label>'; }).join(''):'<div class="vpm-sm">Nothing to pick</div>'); }).join('')+'</div></details>'; };
     const chips=D.concat(OD).map(function(d){ return (M[d[0]]||[]).map(function(v){ const o=d[2].find(function(x){ return x[0]===v; })||[v,v]; return '<button class="itx-fc" onclick="itfTog(\''+d[0]+'\',\''+esc(v)+'\')">'+d[1]+': <b>'+hesc(o[1])+'</b> ✕</button>'; }).join(''); }).join('')+(ITF.age!==''?'<button class="itx-fc" onclick="ITF.age=\'\';renderIntakeFinder()">Age: <b>'+hesc(ITF.age)+'</b> ✕</button>':'');
     let h=vpmCss()+'<div class="itx-scr-note" style="background:#f3fbfc;border-color:#cfe9ed;color:#0b4f56">🔎 Search therapists directly — pick what the client needs; nothing here is tied to a prospect. A therapist must meet every criterion you pick.</div>'
-      +'<div class="itx-bar"><input id="itf-q" placeholder="Search therapist name…" value="'+hesc(ITF.q)+'" oninput="ITF.q=this.value;clearTimeout(window._itfQ);window._itfQ=setTimeout(function(){ renderIntakeFinder(); const e=document.getElementById(\'itf-q\'); if(e){ e.focus(); e.setSelectionRange(e.value.length,e.value.length); } },250)">'
+      +'<div class="itx-bar"><input id="itf-q" placeholder="Search therapist name…" value="'+hesc(ITF.q)+'" oninput="itxQInput(this,\'ITF\')">'
       +'<label class="itf-age">Client age <input type="number" min="0" max="110" value="'+hesc(ITF.age)+'" onchange="ITF.age=this.value;renderIntakeFinder()" placeholder="e.g. 16"></label>'
       +'<label class="vpm-sm" style="display:flex;gap:6px;align-items:center"><input type="checkbox" style="width:auto"'+(ITF.all?' checked':'')+' onchange="ITF.all=this.checked;renderIntakeFinder()"> Include therapists not taking new clients</label></div>'
       +'<div class="itx-fbar"><span class="itx-fgl">Criteria</span>'+D.map(function(d){ return dd(d[0],d[1],[[d[0],d[1],d[2]]]); }).join('')+dd('open','🗓 Openings',OD)+'</div>'
@@ -7440,7 +7464,7 @@ function itfTab(rows){
       const ins=TINS_PLANS.filter(function(pl){ return itxStOk(st[pl.k],pl); }).map(function(pl){ return pl.s||pl.l; });
       let runs=[]; try{ runs=ifRuns(itfSlots(c)).slice(0,4).map(function(z){ return z.d+' '+z.txt+(z.v?' · virtual':(z.label.indexOf('·')>0?' · '+z.label.split('·')[1].trim():'')); }); }catch(e){}
       const g=itxTherGender(s,c), cr=itxCredOf(s);
-      h+='<tr><td style="white-space:normal;overflow:hidden"><div class="itx-mr" style="padding:0;white-space:normal">'+vpmAv(s,30)+'<span style="min-width:0;display:flex;flex-direction:column"><b>'+hesc(s['Clinician']||'')+'</b><em style="color:#64748b;font-weight:600;font-style:normal;font-size:12px;white-space:normal">'+hesc([cr==='p1'?'Psych I':cr==='p2'?'Psych II':'',g?g.charAt(0).toUpperCase()+g.slice(1).replace('binary','-binary'):'',String(teamLabel(s['Team'])||'').replace(/ Team$/,'')].filter(Boolean).join(' · '))+'</em></span></div></td>'
+      h+='<tr><td style="white-space:normal;overflow:hidden"><div class="itx-mr" style="padding:0;white-space:normal">'+vpmAv(s,30)+'<span style="min-width:0;display:flex;flex-direction:column"><b>'+hesc(s['Clinician']||'')+itxCredTag(s)+'</b><em style="color:#64748b;font-weight:600;font-style:normal;font-size:12px;white-space:normal">'+hesc([cr==='p1'?'Psych I':cr==='p2'?'Psych II':'',g?g.charAt(0).toUpperCase()+g.slice(1).replace('binary','-binary'):'',String(teamLabel(s['Team'])||'').replace(/ Team$/,'')].filter(Boolean).join(' · '))+'</em></span></div></td>'
         +'<td>'+(c.status==='open'?'<span class="itx-pill" style="background:#e3f5f6;color:#0b4f56">'+sp+' spot'+(sp===1?'':'s')+'</span>':'<span class="itx-pill" style="background:#eef0f3;color:#4b5563">Not taking</span>')+'</td>'
         +'<td><div class="itx-cl"><span>'+(ins.length?hesc(ins.join(', ')):'—')+'</span></div></td><td><div class="itx-cl">'+(runs.length?runs.map(function(z){ return '<span>'+hesc(z)+'</span>'; }).join(''):'<span>No openings entered</span>')+'</div></td>'
         +'<td><button class="vpm-btn" onclick="ipOpenFor(\''+s._id+'\')">Clinical profile</button></td></tr>'; });
@@ -7453,9 +7477,9 @@ function itxMatchTab(rows){
     const insAll=[]; L.forEach(function(p){ itxClientIns(p).forEach(function(i){ if(insAll.indexOf(i)<0) insAll.push(i); }); }); insAll.sort();
     const cnt=function(k,sub){ return L.filter(function(p){ return !k||(C[p.id]===k&&(!sub||S[p.id]===sub)); }).length; };
     if(ITX.plate&&!ITX_TABS.some(function(t){ return t[0]===ITX.plate; })) ITX.plate='';
-    const TC={'':'#122B67',assign:'#b91c1c',ther:'#9a5b0b',screen:'#9a5b0b',refer:'#475569',hold:'#3b5aa6'};
-    let tabs='<div class="itx-tabs" role="tablist">'+ITX_TABS.map(function(t){ const n=cnt(t[0]), on=ITX.plate===t[0];
-      return '<button role="tab" aria-selected="'+on+'" class="itx-tab'+(on?' on':'')+(n?'':' z')+'" style="--tc:'+TC[t[0]]+'" onclick="ITX.plate=\''+t[0]+'\';ITX.sub=\'\';renderIntakeFinder()"><b>'+n+'</b><span>'+t[1]+'</span></button>'; }).join('')+'</div>';
+    const TC={'':'#122B67',assign:'#b91c1c',ther:'#9a5b0b',kick:'#c2410c',screen:'#9a5b0b',refer:'#475569',hold:'#3b5aa6'};
+    let tabs='<div class="itx-wfl">Intake workflow <span>— pick a step</span></div><div class="itx-tabs" role="tablist">'+ITX_TABS.map(function(t){ const n=cnt(t[0]), on=ITX.plate===t[0];
+      return '<button role="tab" aria-selected="'+on+'" title="'+hesc(t[1])+'" class="itx-tab'+(on?' on':'')+(n?'':' z')+'" style="--tc:'+TC[t[0]]+'" onclick="ITX.plate=\''+t[0]+'\';ITX.sub=\'\';renderIntakeFinder()"><b>'+n+'</b><span>'+({'':'All prospects',hold:'Holding / Archive'}[t[0]]||t[1])+'</span></button>'; }).join('')+'</div>';
     const subs=ITX_SUBS[ITX.plate]; if(subs&&!subs.some(function(x){ return x[0]===ITX.sub; })) ITX.sub='';
     if(subs) tabs+='<div class="itx-subs"><button class="itx-sub'+(ITX.sub?'':' on')+'" onclick="ITX.sub=\'\';renderIntakeFinder()">All <b>'+cnt(ITX.plate)+'</b></button>'+subs.map(function(x){ return '<button class="itx-sub'+(ITX.sub===x[0]?' on':'')+'" onclick="ITX.sub=\''+x[0]+'\';renderIntakeFinder()">'+x[1]+' <b>'+cnt(ITX.plate,x[0])+'</b></button>'; }).join('')+'</div>';
     L=L.filter(function(p){ return !ITX.plate||(C[p.id]===ITX.plate&&(!ITX.sub||S[p.id]===ITX.sub)); });
@@ -7505,13 +7529,14 @@ function itxMatchTab(rows){
     const kf=SK[ITX.sort]||SK.wait; L.sort(function(a,b){ const x=kf(a), y=kf(b); return (x<y?-1:x>y?1:0)*ITX.dir||String(a.req).localeCompare(String(b.req)); });
     const sel=function(v,opts,on){ return '<select onchange="'+on+'">'+opts.map(function(o){ return '<option value="'+hesc(o[0])+'"'+(v===o[0]?' selected':'')+'>'+hesc(o[1])+'</option>'; }).join('')+'</select>'; };
     let kpi=''; if(ITX.plate==='ther'){ try{ kpi=itcWfsTab(rows).split('<div style="overflow-x:auto">')[0].replace(/<div class="ifb-empty">[^<]*<\/div>$/,''); }catch(e){} }
-    let h=vpmCss()+itxUploadHtml()+tabs+kpi+'<div class="itx-bar">'+(onAssign?'<button class="itx-crit'+(ITX.crit?' on':'')+'" aria-expanded="'+!!ITX.crit+'" onclick="ITX.crit=!ITX.crit;ITX.dd=\'\';renderIntakeFinder()">🔎 Manual search criteria'+(nAll?' <b>'+nAll+'</b>':'')+' '+(ITX.crit?'▴':'▾')+'</button>':'')+(!ITX.plate&&vppCan('manage')?'<button class="itx-crit" onclick="itxAddOpen()">＋ Add a prospect by hand</button>':'')+'<input id="itx-q" style="margin-left:auto" placeholder="Search Valant code…" value="'+hesc(ITX.q)+'" oninput="ITX.q=this.value;clearTimeout(window._itxQ);window._itxQ=setTimeout(function(){ renderIntakeFinder(); const e=document.getElementById(\'itx-q\'); if(e){ e.focus(); e.setSelectionRange(e.value.length,e.value.length); } },250)"></div>'+filterBar;
+    if(kpi) kpi='<details class="itx-stats"'+(ITX.statsOpen?' open':'')+' ontoggle="ITX.statsOpen=this.open"><summary>📊 See stats</summary>'+kpi+'</details>';   // c191: stats tucked away
+    let h=vpmCss()+itxUploadHtml()+tabs+kpi+'<div class="itx-bar">'+itxSearchHtml()+(onAssign?'<button class="itx-crit'+(ITX.crit?' on':'')+'" aria-expanded="'+!!ITX.crit+'" onclick="ITX.crit=!ITX.crit;ITX.dd=\'\';renderIntakeFinder()">🔎 Manual search criteria'+(nAll?' <b>'+nAll+'</b>':'')+' '+(ITX.crit?'▴':'▾')+'</button>':'')+(!ITX.plate&&vppCan('manage')?'<button class="itx-crit" onclick="itxAddOpen()">＋ Add a prospect by hand</button>':'')+(!ITX.plate?itxUpBtnHtml():'')+'</div>'+filterBar;
     if(!L.length) return h+'<div class="ifb-empty">Nothing here'+(q||(onAssign&&nAll)?' with these filters':'')+'.</div>';
     h+='<div class="itx-card"><table class="itx-t fx"><colgroup><col style="width:10%"><col style="width:17%"><col style="width:6%"><col style="width:14%"><col style="width:16%"><col style="width:18%"><col style="width:13%"></colgroup><thead><tr>'
       +itxTh('code','Prospect')+itxTh('status','Status')+itxTh('wait','Waiting')+itxTh('client','Client')+'<th>Previously with</th>'+itxTh('matches','Current matches')+'<th>Action</th></tr></thead><tbody>';
     L.forEach(function(p){ const ms=M[p.id], k=K[p.id], d=vppDays(p.req)||0, code=hesc(p.codeFix||p.code), c=ITX_PST[k]||['','#eef0f3','#4b5563'], st=(p.hb&&p.hb.stage)||'new';
       let faces='';   // c151: one tidy row per clinician — avatar left, full name + one status line right (same layout as Previously with)
-      const mrow=function(s,line,cls,click,title,star){ return '<'+(click?'button':'div')+' class="itx-mr'+(cls?' '+cls:'')+'"'+(click?' onclick="'+click+'"':'')+' title="'+hesc(title||s['Clinician']||'')+'">'+vpmAv(s,26)+'<span><b>'+hesc(s['Clinician']||'')+(star?' <i class="itx-star">★</i>':'')+'</b><em>'+line+'</em></span></'+(click?'button':'div')+'>'; };
+      const mrow=function(s,line,cls,click,title,star){ return '<'+(click?'button':'div')+' class="itx-mr'+(cls?' '+cls:'')+'"'+(click?' onclick="'+click+'"':'')+' title="'+hesc(title||s['Clinician']||'')+'">'+vpmAv(s,26)+'<span><b>'+hesc(s['Clinician']||'')+itxCredTag(s)+(star?' <i class="itx-star">★</i>':'')+'</b><em>'+line+'</em></span></'+(click?'button':'div')+'>'; };
       if(['chart','ther','booked'].indexOf(k)>=0){ const s=itcStaff(p.hb.sid)||{}, pc=p.hb.match&&p.hb.match.pct; faces='<div class="itx-ml2">'+mrow(s,(k==='chart'?'Matched':k==='booked'?'Booked':'Assigned')+(pc?' · '+pc+'%':'')+(p.hb.override?' · override':''),'cur','','',p.prefSid===s._id)+'</div>'; }
       else if(ms.length) faces='<div class="itx-ml2">'+ms.slice(0,(ITX.mall&&ITX.mall[p.id])?ms.length:4).map(function(m){ const on=ITX.open===p.id+'|'+m.r.s._id, bad=!!m.sc.fail;
           const line=m.pref?(bad?'Requested</em><em class="no">✕ does not match':'Requested · '+m.sc.pct+'% match'):m.sc.pct+'% match';
@@ -7522,7 +7547,7 @@ function itxMatchTab(rows){
       const locTxt=p.fmt==='virtual'?'':(p.locs||[]).filter(function(l){ return !/virtual/i.test(l); }).join(', ');
       const chips='<div class="itx-cl"><b>'+hesc(itxClientIns(p).join(' + ')||(p.oop?'Private pay':'No insurance'))+'</b><span>'+(p.age!=null?p.age:'?')+' · '+hesc(itxKind(p))+'</span><span>'+itxFmt(p).replace(' only','')+(locTxt?' · '+hesc(locTxt):'')+'</span></div>';   // c149: condensed
       const open=ITX.open.indexOf(p.id+'|')===0;
-      h+='<tr'+(open||ITX.exp===p.id?' class="sel"':'')+'><td><button class="itx-pb" onclick="ITX.exp=(ITX.exp===\''+p.id+'\'?\'\':\''+p.id+'\');renderIntakeFinder()" aria-expanded="'+(ITX.exp===p.id)+'" title="See everything for '+code+'">'+itxSym(p,20)+'<span class="vpm-code">'+code+'</span><span class="vpm-sm">'+(ITX.exp===p.id?'▾':'▸')+'</span></button>'+((p.inNotes||[]).length?'<span class="itx-nb" title="Intake notes">✎ '+(p.inNotes||[]).length+'</span>':'')+'</td>'
+      h+='<tr'+(open||ITX.exp===p.id?' class="sel"':'')+'><td><button class="itx-pb" onclick="ITX.exp=(ITX.exp===\''+p.id+'\'?\'\':\''+p.id+'\');renderIntakeFinder()" aria-expanded="'+(ITX.exp===p.id)+'" title="See everything for '+code+'">'+itxSym(p,20)+'<span class="vpm-code">'+code+'</span><span class="vpm-sm">'+(ITX.exp===p.id?'▾':'▸')+'</span></button>'+itcDupTag(p)+((p.inNotes||[]).length?'<span class="itx-nb" title="Intake notes">✎ '+(p.inNotes||[]).length+'</span>':'')+'</td>'
         +'<td>'+((k==='ther'||k==='booked')?(function(){ const n=itxStep(p), over=S[p.id]==='over'; return '<div class="itx-wsr"><span class="itx-pill" style="background:'+(over?'#fdecec':c[1])+';color:'+(over?'#b91c1c':c[2])+'">'+(over?'Overdue answer':({sent:'Sent',contact:'Contacting',booking:'Booking',booked:'Booked'})[S[p.id]]||c[0])+'</span><div class="itx-st" title="Sent → Answered → 1st → 2nd → 3rd attempt → Booked">'+ITX_SN.map(function(nm,j){ return '<i title="'+nm+'" class="'+(j<n?'d':j===n?(over?'x':'c'):'')+'"></i>'; }).join('')+'</div></div>'; })():'<span class="itx-pill" style="background:'+c[1]+';color:'+c[2]+'">'+c[0]+'</span>')+'<div class="itx-note">'+hesc(itxNote(p,k,ms))+'</div></td>'
         +'<td><span class="itx-wd '+(d>=14?'hi':d>=7?'mid':'ok')+'">'+d+'d</span><div class="vpm-sm">'+vpmDt(p.req)+'</div></td>'
         +'<td>'+chips+'</td><td>'+hist+'</td><td>'+faces+'</td><td>'+itxMenu(p,k,ms)+'</td></tr>';
@@ -7580,16 +7605,7 @@ function itxWfsTab(rows){
     return h; }catch(e){ console.error('itxWfsTab',e); return '<div class="ifb-empty">Couldn’t build the workflow list.</div>'; } }
 const ITX_WST={sent:['Waiting on therapist','#fdf1e1','#9a5b0b'],over:['Overdue answer','#fdecec','#b91c1c'],accepted:['Taken — to contact','#e6f4f7','#0f6f78'],contacted:['Contacting client','#e6f4f7','#0f6f78'],confirmed:['Booking','#e3f5f6','#0b4f56'],booked:['Booked','#e3f5f6','#0b4f56'],returned:['Sent back','#fdecec','#b91c1c'],declined:['Declined','#fdecec','#b91c1c']};
 function itxWpill(x){ const k=x.k==='sent'&&vpmLeft(x.p)<=0?'over':x.k; const c=ITX_WST[k]||['','#eef0f3','#4b5563']; return '<span class="itx-pill" style="background:'+c[1]+';color:'+c[2]+'">'+c[0]+'</span>'; }
-function itxHistHtml(p){ try{ const h=p.hb||{}, ev=[];
-    ev.push([p.req,'Request received'+(p.manual?' (added by hand)':'')]);
-    itxPast(p).forEach(function(x){ ev.push([x.at,'With '+((itcStaff(x.sid)||{})['Clinician']||'a therapist')+' — '+(x.why||itxPastLabel(x.why))]); });
-    if(h.override) ev.push([h.override.at,'Intake override match — '+(h.override.why||'')]);
-    if(h.screenAt) ev.push([h.screenAt,'Sent to screening']); if(h.screenRefAt) ev.push([h.screenRefAt,'Referred to the screener']);
-    if(h.holdAt) ev.push([h.holdAt,h.holdWhy||h.unholdWhy||'Holding pattern']); if(h.unholdAt) ev.push([h.unholdAt,'Back to Needs assignment — '+((itcStaff(h.unholdSid)||{})['Clinician']||'a clinician')+' became a match']); if(h.referAt) ev.push([h.referAt,'Refer out']); if(h.referSentAt) ev.push([h.referSentAt,'Referral email sent']);
-    (h.reminders||[]).forEach(function(r){ ev.push([r.at,'Intake reminded the therapist']); });
-    if(h.archAt) ev.push([h.archAt,h.archUnresp?'Archived — unresponsive':'Archived']);
-    if(['matched','sent','accepted','contacted','confirmed','booked'].indexOf(h.stage)>=0&&h.sid) ev.push([h.sentAt||h.at,'Now: '+((itcStaff(h.sid)||{})['Clinician']||'')+' — '+String(vpmStatus(p).t||'')]);
-    const L=ev.filter(function(e){ return e[0]; }).sort(function(a,b){ return String(a[0]).localeCompare(String(b[0])); });
+function itxHistHtml(p){ try{ const L=itxHistEvents(p);   // c187: shared with the archive timeline
     return '<section class="itx-hist"><h5>History</h5>'+L.map(function(e){ return '<div><span>'+hesc(vpmDt(e[0]))+'</span>'+hesc(e[1])+'</div>'; }).join('')+'</section>'; }catch(e){ return ''; } }
 function itxInfo(p){ let ed=''; try{ if(vppCan('manage')) ed='<div class="itx-code"><label for="vpp-fix-'+hesc(p.id)+'">Valant code</label><input id="vpp-fix-'+hesc(p.id)+'" value="'+hesc(p.codeFix||p.code)+'" maxlength="20" onkeydown="if(event.key===\'Enter\')vppFixCode(\''+hesc(p.id)+'\')"><button class="vpm-btn" onclick="vppFixCode(\''+hesc(p.id)+'\')">Save code</button>'+(p.codeFix?'<span class="vpm-sm">Fixed from '+hesc(p.code)+'</span>':'')+(p.chk&&!p.chkOk?'<span class="itx-chk">⚠ Check this code: '+hesc(p.chk)+'</span>':'')+'</div>'; }catch(e){}
   return ed+itxInfo0(p)+itxHistHtml(p); }
@@ -7608,7 +7624,7 @@ function itxActs(x){ if(!vppCan('manage')) return ''; const p=x.p, fn=hesc(Strin
   else if(x.k==='returned'||x.k==='declined') a=b('Find a new therapist','rematch')+b('Hold','hold')+b(p.hb&&p.hb.unresp?'Archive — unresponsive':'Archive','archive');
   else if(['sent','accepted','contacted','confirmed'].indexOf(x.k)>=0) a='<button class="vpm-btn" onclick="vpmOpenDr(\''+p.id+'\',\'i\')">Notes</button><button class="vpm-btn" onclick="vpmUnmatch(\''+p.id+'\')">Take back</button>';
   return a?'<div class="itx-acts" style="padding-left:2px">'+a+'</div>':''; }
-function itxCss(){ return '<style>.itx-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 10px}.itx-bar input,.itx-bar select{font:inherit;font-size:13px;border:1px solid #cfd8e3;border-radius:8px;padding:7px 10px;background:#fff}.itx-bar input{width:190px}'
+function itxCss(){ return '<style>.itx-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 10px}.itx-cr{display:inline-block;font-size:10.5px;font-weight:800;letter-spacing:.02em;border-radius:6px;padding:1px 6px;vertical-align:1px;white-space:nowrap}.itx-cr.p1{background:#fdf1e1;color:#9a5b0b;border:1px solid #f2c48a}.itx-cr.p2{background:#e6f4f7;color:#0b4f56;border:1px solid #9fdbe1}.itx-q{display:inline-flex;align-items:center;gap:8px;background:#fff;border:2px solid #122B67;border-radius:10px;padding:0 6px 0 12px;min-width:300px;flex:0 1 360px;box-shadow:0 1px 4px rgba(18,43,103,.12)}.itx-q:focus-within{border-color:#18A9B6;box-shadow:0 0 0 3px rgba(24,169,182,.25)}.itx-q span{font-size:16px}.itx-q input{flex:1;border:0!important;outline:0;font:inherit;font-size:15px;font-weight:700;color:#122B67;padding:10px 0;background:transparent;text-transform:uppercase;letter-spacing:.04em;min-width:0}.itx-q input::placeholder{text-transform:none;letter-spacing:0;font-weight:500;color:#6b7280}.itx-q input::-webkit-search-cancel-button{display:none}.itx-qx{border:0;background:#eef2fa;color:#122B67;font-size:16px;font-weight:800;width:26px;height:26px;border-radius:50%;cursor:pointer;line-height:1}.itx-bar input,.itx-bar select{font:inherit;font-size:13px;border:1px solid #cfd8e3;border-radius:8px;padding:7px 10px;background:#fff}.itx-bar input{width:190px}'
   +'.itx-sp{flex:1}.itx-note{font-size:12px;color:#5b6472}.itx-card{background:#fff;border:1px solid #e3e8f0;border-radius:12px;overflow-x:auto}'
   +'.itx-t{width:100%;border-collapse:collapse;font-size:13.5px}.itx-t.fx{table-layout:fixed}.itx-t.fx th{white-space:normal;line-height:1.25}.itx-t.fx td{overflow-wrap:break-word}.itx-t.fx td,.itx-t.fx td *{white-space:normal!important}.itx-t.fx .vpm-code,.itx-t.fx .itx-wait,.itx-t.fx .itx-pill,.itx-t.fx .itx-chip,.itx-t.fx .itx-act,.itx-t.fx .itx-face em{white-space:nowrap!important}.itx-th .vpm-sm{display:block}.itx-pb .vpm-code{white-space:nowrap}.itx-t th{background:#f6f8fb;color:#122B67;font-size:11px;text-transform:uppercase;letter-spacing:.05em;text-align:left;padding:8px 10px;border-bottom:1px solid #e3e8f0;white-space:nowrap}'
   +'.itx-t th small{text-transform:none;letter-spacing:0;font-weight:600;color:#64748b;font-size:11.5px}.itx-t td{padding:7px 10px;border-bottom:1px solid #eef1f5;vertical-align:middle}.itx-t tr.sel>td{background:#f3fbfc}.itx-t tr.g0>td{border-top:2px solid #e3e8f0}'
@@ -7647,8 +7663,8 @@ function itxCss(){ return '<style>.itx-bar{display:flex;gap:8px;align-items:cent
   +'.itx-mf{font:inherit;font-size:13px;font-weight:700;color:#122B67;background:#fff;border:1px solid #cfd8e3;border-radius:8px;padding:7px 12px;cursor:pointer}.itx-mf.on{border-color:#122B67;background:#eef2f8}.itx-mf b{display:inline-block;background:#18A9B6;color:#fff;border-radius:999px;padding:0 7px;margin-left:4px;font-size:11.5px}'
   +'.itx-fp2{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px 12px;background:#fff;border:1px solid #e3e8f0;border-radius:10px;padding:10px 12px;margin:-2px 0 10px}.itx-fl{display:flex;flex-direction:column;gap:3px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:#64748b}.itx-fl select{font:inherit;font-size:13px;font-weight:600;text-transform:none;letter-spacing:0;color:#1d2433;border:1px solid #cfd8e3;border-radius:7px;padding:6px 8px;background:#fff}.itx-fl select.on{border-color:#18A9B6;background:#f3fbfc}'
   +'.itx-fcs{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:-2px 0 10px}.itx-fc{font:inherit;font-size:12.5px;color:#122B67;background:#e8edf7;border:0;border-radius:999px;padding:4px 10px;cursor:pointer}.itx-fc:hover{background:#dbe3f2}.itx-fclr{font:inherit;font-size:12.5px;color:#475569;background:none;border:0;text-decoration:underline;cursor:pointer}'
-  +'.itx-up{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#fff;border:1px solid #cfe9ed;border-left:5px solid #18A9B6;border-radius:12px;padding:12px 16px;margin:0 0 14px}.itx-up-t{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1 1 420px}.itx-up-t b{color:#122B67;font-size:15px}.itx-up-b{padding:9px 18px!important;font-size:14px!important;cursor:pointer}'
-  +'.itx-tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:0 0 14px}.itx-tab{font:inherit;text-align:left;background:#fff;border:1px solid #dfe4ec;border-top:4px solid var(--tc);border-radius:10px;padding:8px 12px;cursor:pointer;display:flex;flex-direction:column;gap:1px;color:#1d2433}.itx-tab b{font-size:20px;font-weight:800;color:var(--tc);line-height:1.1}.itx-tab span{font-size:12.5px;font-weight:700;line-height:1.25}.itx-tab:hover{background:#f8fafc}.itx-tab.on{background:#122B67;border-color:#122B67;border-top-color:var(--tc);color:#fff;box-shadow:0 2px 6px rgba(18,43,103,.25)}.itx-tab.on b{color:#fff}.itx-tab.z{opacity:.6}@media(max-width:1100px){.itx-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}}'
+  +'.itx-up{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#fff;border:1px solid #cfe9ed;border-left:4px solid #18A9B6;border-radius:10px;padding:7px 12px;margin:0 0 12px}.itx-upd{flex-basis:100%;font-size:12.5px}.itx-upd>summary{cursor:pointer;color:#0f6f78;font-weight:700;display:inline}.itx-upd[open]>summary{margin-bottom:4px}.itx-upd .itx-clr{margin-top:6px}.itx-wfl{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.07em;color:#122B67;margin:4px 0 6px}.itx-wfl span{text-transform:none;letter-spacing:0;font-weight:600;color:#6b7280}.itx-stats{margin:0 0 12px}.itx-stats>summary{cursor:pointer;display:inline-block;font-size:13px;font-weight:800;color:#122B67;background:#eef2fa;border:1px solid #d5ddef;border-radius:999px;padding:5px 14px;list-style:none}.itx-stats>summary::-webkit-details-marker{display:none}.itx-stats[open]>summary{margin-bottom:10px}.itx-up-t{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;min-width:0;flex:1 1 420px}.itx-up-t b{color:#122B67;font-size:15px}.itx-up-b{padding:6px 14px!important;font-size:13px!important;cursor:pointer}'
+  +'.itx-tabs{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:0 0 10px}.itx-tab{font:inherit;text-align:left;background:#fff;border:1px solid #dfe4ec;border-left:4px solid var(--tc);border-radius:9px;padding:7px 10px;cursor:pointer;display:flex;flex-direction:column;align-items:flex-start;gap:3px;color:#1d2433}.itx-tab b{flex:0 0 auto;font-size:14px;font-weight:800;color:#fff;background:var(--tc);border-radius:999px;min-width:26px;text-align:center;padding:2px 7px;line-height:1.3}.itx-tab span{font-size:12.5px;font-weight:700;line-height:1.2}.itx-upb{cursor:pointer;display:inline-flex;align-items:center;gap:6px}.itx-upl{font-size:11.5px;font-weight:600;color:#5b6577}.itx-bar>.itx-q{flex:1 1 220px;min-width:200px;max-width:330px}.itx-bar>.itx-clr{margin:0;padding:6px 10px;font-size:12px}.itx-bar>.itx-crit,.itx-bar>.itx-upb{white-space:nowrap}.itx-stats>summary{padding:4px 12px!important;font-size:12.5px!important}.itx-tab:hover{background:#f8fafc}.itx-tab.on{background:#122B67;border-color:#122B67;border-top-color:var(--tc);color:#fff;box-shadow:0 2px 6px rgba(18,43,103,.25)}.itx-tab.on b{color:#122B67;background:#fff}.itx-tab.z{opacity:.6}@media(max-width:1100px){.itx-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}}'
   +'.itx-act{font:inherit;font-size:13px;white-space:nowrap;font-weight:700;color:#122B67;background:#fff url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2712%27 height=%278%27%3E%3Cpath d=%27M1 1l5 5 5-5%27 stroke=%27%23122B67%27 stroke-width=%272%27 fill=%27none%27/%3E%3C/svg%3E") no-repeat right 10px center;border:2px solid #122B67;border-radius:9px;padding:7px 30px 7px 11px;width:100%;cursor:pointer;-webkit-appearance:none;appearance:none;text-align:left}.itx-act:hover{background-color:#f3f6fb}.itx-act:focus{outline:3px solid #5EBAC8;outline-offset:1px}'
   +'.itx-oldtabs{display:flex;gap:0;border-bottom:2px solid #e3e8f0;margin:0 0 12px;flex-wrap:wrap}.itx-oldtab{font:inherit;font-size:13.5px;font-weight:700;color:#475569;background:none;border:0;border-bottom:3px solid transparent;margin-bottom:-2px;padding:9px 14px;cursor:pointer;display:inline-flex;align-items:center;gap:7px}.itx-oldtab i{width:9px;height:9px;border-radius:50%;display:inline-block}.itx-oldtab b{font-size:11.5px;background:#eef1f6;color:#475569;border-radius:999px;padding:0 7px;min-width:20px;text-align:center}.itx-oldtab.on{color:#122B67;border-bottom-color:#122B67}.itx-oldtab.on b{background:#122B67;color:#fff}.itx-oldtab.z{opacity:.55}.itx-oldtab:hover{color:#122B67}'
   +'.itx-note{font-size:11.5px;color:#64748b;margin-top:3px;line-height:1.3}.itx-wd{font-weight:800}.itx-wd.hi{color:#b91c1c}.itx-wd.mid{color:#9a5b0b}.itx-wd.ok{color:#0f6f78}.itx-chip{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:top;font-size:12px;background:#f3f5f8;border-radius:6px;padding:2px 7px;margin:2px 4px 2px 0;line-height:1.35}.itx-chip.i{background:#eef1f8;color:#122B67;font-weight:700}'
@@ -7823,7 +7839,7 @@ function ipsList(){
       .sort(function(a,b){ return (ipsStatus(a)[0]==='todo'?0:1)-(ipsStatus(b)[0]==='todo'?0:1)||String(b.req).localeCompare(String(a.req)); });
     let h='<div class="ips"><div class="ips-f"><select onchange="IPS.st=this.value;renderIntakeFinder()" aria-label="Status">'+S.map(function(o){ return '<option value="'+o[0]+'"'+(IPS.st===o[0]?' selected':'')+'>'+o[1]+'</option>'; }).join('')+'</select>'
       +'<select onchange="IPS.sid=this.value;renderIntakeFinder()" aria-label="Therapist"><option value="">All therapists</option>'+Object.keys(sids).map(function(id){ return [id,vppStaffName(id)]; }).sort(function(a,b){ return String(a[1]).localeCompare(String(b[1])); }).map(function(o){ return '<option value="'+o[0]+'"'+(IPS.sid===o[0]?' selected':'')+'>'+hesc(o[1])+'</option>'; }).join('')+'</select>'
-      +'<input placeholder="Search Valant ID" value="'+hesc(IPS.q)+'" oninput="IPS.q=this.value;clearTimeout(window._ipsT);window._ipsT=setTimeout(function(){renderIntakeFinder();setTimeout(function(){var e=document.getElementById(\'ips-q\');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length);}},30);},250)" id="ips-q" aria-label="Search Valant ID">'
+      +'<input placeholder="Search Valant ID" value="'+hesc(IPS.q)+'" oninput="itxQInput(this,\'IPS\')" id="ips-q" aria-label="Search Valant ID">'
       +((IPS.st||IPS.sid||IPS.q)?'<button class="vpm-more" onclick="IPS={st:\'\',sid:\'\',q:\'\'};renderIntakeFinder()">Clear</button>':'')+'<span class="vpm-sm" style="margin-left:auto">'+L.length+' clients</span></div>'
       +'<table class="itc-t"><thead><tr><th>Valant ID</th><th>Submitted</th><th>Status</th><th>Therapist</th><th>Notes</th></tr></thead><tbody>';
     if(!L.length) h+='<tr><td colspan="5" class="vpm-sm" style="text-align:center;padding:18px">No clients match these filters.</td></tr>';
@@ -7917,9 +7933,54 @@ function itcCard(d){
     if(m.took!=null&&m.took<85) h+='<div class="mc-tip">💡 You took '+m.took+'% of the clients Intake sent you. Intake matches clients to your profile, so if you’re passing on some, your profile may not show who you’d like to see right now — <a href="#" onclick="showPage(\'intake-profile\',document.getElementById(\'nav-intake-profile\'));return false">update your profile</a> so your matches fit better and you get new clients faster.</div>';
     else if(m.took!=null) h+='<div class="mc-tip good">Nice work — you take almost every client Intake sends and answer quickly, so you’re near the front of the line when a new client fits more than one therapist.</div>';
     return h+'</div>'; }catch(e){ console.error('itcCard',e); return ''; } }
-function itcDupOf(p){ try{ const c=p.codeFix||p.code; if(!c||(p.hb&&p.hb.stage==='closed')) return null;
-    return (VPP.rows||[]).find(function(q){ return q!==p&&q.id!==p.id&&(q.codeFix||q.code)===c&&q.hb&&q.hb.archUnresp; })||null; }catch(e){ return null; } }
-function itcDupTag(p){ const q=itcDupOf(p); return q?'<span class="itc-tag dup" title="This Valant ID was archived as unresponsive">⚠ Archived as unresponsive '+hesc(new Date(q.hb.archAt||q.hb.at).toLocaleDateString([], {month:'short',day:'numeric'}))+'</span> ':''; }
+function itcDupOf(p){ try{ return itxDupsOf(p)[0]||null; }catch(e){ return null; } }   // c187: any other prospect with this Valant code, archive included
+// ══ c187: Kicked back from Therapist · archive timeline · duplicate Valant codes ══
+// Possible duplicates: any OTHER prospect (any stage, archive included) with the same Valant code.
+function itxDupsOf(p){ try{ const c=String(p&&(p.codeFix||p.code)||'').trim().toUpperCase(); if(!c) return [];
+    return (VPP.rows||[]).filter(function(q){ return q&&q!==p&&q.id!==p.id&&String(q.codeFix||q.code||'').trim().toUpperCase()===c; }); }catch(e){ return []; } }
+function itxDupLabel(q){ try{ const k=itxPst(q); return (ITX_PST[k]||[k])[0]; }catch(e){ return ''; } }
+function itxDupText(p){ const D=itxDupsOf(p); if(!D.length) return ''; return 'Possible duplicate — same Valant code as '+D.length+' other prospect'+(D.length===1?'':'s')+' ('+D.map(function(q){ return itxDupLabel(q)+(q.req?', requested '+usDate(String(q.req).slice(0,10)):''); }).join('; ')+')'; }
+// Every event in this client's journey, oldest first: [iso, text]
+function itxHistEvents(p){ const h=p.hb||{}, ev=[], nm=function(id){ return ((itcStaff(id)||{})['Clinician']||'a therapist'); };
+  ev.push([p.req,'Request received'+(p.manual?' (added by hand)':'')]);
+  try{ itxPast(p).forEach(function(x){ ev.push([x.at,'With '+nm(x.sid)+' — '+(x.why||itxPastLabel(x.why))]); }); }catch(e){}
+  if(h.override) ev.push([h.override.at,'Intake override match — '+(h.override.why||'')]);
+  if(h.chartedAt) ev.push([h.chartedAt,'Put on the chart in Valant'+(h.sid?' for '+nm(h.sid):'')]);
+  if(h.sentAt) ev.push([h.sentAt,'Sent to '+(h.sid?nm(h.sid):'the therapist')]);
+  if(h.screenAt) ev.push([h.screenAt,'Sent to screening']); if(h.screenRefAt) ev.push([h.screenRefAt,'Referred to the screener']);
+  if(h.holdAt) ev.push([h.holdAt,h.holdWhy||h.unholdWhy||'Holding pattern']); if(h.unholdAt) ev.push([h.unholdAt,'Back to Needs assignment — '+nm(h.unholdSid)+' became a match']);
+  if(h.referAt) ev.push([h.referAt,'Refer out']); if(h.referSentAt) ev.push([h.referSentAt,'Referral email sent']);
+  (h.reminders||[]).forEach(function(r){ ev.push([r.at,'Intake reminded the therapist']); });
+  if(h.archAt) ev.push([h.archAt,h.archUnresp?'Archived — unresponsive':'Archived'+(h.archWhy?' — '+h.archWhy:'')]);
+  if(['matched','sent','accepted','contacted','confirmed','booked'].indexOf(h.stage)>=0&&h.sid) ev.push([h.sentAt||h.at,'Now: '+nm(h.sid)+' — '+String(vpmStatus(p).t||'')]);
+  return ev.filter(function(e){ return e[0]; }).sort(function(a,b){ return String(a[0]).localeCompare(String(b[0])); }); }
+// Plain-text outline for Valant → chart → Outreach: every status change, therapist contact attempt and note, oldest first.
+function itxTimelineText(p){ const h=p.hb||{}, L=[], dt=function(x){ try{ const d=new Date(x); return isNaN(d)?String(x||''):(d.getMonth()+1)+'/'+d.getDate()+'/'+d.getFullYear()+' '+d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}); }catch(e){ return ''; } };
+  itxHistEvents(p).forEach(function(e){ L.push([e[0],e[1]]); });
+  (h.notes||[]).forEach(function(n){ if(!n||!n.t) return; L.push([n.at,(n.log?'Therapist workflow':(n.by==='t'?'Note from therapist':'Note from Intake'))+(n.name?' ('+n.name+')':'')+': '+n.t]); });
+  (p.inNotes||[]).forEach(function(n){ if(n&&n.t) L.push([n.at,'Intake note'+(n.by?' ('+n.by+')':'')+': '+n.t]); });
+  L.sort(function(a,b){ return String(a[0]).localeCompare(String(b[0])); });
+  const seen={}, out=L.filter(function(x){ const k=x[0]+'|'+x[1]; if(seen[k]) return false; seen[k]=1; return true; });
+  return 'Homebase intake timeline — Valant code '+(p.codeFix||p.code)+'\n'+'Outcome: '+(h.stage==='closed'?(h.archUnresp?'Archived — unresponsive':'Archived'+(h.archWhy?' — '+h.archWhy:'')):String(vpmStatus(p).t||h.stage||''))+'\n\n'
+    +out.map(function(x){ return '• '+dt(x[0])+' — '+x[1]; }).join('\n'); }
+function itxTimelineOpen(id){ try{ const p=(VPP.rows||[]).find(function(x){ return x.id===id; }); if(!p) return;
+    const t=itxTimelineText(p);
+    hbmModal('📋 Outreach timeline — '+hesc(p.codeFix||p.code),
+      '<div style="font-size:13px;color:#4b5563;margin-bottom:8px">Copy this into the <b>Outreach</b> section of the client’s chart in Valant. It lists every status, contact attempt and note from Homebase, oldest first.</div>'
+      +'<textarea id="itx-tl" readonly rows="16" style="width:100%;box-sizing:border-box;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;padding:10px;border:1px solid #d1d5db;border-radius:8px;background:#f8fafc">'+hesc(t)+'</textarea>',
+      'itxTimelineCopy()','📋 Copy to clipboard'); }catch(e){ console.error('itxTimelineOpen',e); } }
+async function itxTimelineCopy(){ const el=document.getElementById('itx-tl'); if(!el) return;
+  try{ await navigator.clipboard.writeText(el.value); showToast('📋 Copied — paste it into Outreach in Valant'); }catch(e){ try{ el.select(); document.execCommand('copy'); showToast('📋 Copied'); }catch(x){ showToast('Select the text and copy it'); } } }
+// Kicked back → Archive: archive, show the timeline to copy into Valant; the client then sits in Holding pattern / Archive → Archived / unresponsive.
+async function itxArchiveKick(id){
+  try{ if(!vppCan('manage')) return; const p=(VPP.rows||[]).find(function(x){ return x.id===id; }); if(!p) return; const h=p.hb||{};
+    if(!confirm('Archive '+(p.codeFix||p.code)+'? You’ll get the timeline to copy into Valant next.')) return;
+    const ok=await itxPatch(p,{stage:'closed',archAt:new Date().toISOString(),archWhy:h.unresp?'Unresponsive':String(h.retWhy||'Kicked back by therapist').slice(0,120),archUnresp:!!h.unresp,declAck:new Date().toISOString()});
+    if(!ok) return; showToast('✓ Archived'); await renderIntakeFinder(); itxTimelineOpen(id);
+  }catch(e){ console.error('itxArchiveKick',e); } }
+// Psych I / Psych II on matching (insurance: Psych I bills incident to)
+function itxCredTag(s){ try{ const c=itxCredOf(s); if(c==='p1') return ' <span class="itx-cr p1" title="Psychotherapist I — bills incident to for most insurance">Psych I</span>'; if(c==='p2') return ' <span class="itx-cr p2" title="Psychotherapist II — independently licensed">Psych II</span>'; return ''; }catch(e){ return ''; } }
+function itcDupTag(p){ const t=itxDupText(p); return t?'<span class="itc-tag dup" title="'+hesc(t)+'">⚠ Possible duplicate</span> ':''; }
 // Therapist Workflow Status
 function itcWfsTab(rows){
   try{ if(!VPP.loaded) return '<div class="ifb-empty">Loading…</div>';
@@ -7979,7 +8040,7 @@ async function itcDo(id,what){
       hb.stage='new'; hb.sid=''; hb.declAck=now; delete hb.holdWhy; msg='Back in matching'; }
     else if(what==='hold'){ hb.stage='hold'; hb.holdWhy=String(ITC.hreason||ITC_HOLDR[0]).slice(0,80); hb.holdAt=now; hb.declAck=now; ITC.hold=''; msg='On the holding list'; }
     else if(what==='archive'){ hb.stage='closed'; hb.archAt=now; hb.archWhy=h0.unresp?'Unresponsive':String(h0.retWhy||'Declined by therapist').slice(0,120); hb.archUnresp=!!h0.unresp; hb.declAck=now; msg=h0.unresp?'Archived — a new submission with this Valant ID will be flagged':'Archived'; }
-    if(!(await vpmPatchHb(p,hb))) return; showToast('✓ '+msg); renderIntakeFinder(); }catch(e){ console.error('itcDo',e); } }
+    if(!(await vpmPatchHb(p,hb))) return; showToast('✓ '+msg); await renderIntakeFinder(); if(what==='archive') itxTimelineOpen(p.id); }catch(e){ console.error('itcDo',e); } }
 function itcTodoHtml(){
   try{ const T=itcTodoLists(); if(!T.n) return '<div class="vpm-sec" style="margin-top:0">Needs Intake <span>· nothing to do</span></div>';
     const who=function(p){ const sid=(p.hb&&p.hb.sid)||((p.hb&&p.hb.declined||[]).slice(-1)[0]||{}).sid; return sid?hesc(vppStaffName(sid)):''; };
@@ -8000,6 +8061,23 @@ function itcCalSites(tk){
     return '<div class="ifb-chips" style="margin-bottom:10px"><span class="ifb-lab">Location</span><button class="ifb-chip'+(IF_CALSITE?'':' on')+'" onclick="IF_CALSITE=\'\';IF_CALSEL=\'\';renderIntakeFinder()">All</button>'
       +S.map(function(s){ return '<button class="ifb-chip'+(IF_CALSITE===s?' on':'')+'" onclick="IF_CALSITE=\''+hesc(s)+'\';IF_CALSEL=\'\';renderIntakeFinder()">'+hesc(ifSiteName(s))+'</button>'; }).join('')+'</div>'; }catch(e){ return ''; } }
 
+// c186: Valant code search — first in the bar, larger, and it keeps every keystroke. The list re-renders after a
+// short pause; the live input box is carried over into the new page (focus, caret and anything typed meanwhile kept).
+function itxSearchHtml(){ return '<label class="itx-q"><span aria-hidden="true">🔎</span><input id="itx-q" type="search" autocomplete="off" spellcheck="false" aria-label="Search Valant code" placeholder="Search Valant code" value="'+hesc(ITX.q)+'" oninput="itxQInput(this,\'ITX\')" onkeydown="if(event.key===\'Enter\'){ event.preventDefault(); itxQGo(\'itx-q\',\'ITX\'); }">'
+  +(ITX.q?'<button type="button" class="itx-qx" aria-label="Clear search" onclick="ITX.q=\'\';var e=document.getElementById(\'itx-q\');if(e)e.value=\'\';itxQGo(\'itx-q\',\'ITX\')">×</button>':'')+'</label>'; }
+function ifQObj(k){ return k==='ITF'?ITF:k==='IPS'?IPS:ITX; }
+function itxQInput(el,k){ k=k||'ITX'; ifQObj(k).q=el.value; clearTimeout(window._itxQ); window._itxQ=setTimeout(function(){ itxQGo(el.id,k); },350); }
+var ITX_QBUSY=false;
+// re-render, then put the SAME input element back (render is async, so restoring focus right after calling it used to
+// land on an input that was about to be replaced — only the first letter stuck)
+async function itxQGo(id,k){
+  id=id||'itx-q'; k=k||'ITX'; clearTimeout(window._itxQ); if(ITX_QBUSY){ window._itxQ=setTimeout(function(){ itxQGo(id,k); },150); return; } ITX_QBUSY=true;
+  const old=document.getElementById(id), had=old&&document.activeElement===old, q0=ifQObj(k).q, pos=old?old.selectionStart:null;
+  try{ await renderIntakeFinder(); }catch(e){ console.error(e); }
+  try{ const nw=document.getElementById(id); if(old&&nw&&nw!==old) nw.replaceWith(old);
+    const x=old&&old.parentNode?old.parentNode.querySelector('.itx-qx'):null; if(old&&!old.value&&x) x.remove();
+    if(had&&old){ old.focus(); try{ if(pos!=null) old.setSelectionRange(old.value.length,old.value.length); }catch(e){} } }catch(e){}
+  ITX_QBUSY=false; if(old&&old.value!==q0){ ifQObj(k).q=old.value; window._itxQ=setTimeout(function(){ itxQGo(id,k); },200); } }
 async function renderIntakeFinder(){
   // Client Intake (Nov 16): side tabs — Match a client · Openings by team · Openings calendar · Profiles to update.
   // One toolbar (team filter + attainment key) applies to every tab. Every clinician's name carries their capacity attainment (ifAtt).
@@ -8058,15 +8136,15 @@ async function renderIntakeFinder(){
       risk:['Screening','Prospects who answered yes on the safety screen, or that Intake sent to screening. Review their Valant submission, then refer to the screener or clear them for placement.'],
       manual:['Manual match','Pick a client to fill in their request, then tick what to filter by. The openings calendar and the clinicians who fit update as you go.'],
       ps:['Prospect Status','Clients that need a decision from Intake, then every prospect and where they are.'],
-      match:vppOk&&IF_MODE==='traffic'?['Intake Matching','Every prospect on Intake’s plate. Click a column to sort; click a clinician’s face to see why they match (best first, '+VPM_FLOOR+'%+ only).']:vppOk&&!VPM.manual?['Intake Matching','Pick a clinician who’s taking new clients to see the waiting prospects that fit them, best match first. Only matches of '+VPM_FLOOR+'% or more are suggested.']:['Match a client','Fill in what you know about the client. Clinicians who fit are ranked below, best fit first.'],
+      match:vppOk&&IF_MODE==='traffic'?['Intake Matching','Every prospect, step by step. Click a clinician’s face to see why they match ('+VPM_FLOOR+'%+).']:vppOk&&!VPM.manual?['Intake Matching','Pick a clinician who’s taking new clients to see the waiting prospects that fit them, best match first. Only matches of '+VPM_FLOOR+'% or more are suggested.']:['Match a client','Fill in what you know about the client. Clinicians who fit are ranked below, best fit first.'],
       teams:['Openings by team','Clinical hours each clinician needs to get back on track vs. the new-client hours they’re requesting (1 new client ≈ 1 hr/week). Red rows first.'],
       vpp:['Valant Prospect Pool','People waiting to start, from Valant’s prospect list — by expected Valant ID only, never names.'],
       queue:['Match queue','Every clinician’s matched prospects in one place: what still needs to be verified and sent, who hasn’t answered, and what’s been accepted.'],
-      mine:['Therapist Workflow','Your new clients from Intake, left to right: take or decline, contact them (up to 3 times), wait to hear back, book. After a final contact with no reply, a client is held for '+VPM_HOLD_H+' hours, then goes back to Intake as unresponsive. Each client has a symbol so you can recognise them without names.'],
+      mine:['Therapist Workflow','Your new clients from Intake, left to right: take or decline, contact them (up to 3 times), wait to hear back, book. After a final contact with no reply, a client is held for '+VPM_HOLD_H+' hours, then goes back to Intake as unresponsive. Clients you decline or mark unresponsive land on Intake’s “Kicked back from Therapist” list, where Intake reassigns or archives them — your contact attempts and notes go into the client’s Valant chart. Each client has a symbol so you can recognise them without names.'],
       cal:['Openings calendar','How many clinicians taking new clients are open each hour. Click an hour to see who.'],
       stale:['Profile status','Everyone’s New Client Request and clinical profile — click a name to open it'+(full?'':' on your team')+'. Requests older than '+IP_STALE_DAYS+' days or never set up need updating — their openings may be out of date.']}[IF_TAB]||['',''];
     let main='';
-    const phi=['vpp','queue','mine','match','wfs','ps'].indexOf(IF_TAB)>=0&&(IF_TAB!=='match'||vppOk)?'<div class="vphi-strip" role="note">🔒 <b>No personal health information in Homebase yet.</b> Clients are identified only by Valant ID'+(IF_TAB==='mine'?' and their symbol':'')+'. Keep names, contact details and clinical details in Valant — never in notes here.</div>':'';
+    const phi=['vpp','queue','mine','match','wfs','ps'].indexOf(IF_TAB)>=0&&(IF_TAB!=='match'||vppOk)?'<div class="vphi-strip" role="note">🔒 <b>No personal health information in Homebase yet.</b> Valant ID only'+(IF_TAB==='mine'?' (and their symbol)':'')+'. Names, contact and clinical details stay in Valant.</div>':'';
     if(IF_MODE==='traffic'&&IF_TAB==="wfs") main=itxWfsTab(IF_DATA);
     else if(IF_MODE==='traffic'&&IF_TAB==="match"&&vppOk) main=itxMatchTab(IF_DATA);
     else if(IF_TAB==="upload"){ ITC.ps='pool'; main=itcPsTab(); }
@@ -11670,40 +11748,87 @@ async function pfLoadToSign(sid){
     const n=L.filter(function(x){ return x.st.k!=='signed'; }).length;
     let h=(can?'<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px"><div style="font-size:12.5px;color:#475569">'+(n?'<b>'+n+'</b> still to sign.':'Nothing waiting.')+' Documents for everyone (or their team or role) show here automatically.</div>'
         +'<button class="btn btn-primary" style="font-size:12.5px" onclick="pfAskSignOpen(\''+hesc(sid)+'\')">＋ Ask them to sign a document</button></div>':'');
-    if(!L.length){ el.className=''; el.innerHTML=h+'<div class="muted" style="font-size:12.5px">No documents assigned to sign.</div>'; return; }
-    h+='<div style="overflow-x:auto"><table class="rc-t" style="width:100%;font-size:12.5px"><thead><tr><th class="l">Document</th><th class="l">Where it lives</th><th class="l">Why they’re asked</th><th class="l">Status</th><th></th></tr></thead><tbody>'
-      +L.map(function(x){ const p=x.p, why=x.ex?'Asked individually'+(x.ex.by?' by '+hesc(x.ex.by):'')+(x.ex.at?' · '+usDate(String(x.ex.at).slice(0,10)):'')+(x.ex.note?'<div class="muted" style="font-size:11px">'+hesc(x.ex.note)+'</div>':'')+(x.aud?'<div class="muted" style="font-size:11px">also in the document’s audience</div>':''):'Audience: '+hesc(polAudText(p.aud));
-        return '<tr><td class="l"><b>'+hesc(p.title||'Document')+'</b><div class="muted" style="font-size:11px">version '+((polCur(p)||{}).v||1)+'</div></td><td class="l">'+hesc(polManualLabel(p))+'<div class="muted" style="font-size:11px">'+hesc(polCatLabel(p.cat||'other'))+'</div></td>'
-          +'<td class="l">'+why+'</td><td class="l">'+pill(x.st)+'</td>'
-          +'<td>'+(can&&x.ex&&x.st.k!=='signed'?'<button class="hcal-link del" onclick="pfAskSignRemove(\''+hesc(sid)+'\',\''+hesc(p.id)+'\')">Remove</button>':'')+'</td></tr>'; }).join('')+'</tbody></table></div>';
+    if(!L.length){ el.className=''; el.innerHTML=h+'<div class="muted" style="font-size:12.5px">No documents assigned to sign.</div>'+pfRecalledHtml(s,can); return; }
+    h+='<div style="overflow-x:auto"><table class="rc-t" style="width:100%;font-size:12.5px"><thead><tr><th class="l">Document</th><th class="l">Why they’re asked</th><th class="l">Status</th></tr></thead><tbody>'
+      +L.map(function(x){ const p=x.p, why=x.ex?((x.ex.sent||1)>1?'Sent again ('+pfNth(x.ex.sent)+' time)':'Asked individually')+(x.ex.by?' by '+hesc(x.ex.by):'')+(x.ex.at?' · '+usDate(String(x.ex.at).slice(0,10)):'')+(x.ex.note?'<div class="muted" style="font-size:11px">'+hesc(x.ex.note)+'</div>':'')+(x.aud?'<div class="muted" style="font-size:11px">also in the document’s audience</div>':''):'Audience: '+hesc(polAudText(p.aud));
+        return '<tr><td class="l" style="white-space:normal"><b>'+hesc(p.title||'Document')+'</b><div class="muted" style="font-size:11px">'+hesc(polManualLabel(p))+' · '+hesc(polCatLabel(p.cat||'other'))+' · v'+((polCur(p)||{}).v||1)+'</div></td>'
+          +'<td class="l" style="white-space:normal">'+why+'</td><td class="l" style="white-space:normal">'+pill(x.st)
+          +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:'+(can&&x.st.k!=='signed'?'6px':'0')+'">'+(can&&x.st.k!=='signed'?'<button class="pf-sact" onclick="pfAskSignOpen(\''+hesc(sid)+'\',\''+hesc(p.id)+'\',\'change\')" title="Change the document, sign-by date or note and send it again">✏ Change &amp; resend</button> <button class="pf-sact rc" onclick="pfAskSignRecall(\''+hesc(sid)+'\',\''+hesc(p.id)+'\')" title="Take it back — it leaves their To sign list">↩ Recall</button>'
+            :'')+'</div></td></tr>'; }).join('')+'</tbody></table></div>';
+    h+=pfRecalledHtml(s,can);
     el.className=''; el.innerHTML=h;
   }catch(e){ console.error('pfLoadToSign',e); el.textContent='Couldn’t load documents to sign.'; }
 }
-async function pfAskSignOpen(sid){
+async function pfAskSignOpen(sid,fromPid,mode){
   if(!polSA()){ showToast('🔒 Needs Handbook & Manuals: Manage'); return; }
   try{ await polLoad(); }catch(e){}
   const s=(STAFF||[]).find(function(x){ return x._id===sid; }); if(!s) return;
-  const avail=(POL.list||[]).filter(function(p){ return polLive(p)&&p.sign!==false&&!polAssigned(p,s); });
+  const from=fromPid?(POL.list||[]).find(function(x){ return x.id===fromPid; }):null;
+  const avail=(POL.list||[]).filter(function(p){ return polLive(p)&&p.sign!==false&&(!polAssigned(p,s)||(from&&p.id===from.id)); });
+  if(from&&!polLive(from)){ showToast('⚠ “'+(from.title||'That document')+'” was retired — pick another document'); }
   if(!avail.length){ showToast('Every document that needs a signature is already assigned to them'); return; }
   const groups={}; avail.forEach(function(p){ const g=polManualLabel(p); (groups[g]=groups[g]||[]).push(p); });
   const opts=Object.keys(groups).sort().map(function(g){ return '<optgroup label="'+hesc(g)+'">'+groups[g].sort(function(a,b){ return String(a.title).localeCompare(String(b.title)); })
     .map(function(p){ return '<option value="'+hesc(p.id)+'">'+hesc(p.title)+' · '+hesc(polCatLabel(p.cat||'other'))+' · v'+((polCur(p)||{}).v||1)+'</option>'; }).join('')+'</optgroup>'; }).join('');
-  hbmModal('✍ Ask '+hesc(s['Clinician']||'')+' to sign a document',
-    '<div style="font-size:12.5px;color:#4b5563;margin-bottom:10px">Pick from the documents already in Documents &amp; sign-offs. Only they are added — the document’s other readers don’t change. It shows on their My Homebase and in Handbook &amp; Manuals under “To sign”.</div>'
-    +'<div style="display:grid;gap:12px">'+hbmL('Document *','<select id="ask-pid" style="'+HBM_F+'"><option value="">Choose a document…</option>'+opts+'</select>',true)
-    +hbmL('Sign by','<input id="ask-due" type="date" value="'+rcAddDays(capISO(new Date()),14)+'">',true)
-    +hbmL('Note to them (optional)','<input id="ask-note" maxlength="200" style="'+HBM_F+'" placeholder="e.g. Required for your new role">',true)+'</div>',
-    'pfAskSignSave(\''+hesc(sid)+'\')','Ask them to sign');
+  const ex=from?polExtraOf(from,sid):null, rc=from&&!ex?((from.recalled||{})[sid]||[]).slice(-1)[0]:null, today=capISO(new Date());
+  const cd=from?polDue(from,polCur(from),s):'', due0=ex&&ex.due&&ex.due>=today?ex.due:cd&&cd>=today?cd:rcAddDays(today,14), note0=(ex&&ex.note)||(rc&&rc.note)||'';
+  const isChg=mode==='change'&&from&&polAssigned(from,s), nm=hesc(s['Clinician']||'');
+  hbmModal(isChg?'✏ Change &amp; resend to '+nm:from?'↻ Resend to '+nm:'✍ Ask '+nm+' to sign a document',
+    (isChg?'<div style="font-size:12.5px;color:#4b5563;margin-bottom:10px">Change the document, the sign-by date or the note, then send it again. It goes back to the top of their “To sign” list. <b>Picking a different document recalls this one.</b></div>'
+      :from?'<div style="font-size:12.5px;color:#4b5563;margin-bottom:10px">This was recalled'+(rc&&rc.at?' on '+usDate(String(rc.at).slice(0,10)):'')+'. Check the details and send it again.</div>'
+      :'<div style="font-size:12.5px;color:#4b5563;margin-bottom:10px">Pick from the documents already in Documents &amp; sign-offs. Only they are added — the document’s other readers don’t change. It shows on their My Homebase and in Handbook &amp; Manuals under “To sign”.</div>')
+    +'<div style="display:grid;gap:12px">'+hbmL('Document *','<select id="ask-pid" style="'+HBM_F+'"><option value="">Choose a document…</option>'+(from?opts.replace('value="'+hesc(from.id)+'"','value="'+hesc(from.id)+'" selected'):opts)+'</select>',true)
+    +hbmL('Sign by','<input id="ask-due" type="date" value="'+due0+'">',true)
+    +hbmL('Note to them (optional)','<input id="ask-note" maxlength="200" style="'+HBM_F+'" placeholder="e.g. Required for your new role" value="'+hesc(note0)+'">',true)
+    +(from?'<div style="font-size:11.5px;color:#64748b">💡 To change what the document itself says, upload a new version in Documents &amp; sign-offs — everyone who must sign it is asked again.</div>':'')+'</div>',
+    'pfAskSignSave(\''+hesc(sid)+'\''+(from?',\''+hesc(from.id)+'\'':'')+')',isChg||from?'Send again':'Ask them to sign');
 }
-async function pfAskSignSave(sid){
+function pfNth(n){ n=+n||1; return n+(n%10===1&&n%100!==11?'st':n%10===2&&n%100!==12?'nd':n%10===3&&n%100!==13?'rd':'th'); }
+// c193: recalled history lives on the document: policies/{pid}.recalled[sid] = [{at,by,due,note,why}] (last 10)
+function pfRecalledHtml(s,can){ try{ const sid=s._id;
+    const R=(POL.list||[]).filter(function(p){ return polLive(p)&&p.recalled&&(p.recalled[sid]||[]).length&&!polExtraOf(p,sid); })
+      .map(function(p){ return {p:p,r:p.recalled[sid][p.recalled[sid].length-1]}; }).sort(function(a,b){ return String(b.r.at||'').localeCompare(String(a.r.at||'')); });
+    if(!R.length) return '';
+    return '<div style="margin-top:14px;font-size:12px;font-weight:800;color:#122B67;text-transform:uppercase;letter-spacing:.04em">↩ Recalled · '+R.length+'</div>'
+      +'<div style="overflow-x:auto"><table class="rc-t" style="width:100%;font-size:12.5px;margin-top:6px"><tbody>'+R.map(function(x){ const p=x.p, r=x.r;
+        return '<tr><td class="l" style="white-space:normal"><b>'+hesc(p.title||'Document')+'</b><div class="muted" style="font-size:11px">'+hesc(polManualLabel(p))+'</div></td>'
+          +'<td class="l" style="white-space:normal"><span class="pol-pill">↩ Recalled '+(r.at?usDate(String(r.at).slice(0,10)):'')+(r.by?' by '+hesc(r.by):'')+'</span>'+(r.why?'<div class="muted" style="font-size:11px">'+hesc(r.why)+'</div>':'')+'</td>'
+          +'<td style="white-space:nowrap">'+(can&&p.sign!==false&&!polAssigned(p,s)?'<button class="pf-sact" onclick="pfAskSignOpen(\''+hesc(sid)+'\',\''+hesc(p.id)+'\',\'resend\')">↻ Resend</button>':'')+'</td></tr>'; }).join('')+'</tbody></table></div>';
+  }catch(e){ return ''; } }
+function pfRecallEntry(ex,why){ const me=(typeof currentViewer==='function'&&currentViewer())||{}; const o={at:new Date().toISOString(),by:polWho()||me['Clinician']||'',due:(ex&&ex.due)||''}; if(ex&&ex.note) o.note=ex.note; if(why) o.why=why; return o; }
+function pfWithRecall(p,sid,why){ const nx=Object.assign({},p); delete nx.id; nx.extra=Object.assign({},p.extra||{}); const ex=nx.extra[sid]; delete nx.extra[sid];
+  try{ const s=(STAFF||[]).find(function(x){ return x._id===sid; }); if(s&&hbmAudMatches(p.aud,s)){ nx.excl=Object.assign({},p.excl||{}); nx.excl[sid]={at:new Date().toISOString(),by:polWho()||''}; } }catch(e){}   // c194: sent to a group → leave just this person out
+  nx.recalled=Object.assign({},p.recalled||{}); nx.recalled[sid]=(nx.recalled[sid]||[]).concat([pfRecallEntry(ex,why)]).slice(-10); return nx; }
+function pfAskSignRecall(sid,pid){
+  const p=(POL.list||[]).find(function(x){ return x.id===pid; }); if(!p) return;
+  const s=(STAFF||[]).find(function(x){ return x._id===sid; })||{}; if(!polAssigned(p,s)) return;
+  hbmModal('↩ Recall “'+hesc(p.title||'document')+'”',
+    '<div style="font-size:12.5px;color:#4b5563;margin-bottom:10px">It leaves '+hesc(s['Clinician']||'their')+'’s “To sign” list right away, even if it’s overdue. It stays listed under <b>Recalled</b> in their file so you can resend it later.</div>'
+    +(hbmAudMatches(p.aud,s)?'<div style="font-size:12px;color:#334155;background:#eef2fa;border-radius:8px;padding:8px 10px;margin-bottom:10px">ℹ This went to '+hesc(polAudText(p.aud))+'. Only '+hesc(s['Clinician']||'this person')+' is taken off — everyone else still signs it.</div>':'')
+    +'<div style="display:grid;gap:12px">'+hbmL('Reason (optional)','<input id="ask-why" maxlength="160" style="'+HBM_F+'" placeholder="e.g. Sent the wrong document">',true)+'</div>',
+    'pfAskSignRecallSave(\''+hesc(sid)+'\',\''+hesc(pid)+'\')','Recall it');
+}
+async function pfAskSignRecallSave(sid,pid){
+  try{ const p=(POL.list||[]).find(function(x){ return x.id===pid; }); if(!p) return;
+    const why=String((document.getElementById('ask-why')||{}).value||'').trim();
+    if(!(await window.policyStore.set(pid,pfWithRecall(p,sid,why)))){ showToast('⚠ Could not save — check your access'); return; }
+    hbmClose(); await polLoad(true); showToast('↩ Recalled “'+p.title+'”'); try{ polRefresh(); }catch(e){} pfLoadToSign(sid);
+  }catch(e){ console.error('pfAskSignRecallSave',e); showToast('⚠ Could not save'); }
+}
+async function pfAskSignSave(sid,fromPid){
   try{
     const pid=(document.getElementById('ask-pid')||{}).value||'', due=(document.getElementById('ask-due')||{}).value||'', note=String((document.getElementById('ask-note')||{}).value||'').trim();
     if(!pid){ showToast('⚠ Choose a document'); return; }
     const p=(POL.list||[]).find(function(x){ return x.id===pid; }); if(!p) return;
     const me=(typeof currentViewer==='function'&&currentViewer())||{};
-    const nx=Object.assign({},p); delete nx.id; nx.extra=Object.assign({},p.extra||{}); nx.extra[sid]={due:due,by:polWho()||me['Clinician']||'',at:new Date().toISOString()}; if(note) nx.extra[sid].note=note;
+    if(due&&due<capISO(new Date())){ showToast('⚠ Sign-by date is in the past'); return; }
+    const from=fromPid?(POL.list||[]).find(function(x){ return x.id===fromPid; }):null;
+    // c193: resend counts up; switching documents recalls the old one first
+    if(from&&from.id!==pid&&polAssigned(from,(STAFF||[]).find(function(x){ return x._id===sid; }))){ if(!(await window.policyStore.set(from.id,pfWithRecall(from,sid,'Replaced with “'+(p.title||'another document')+'”')))){ showToast('⚠ Could not save — check your access'); return; } }
+    const prev=polExtraOf(p,sid), sentN=prev?(prev.sent||1)+1:(from&&from.id===pid?Math.max(2,((p.recalled||{})[sid]||[]).length+1):1);
+    const nx=Object.assign({},p); delete nx.id; nx.extra=Object.assign({},p.extra||{}); nx.extra[sid]={due:due,by:polWho()||me['Clinician']||'',at:new Date().toISOString()}; if(note) nx.extra[sid].note=note; if(sentN>1) nx.extra[sid].sent=sentN; if(nx.excl&&nx.excl[sid]){ nx.excl=Object.assign({},nx.excl); delete nx.excl[sid]; }
     if(!(await window.policyStore.set(pid,nx))){ showToast('⚠ Could not save — check your access'); return; }
-    hbmClose(); await polLoad(true); showToast('✍ Asked '+((STAFF||[]).find(function(x){ return x._id===sid; })||{})['Clinician']+' to sign “'+p.title+'”');
+    hbmClose(); await polLoad(true); showToast((from?'↻ Sent “'+p.title+'” again to ':'✍ Asked ')+((STAFF||[]).find(function(x){ return x._id===sid; })||{})['Clinician']+(from?'':' to sign “'+p.title+'”'));
     try{ polRefresh(); }catch(e){} pfLoadToSign(sid);
   }catch(e){ console.error('pfAskSignSave',e); showToast('⚠ Could not save'); }
 }
@@ -11737,11 +11862,11 @@ async function pfLoadSigned(sid){
 async function privDocsLoad(sid){
   const el=document.getElementById('priv-docs'); if(!el) return;
   try{ if(!window.privDocsStore){ el.innerHTML='<div class="hs-none">Private Docs load on the live site.</div>'; return; }
-    PRIV.sid=sid; PRIV.list=(await window.privDocsStore.list(sid))||[]; if(!document.getElementById('priv-docs')) return; el.innerHTML=privDocsHtml(sid); }
+    PRIV.sid=sid; PRIV.list=(await window.privDocsStore.list(sid))||[]; if(!document.getElementById('priv-docs')) return; el.innerHTML=privDocsHtml(sid)+privConvHtml(sid); }
   catch(e){ console.error(e); el.innerHTML='<div class="hs-none">Couldn’t load Private Docs.</div>'; }
 }
 function privDocsHtml(sid){
-  const L=(PRIV.list||[]).slice().sort(function(a,b){ return String(b.date||b.at||'').localeCompare(String(a.date||a.at||'')); });
+  const L=(PRIV.list||[]).filter(function(d){ return d.kind!=='conv'; }).sort(function(a,b){ return String(b.date||b.at||'').localeCompare(String(a.date||a.at||'')); });
   const F='font:inherit;font-size:13px;padding:7px 9px;border:1px solid #d1d5db;border-radius:8px';
   let h='<div class="pa-sec" style="margin-top:6px"><div class="pa-h">🔒 Private Docs<span class="pa-hn">Super Admins only — the employee and other admins can’t see these</span></div><div style="padding:12px 16px">'
     +'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;align-items:end">'
@@ -14682,7 +14807,7 @@ function pvCap(cap){ const m=PV_CAPMAP[cap]; if(!m) return pvIsSA();
     if(me&&t&&t._id!==me._id&&pv2IsSLT(me)&&pv2IsSLT(t)) return false; }catch(e){} }
   return pvSees(m[0],m[1],m[2]?PV_TGT:null); }
 // Page → area (View unless noted). Pages not listed are open to everyone signed in.
-var PV_PAGE={capacity:['cap'],'ceu-upload':['bulk','manage'],'clin-leadership':['team'],supervisees:['supv'],'clin-policies':['hbm'],coderules:['pset','manage'],discharge:['dt'],
+var PV_PAGE={events:['cal'],capacity:['cap'],'ceu-upload':['bulk','manage'],'clin-leadership':['team'],supervisees:['supv'],'clin-policies':['hbm'],coderules:['pset','manage'],discharge:['dt'],
   ecans:['paper'],paperwork:['paper'],reflib:['paper'],'hr-dashboard':['onb'],'intake-finder':['birds'],'intake-profile':['ip'],insurances:['cap'],meetings:['mtg'],'meetings-hr':['mtg','manage'],
   offices:['ob'],onboarding:['onb'],paysnap:['snap'],ppu:['ppu','manage'],'rec-tasks':['rec'],recruitment:['rec'],'report-center':['rc'],reviews:['rev'],'reviews-hr':['rev','manage'],
   roster:['roster'],supplies:['supplies'],'therapy-thrive':['thrive'],'team-dashboard':['__none']};
@@ -14734,6 +14859,7 @@ function canSeePage(pageId){
   try{ const cr=permViewerRole(); if(cr){
     if(pageId==='admin') return hbCan('manage-permissions')||hbCan('manage-homebase')||hbCan('manage-offices');
     if(pageId==='roster') return true;
+    if(pageId==='events') return true;   // c188: everyone
     if(pageId==='clin-policies'&&((cr.pages||[]).indexOf('handbook')>=0||(cr.pages||[]).indexOf('clin-policies')>=0)) return true;
     if(pageId==='clin-leadership'&&((cr.pages||[]).indexOf(pageId)>=0||(cr.pages||[]).indexOf('supervisees')>=0)){ try{ return clTabs().length>0; }catch(e){ return false; } }
     if(pageId==='supervisees') return false;
@@ -17986,6 +18112,7 @@ const PAGE_META={
   'org':{title:'Org Chart',sub:'Who’s on every team and how Advance Psychotherapy is organized'},
   'safety':{title:'Emergency & Safety',sub:'Emergency numbers, panic buttons, the Office Safety Policy and the crisis guide'},
   'announcements':{title:'Announcements',sub:'Good News Mondays and practice-wide updates'},
+  'events':{title:'Events',sub:'Practice and site events — calendar, upcoming and past'},
   'notifications':{title:'Notifications & Alerts',sub:'Everything that needs you — caseload, intake and general'},
   'my-ceus':{title:'My CEUs',sub:'Continuing education certificates'},
   'ceu-upload':{title:'Bulk Record Upload',sub:'Import HR documents and CEU certificates into Employee Files'},
@@ -18228,6 +18355,7 @@ function showPage(id,btn,_fromHistory){
   if(id==='home'){renderHome();if(typeof loadHomePanelAvail==='function')loadHomePanelAvail();if(typeof loadHomeReviews==='function')loadHomeReviews();if(typeof loadHomeIpAlert==='function')loadHomeIpAlert();if(typeof loadHomeProspAlert==='function')loadHomeProspAlert();if(typeof loadHomeSignAlert==='function')loadHomeSignAlert();return;}
   if(id==='announcements'){renderAnnouncements();return;}
   if(id==='notifications'){renderNotifications();return;}
+  if(id==='events'){renderEventsPage();return;}   // c188
   if(id==='site-info'){renderSiteInfo();return;}
   if(id==='supplies'){renderSupplies();return;}
   if(id==='team-dashboard'){renderTeamDashboard();return;}
@@ -19419,7 +19547,7 @@ const PV2_SC=[['own','Their own'],['sup','Their supervisees'],['site','Their sit
 const PV2_CAT=[
  ['🏠 My Homebase',[
   ['home','Home page & Needs your attention',['Their home page: Needs your attention, announcements, the calendar and their own numbers.','Change what shows on everyone’s home page (widgets and layout).'],['view','manage'],0],
-  ['cal','Practice calendar & events',['See events, open flyers, RSVP and comment, and see who’s going.','Add, edit, repeat, skip and delete events; add pictures and flyers; turn on RSVPs and reminders; read RSVP comments and download responses.'],['none','view','manage'],0],
+  ['cal','Events — add, edit & delete',['See the Events page and the My Homebase calendar, open flyers, RSVP and comment, and see who’s going.','Add, edit, repeat, skip and delete events (Events page and My Homebase calendar); add pictures and flyers; turn on RSVPs and reminders; read RSVP comments and download responses.'],['none','view','manage'],0],
   ['news','Announcements',['Read news on the home page and the Announcements page.','Post, edit, pin and remove news, including attachments.'],['none','view','manage'],0],
   ['pnot','Notifications',['See notifications meant for them in Needs your attention.','Publish, schedule, edit and end notifications, and choose who sees them.'],['none','view','manage'],0],
   ['snot','Notifications to individual people',['See notifications that were sent to people, with their status and replies.','Send a notification to a person from their Employee File, answer their questions, and mark it resolved or remove it.'],['none','view','manage'],1],
@@ -20061,8 +20189,161 @@ function hcalPaint(){
         +(list.length>8?'<div class="hcal-empty">+'+(list.length-8)+' more — pick a day to see them</div>':'')
       :'<div class="hcal-empty">'+(HCAL.sel?'Nothing scheduled this day.':'Nothing on the calendar in the next 45 days.')+(adm?' Use “+ Add event” to add one.':'')+'</div>')+'</div></div>';
     el.innerHTML=h;
+    try{ const pg=document.getElementById('page-events'); if(pg&&pg.classList.contains('active')) evpPaint(); }catch(e){}   // c188
   }catch(e){ console.error(e); el.innerHTML='<div class="hs-h"><span class="hs-ic">📅</span> Practice calendar</div><div style="font-size:12.5px;color:#9ca3af">Couldn’t load the calendar.</div>'; }
 }
+// ══ c188: Events page (nav → Events) — the same events as the My Homebase calendar (kv/app_events, HCAL), on a page of
+// their own: Calendar · Upcoming · Past, filter by site (everyone can pick any site; your own site is the default) and
+// search. Adding, editing and deleting use the existing editors and the "Events (add, edit & delete)" permission
+// (Roles & permissions → 'cal' Manage). The My Homebase calendar card is unchanged.
+var EVP={view:'up', site:null, q:'', month:null, sel:null};
+// c189: events are the star — big "ticket" cards; the calendar is a small side panel for jumping to a day.
+function evpSite(){ if(EVP.site===null) EVP.site=hcalMyTeam()||'__all'; return EVP.site; }
+function evpList(from,to){
+  const site=evpSite(), q=String(EVP.q||'').trim().toLowerCase();
+  const base=(HCAL.events||[]).filter(function(ev){ if(!ev||!ev.date) return false; const sc=ev.scope||'all'; return sc==='all'||site==='__all'||sc===site; });
+  return hcalExpand(base,from,to).filter(function(e){ if(!q) return true; return [e.title,e.location,e.desc,teamLabel(e.scope||'')].join(' ').toLowerCase().indexOf(q)>=0; })
+    .sort(function(a,b){ return (a.date+(a.allDay?'':a.start||'')).localeCompare(b.date+(b.allDay?'':b.start||'')); }); }
+function evpCard(e,adm,past){
+  const d=new Date(e.date+'T12:00'), team=e.scope&&e.scope!=='all';
+  const time=e.allDay||!e.start?'All day':hcalTime(e.start)+(e.endTime?'–'+hcalTime(e.endTime):'');
+  const multi=e.end&&e.end>e.date?' – '+new Date(e.end+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric'}):'';
+  return '<article class="evp-tk'+(team?' team':'')+(past?' past':'')+'"><div class="evp-stub"><span class="m">'+d.toLocaleDateString('en-US',{month:'short'})+'</span><b>'+d.getDate()+'</b><span class="w">'+d.toLocaleDateString('en-US',{weekday:'long'})+'</span></div>'
+    +'<div class="evp-body">'
+    +'<div class="evp-tags">'+hcalScopeChip(e)+(e.rsvp&&e.rsvp.on?'<span class="evp-rsvp">RSVP'+(e.rsvp.by?' by '+usDate(e.rsvp.by):'')+'</span>':'')+(e.occ?'<span class="evp-rep">🔁 '+hesc(hcalRepeatText(hcalFind(e.sid)||e)||'Repeats')+'</span>':'')+'</div>'
+    +'<button class="evp-t" onclick="hcalOpenEvent(\''+hesc(e.id)+'\')">'+hesc(e.title||'Event')+'</button>'
+    +'<div class="evp-w"><span>🕒 '+time+multi+'</span>'+(e.location?'<span>📍 '+hesc(e.location)+'</span>':'')+'</div>'
+    +(e.desc?'<div class="evp-x">'+hesc(String(e.desc).slice(0,260))+(String(e.desc).length>260?'…':'')+'</div>':'')
+    +'<div class="evp-a"><button class="evp-open" onclick="hcalOpenEvent(\''+hesc(e.id)+'\')">'+(e.rsvp&&e.rsvp.on&&!past?'Details &amp; RSVP →':'Details →')+'</button>'
+    +(adm?'<button class="hcal-link" onclick="hcalEdit(\''+hesc(e.sid||e.id)+'\')">Edit'+(e.occ?' series':'')+'</button>'+(e.occ?'<button class="hcal-link del" onclick="hcalSkipDate(\''+hesc(e.id)+'\')">Skip this date</button>':'')+'<button class="hcal-link del" onclick="hcalDel(\''+hesc(e.sid||e.id)+'\')">Delete</button>':'')
+    +'</div></div>'+evpPreview(e)+'</article>'; }
+// c190: preview on the right of the banner — the event picture, else the first image or PDF attached (PDF page 1)
+var EVP_TH={};
+function evpPreview(e){ try{ const open='hcalOpenEvent(\''+hesc(e.id)+'\')';
+    if(e.img&&e.img.url) return '<button class="evp-pv" onclick="'+open+'" title="Open event"><img src="'+hesc(e.img.url)+'" alt="" loading="lazy"></button>';
+    const F=(e.files||[]), i=F.findIndex(function(f){ return /\.(pdf|png|jpe?g|gif|webp)$/i.test(f&&f.name||''); }); if(i<0) return '';
+    const f=F[i], pdf=/\.pdf$/i.test(f.name), c=EVP_TH[f.path];
+    return '<button class="evp-pv'+(pdf?' pdf':'')+'" data-path="'+hesc(f.path)+'" data-pdf="'+(pdf?1:0)+'" onclick="hcalAttOpen(\''+hesc(e.sid||e.id)+'\','+i+')" title="Open '+hesc(f.name)+'">'
+      +(c?'<img src="'+hesc(c)+'" alt="">':'<span class="evp-pvl">'+(pdf?'📄':'🖼')+'</span>')+(pdf?'<em>PDF</em>':'')+'</button>'; }catch(x){ return ''; } }
+async function evpThumbs(){ const els=[].slice.call(document.querySelectorAll('#events-body .evp-pv[data-path]'));
+  for(const el of els){ const path=el.getAttribute('data-path'); if(!path) continue; let u=EVP_TH[path];
+    try{ if(!u){ const url=window.fileStore?await window.fileStore.url(path):null; if(!url) continue;
+        if(el.getAttribute('data-pdf')==='1'){ const lib=await polPdfJs(); const pdf=await lib.getDocument({url:url}).promise; const pg=await pdf.getPage(1); const v0=pg.getViewport({scale:1}), v=pg.getViewport({scale:260/v0.width});
+          const cv=document.createElement('canvas'); cv.width=Math.floor(v.width); cv.height=Math.floor(v.height); await pg.render({canvasContext:cv.getContext('2d'),viewport:v}).promise; u=cv.toDataURL('image/jpeg',.8); }
+        else u=url; EVP_TH[path]=u; }
+      document.querySelectorAll('#events-body .evp-pv[data-path="'+path.replace(/"/g,'')+'"]').forEach(function(b){ const l=b.querySelector('.evp-pvl'); if(l) l.outerHTML='<img src="'+hesc(u)+'" alt="">'; }); }catch(x){ console.warn('evp thumb',x); } } }
+function evpGrouped(L,adm,empty,past){ if(!L.length) return '<div class="evp-empty">'+empty+'</div>'; let h='', cur='';
+  L.forEach(function(e){ const m=new Date(e.date+'T12:00').toLocaleDateString('en-US',{month:'long',year:'numeric'}); if(m!==cur){ cur=m; h+='<div class="evp-mh">'+m+'</div>'; } h+=evpCard(e,adm,past); }); return h; }
+async function renderEventsPage(){
+  const el=document.getElementById('events-body'); if(!el) return;
+  if(HCAL.events===null){ el.innerHTML=evpCss()+'<div class="evp-empty">Loading events…</div>'; try{ await hcalLoad(); }catch(e){} }
+  evpPaint(); }
+function evpPaint(){
+  const el=document.getElementById('events-body'); if(!el) return;
+  try{
+    const adm=hcalCanEdit(), site=evpSite(), today=hcalIso(new Date()), sites=(function(){ try{ return locOpenCodes(); }catch(e){ return []; } })();
+    if(EVP.view!=='up'&&EVP.view!=='past') EVP.view='up';
+    const tab=function(k,l){ return '<button role="tab" aria-selected="'+(EVP.view===k&&!EVP.sel)+'" class="evp-tab'+(EVP.view===k&&!EVP.sel?' on':'')+'" onclick="EVP.view=\''+k+'\';EVP.sel=null;evpPaint()">'+l+'</button>'; };
+    let h=evpCss()+'<div class="evp-wrap"><div class="evp-main"><div class="evp-bar"><div role="tablist" class="evp-tabs">'+tab('up','Upcoming')+tab('past','Past')+'</div>'
+      +'<label class="evp-s">🔎<input id="evp-q" type="search" placeholder="Search events" value="'+hesc(EVP.q)+'" oninput="EVP.q=this.value;clearTimeout(window._evpQ);window._evpQ=setTimeout(evpRefreshList,250)"></label>'
+      +(adm?'<button class="btn btn-primary evp-add" onclick="hcalEdit()">＋ Add event</button>':'')+'</div>'
+      +'<div id="evp-list">'+evpListHtml(adm,today)+'</div></div>'
+      +'<aside class="evp-side"><label class="evp-f">Site<select onchange="EVP.site=this.value;EVP.sel=null;evpPaint()"><option value="__all"'+(site==='__all'?' selected':'')+'>All sites</option>'
+      +sites.map(function(t){ return '<option value="'+hesc(t)+'"'+(site===t?' selected':'')+'>'+hesc(teamLabel(t)||t)+(t===hcalMyTeam()?' (your site)':'')+'</option>'; }).join('')+'</select></label>'
+      +'<div class="evp-note">'+(site==='__all'?'Every site, plus practice-wide.':'Practice-wide plus '+hesc(teamLabel(site)||site)+'.')+'</div>'
+      +evpMiniCal(today)+'</aside></div>';
+    el.innerHTML=h; setTimeout(evpThumbs,0);
+  }catch(e){ console.error('evpPaint',e); el.innerHTML='<div class="evp-empty">Couldn’t load events.</div>'; } }
+function evpRefreshList(){ const m=document.getElementById('evp-list'); if(m){ m.innerHTML=evpListHtml(hcalCanEdit(),hcalIso(new Date())); setTimeout(evpThumbs,0); } }
+function evpListHtml(adm,today){
+  if(EVP.sel){ const L=evpList(hcalAddDays(EVP.sel,-31),EVP.sel).filter(function(e){ return hcalOn(e,EVP.sel); });
+    return '<div class="evp-mh">'+new Date(EVP.sel+'T12:00').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'})+' <button class="hcal-link" onclick="EVP.sel=null;evpPaint()">Show all upcoming</button></div>'
+      +(L.length?L.map(function(e){ return evpCard(e,adm,EVP.sel<today); }).join(''):'<div class="evp-empty">Nothing scheduled this day.'+(adm?' Use “＋ Add event” to add one.':'')+'</div>'); }
+  if(EVP.view==='past'){ const L=evpList(hcalAddDays(today,-730),hcalAddDays(today,-1)).filter(function(e){ return (e.end&&e.end>e.date?e.end:e.date)<today; }).reverse();
+    return evpGrouped(L,adm,'No past events'+(EVP.q?' match “'+hesc(EVP.q)+'”':'')+'.',true); }
+  const L=evpList(today,hcalAddDays(today,365)).filter(function(e){ return (e.end&&e.end>e.date?e.end:e.date)>=today; });
+  return evpGrouped(L,adm,'No upcoming events'+(EVP.q?' match “'+hesc(EVP.q)+'”':'')+'.',false); }
+function evpMiniCal(today){
+  if(!EVP.month) EVP.month=today.slice(0,7)+'-01';
+  const m0=new Date(EVP.month+'T12:00'), y=m0.getFullYear(), m=m0.getMonth(), first=new Date(y,m,1), days=new Date(y,m+1,0).getDate(), lead=first.getDay();
+  const ev=evpList(hcalAddDays(hcalIso(first),-31),hcalIso(new Date(y,m+1,0)));
+  let h='<div class="evp-mini"><div class="evp-mch"><button onclick="evpNav(-1)" aria-label="Previous month">‹</button><b>'+first.toLocaleDateString('en-US',{month:'long',year:'numeric'})+'</b><button onclick="evpNav(1)" aria-label="Next month">›</button></div><div class="evp-mg">'
+    +['S','M','T','W','T','F','S'].map(function(x){ return '<span class="dow">'+x+'</span>'; }).join('');
+  for(let i=0;i<lead;i++) h+='<span></span>';
+  for(let d=1; d<=days; d++){ const iso=hcalIso(new Date(y,m,d)), n=ev.filter(function(e){ return hcalOn(e,iso); }).length;
+    h+='<button class="'+(iso===today?'today ':'')+(iso===EVP.sel?'sel ':'')+(n?'has':'')+'" onclick="EVP.sel=(EVP.sel===\''+iso+'\'?null:\''+iso+'\');evpPaint()" aria-label="'+iso+(n?', '+n+' event'+(n>1?'s':''):'')+'">'+d+(n?'<i></i>':'')+'</button>'; }
+  return h+'</div><div class="evp-mk">Dots = events · click a day</div></div>'; }
+function evpNav(d){ const x=new Date((EVP.month||hcalIso(new Date()).slice(0,7)+'-01')+'T12:00'); x.setMonth(x.getMonth()+d); EVP.month=hcalIso(x).slice(0,7)+'-01'; evpPaint(); }
+function evpCss(){ return '<style>#events-body{max-width:1160px;margin:0 auto;padding:18px 22px 80px}.evp-wrap{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:22px;align-items:start}'
+  +'.evp-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:4px}.evp-tabs{display:inline-flex;border:1px solid #d5ddef;border-radius:10px;overflow:hidden;background:#fff}.evp-tab{font:inherit;font-size:14px;font-weight:800;padding:9px 18px;border:0;background:#fff;color:#122B67;cursor:pointer}.evp-tab+.evp-tab{border-left:1px solid #d5ddef}.evp-tab.on{background:#122B67;color:#fff}'
+  +'.evp-s{display:inline-flex;align-items:center;gap:6px}.evp-s input{font:inherit;font-size:14px;padding:8px 10px;border:1px solid #cbd5e1;border-radius:9px;min-width:200px}.evp-add{margin-left:auto}'
+  +'.evp-side{position:sticky;top:12px;display:flex;flex-direction:column;gap:8px}.evp-f{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:800;color:#4b5563;text-transform:uppercase;letter-spacing:.04em}.evp-f select{font:inherit;font-size:14px;text-transform:none;letter-spacing:0;font-weight:600;padding:8px 10px;border:1px solid #cbd5e1;border-radius:9px;background:#fff}'
+  +'.evp-note{font-size:12px;color:#6b7280}.evp-empty{background:#fff;border:1px dashed #d1d5db;border-radius:14px;padding:26px;text-align:center;color:#6b7280;font-size:14px}'
+  +'.evp-mh{font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.07em;color:#4b5b85;margin:18px 0 10px}'
+  +'.evp-tk{display:flex;align-items:stretch;background:#fff;border-radius:14px;box-shadow:0 2px 10px rgba(18,43,103,.08);margin-bottom:10px;overflow:hidden;border:1px solid #e3e7ee}.evp-tk.past{opacity:.82}'
+  +'.evp-stub{flex:0 0 82px;background:linear-gradient(160deg,#122B67,#1f4a96);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px 4px;position:relative;border-right:2px dashed rgba(255,255,255,.55)}'
+  +'.evp-tk.team .evp-stub{background:linear-gradient(160deg,#0b6f78,#18A9B6)}.evp-stub .m{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.12em;opacity:.85}.evp-stub b{font-size:28px;line-height:1;font-family:Montserrat,sans-serif;margin:2px 0}.evp-stub .w{font-size:10.5px;font-weight:700;opacity:.85}'
+  +'.evp-stub:before,.evp-stub:after{content:"";position:absolute;right:-11px;width:20px;height:20px;border-radius:50%;background:#f5f6f8}.evp-stub:before{top:-10px}.evp-stub:after{bottom:-10px}'
+  +'.evp-body{flex:1;min-width:0;padding:9px 14px 10px 18px}.evp-pv{flex:0 0 120px;align-self:stretch;min-height:96px;border:0;border-left:1px solid #eef1f5;background:#f3f5f9;padding:0;cursor:pointer;position:relative;overflow:hidden}.evp-pv img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top;display:block}.evp-pv.pdf img{object-fit:cover;object-position:top}.evp-pvl{display:flex;align-items:center;justify-content:center;height:100%;font-size:30px;opacity:.6}.evp-pv em{position:absolute;left:6px;bottom:6px;font-style:normal;font-size:10px;font-weight:800;background:#b91c1c;color:#fff;border-radius:4px;padding:1px 5px}.evp-pv:hover{filter:brightness(.95)}'
+  +'.evp-tags{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:2px}.evp-rsvp{font-size:11px;font-weight:800;background:#fff3e2;color:#9a5b0b;border-radius:999px;padding:2px 9px}.evp-rep{font-size:11px;font-weight:700;background:#eef2fa;color:#122B67;border-radius:999px;padding:2px 9px}'
+  +'.evp-t{all:unset;cursor:pointer;display:block;font-size:16.5px;font-weight:800;color:#122B67;font-family:Montserrat,sans-serif;line-height:1.25}.evp-t:hover{text-decoration:underline}'
+  +'.evp-w{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;font-weight:600;color:#374151;margin-top:3px}.evp-x{font-size:12.5px;color:#4b5563;margin-top:4px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}'
+  +'.evp-a{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:6px}.evp-open{font:inherit;font-size:12.5px;font-weight:800;color:#fff;background:#18A9B6;border:0;border-radius:999px;padding:5px 13px;cursor:pointer}.evp-open:hover{background:#0f8f9a}'
+  +'.evp-mini{background:#fff;border:1px solid #e3e7ee;border-radius:12px;padding:10px}.evp-mch{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}.evp-mch b{font-size:13px;color:#122B67}.evp-mch button{font:inherit;border:0;background:#eef2fa;border-radius:6px;width:26px;height:24px;cursor:pointer;color:#122B67;font-weight:800}'
+  +'.evp-mg{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}.evp-mg .dow{font-size:10px;font-weight:800;color:#9ca3af;text-align:center}.evp-mg button{font:inherit;font-size:12px;border:0;background:none;border-radius:6px;height:28px;cursor:pointer;position:relative;color:#374151}.evp-mg button:hover{background:#f1f5f9}'
+  +'.evp-mg button.has{font-weight:800;color:#122B67}.evp-mg button i{position:absolute;left:50%;bottom:3px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:#18A9B6}.evp-mg button.today{box-shadow:inset 0 0 0 1.5px #18A9B6}.evp-mg button.sel{background:#122B67;color:#fff}.evp-mg button.sel i{background:#fff}.evp-mk{font-size:11px;color:#9ca3af;margin-top:6px;text-align:center}'
+  +'@media (max-width:900px){.evp-wrap{grid-template-columns:1fr}.evp-side{position:static;order:-1}.evp-stub{flex-basis:70px}.evp-stub b{font-size:24px}.evp-pv{flex-basis:84px}.evp-add{margin-left:0}}</style>'; }
+// ── c188: Private Docs → Documented conversations (no file needed) ──
+// Same private collection and access as Private Docs (privateDocs/{id}, Super Admin / Private docs permission):
+// {sid, kind:'conv', date, type, who, summary, next, followUp, by, at, editedBy, editedAt}.
+const CONV_TYPES=['Check-in','Coaching / feedback','Performance concern','Corrective action','Accommodation request','Complaint or concern raised','Leave / return to work','Separation','Other'];
+function privConvHtml(sid){
+  const L=(PRIV.list||[]).filter(function(d){ return d.kind==='conv'; }).sort(function(a,b){ return String(b.date||b.at||'').localeCompare(String(a.date||a.at||'')); });
+  let h='<div class="pa-sec" style="margin-top:14px"><div class="pa-h">🗣 Documented conversations<span class="pa-hn">Private — same access as Private Docs</span></div><div style="padding:12px 16px">'
+    +'<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div style="font-size:12.5px;color:#4b5563">Write down a conversation with this employee: when, who was there, what was discussed and what was agreed.</div>'
+    +'<button class="btn btn-primary" style="font-size:13px" onclick="privConvOpen(\''+hesc(sid)+'\')">＋ Document a conversation</button></div></div>';
+  if(!L.length) return h+'<div style="padding:0 16px 16px;color:#9ca3af;font-size:13px">No conversations documented yet.</div></div>';
+  h+='<div style="padding:0 16px 14px;display:flex;flex-direction:column;gap:8px">'+L.map(function(c){
+    return '<details style="border:1px solid #e5e7eb;border-left:4px solid #122B67;border-radius:10px;background:#fff"><summary style="cursor:pointer;padding:10px 12px;display:flex;gap:10px;flex-wrap:wrap;align-items:baseline;list-style:revert">'
+      +'<b style="color:#122B67">'+(c.date?usDate(c.date):'—')+'</b><span style="font-weight:700">'+hesc(c.type||'Conversation')+'</span>'
+      +(c.who?'<span style="font-size:12.5px;color:#6b7280">with '+hesc(c.who)+'</span>':'')+(c.followUp?'<span style="font-size:12px;font-weight:700;color:'+(c.followUp<capISO(new Date())?'#b91c1c':'#9a5b0b')+'">Follow up '+usDate(c.followUp)+'</span>':'')+'</summary>'
+      +'<div style="padding:4px 14px 12px;font-size:13.5px;line-height:1.55;color:#1f2937"><div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:#6b7280;margin-top:4px">What was discussed</div><div style="white-space:pre-wrap">'+hesc(c.summary||'')+'</div>'
+      +(c.next?'<div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:#6b7280;margin-top:10px">Agreed next steps</div><div style="white-space:pre-wrap">'+hesc(c.next)+'</div>':'')
+      +'<div style="font-size:11.5px;color:#9ca3af;margin-top:10px">Documented by '+hesc(c.by||'—')+(c.at?' · '+usDate(String(c.at).slice(0,10)):'')+(c.editedAt?' · edited by '+hesc(c.editedBy||'')+' '+usDate(String(c.editedAt).slice(0,10)):'')+'</div>'
+      +'<div style="display:flex;gap:10px;margin-top:8px"><button class="hcal-link" onclick="privConvOpen(\''+hesc(sid)+'\',\''+hesc(c.__id)+'\')">Edit</button><button class="hcal-link" onclick="privConvCopy(\''+hesc(c.__id)+'\')">Copy text</button><button class="hcal-link del" onclick="privConvDel(\''+hesc(c.__id)+'\')">Delete</button></div></div></details>'; }).join('')+'</div></div>';
+  return h; }
+function privConvOpen(sid,id){
+  const c=id?(PRIV.list||[]).find(function(x){ return x.__id===id; })||{}:{}; const s=(STAFF||[]).find(function(x){ return x._id===sid; })||{};
+  const ta='font:inherit;font-size:13.5px;padding:8px 10px;border:1px solid #d1d5db;border-radius:6px;width:100%;box-sizing:border-box;resize:vertical';
+  hbmModal((id?'Edit documented conversation':'🗣 Document a conversation')+' — '+hesc(s['Clinician']||''),
+    '<div style="font-size:12.5px;color:#4b5563;margin-bottom:10px">Only people with Private Docs access can see this. Stick to facts: what was said, what was agreed, and any follow-up.</div>'
+    +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">'
+    +hbmL('Date of the conversation *','<input id="cv-date" type="date" value="'+hesc(c.date||capISO(new Date()))+'">')
+    +hbmL('Type','<select id="cv-type" style="'+HBM_F+'">'+CONV_TYPES.map(function(t){ return '<option'+(t===(c.type||'Check-in')?' selected':'')+'>'+hesc(t)+'</option>'; }).join('')+'</select>')
+    +hbmL('Who was there','<input id="cv-who" maxlength="200" style="'+HBM_F+'" value="'+hesc(c.who||'')+'" placeholder="e.g. Employee, CTM, HR">',true)
+    +hbmL('What was discussed *','<textarea id="cv-sum" rows="6" maxlength="6000" style="'+ta+'">'+hesc(c.summary||'')+'</textarea>',true)
+    +hbmL('Agreed next steps (optional)','<textarea id="cv-next" rows="3" maxlength="3000" style="'+ta+'">'+hesc(c.next||'')+'</textarea>',true)
+    +hbmL('Follow-up date (optional)','<input id="cv-fu" type="date" value="'+hesc(c.followUp||'')+'">')+'</div>',
+    'privConvSave(\''+hesc(sid)+'\',\''+hesc(id||'')+'\')',id?'Save changes':'Save conversation');
+}
+async function privConvSave(sid,id){
+  try{ const v=function(k){ return String((document.getElementById(k)||{}).value||'').trim(); };
+    const date=v('cv-date'), summary=v('cv-sum'); if(!date){ showToast('⚠ Enter the date of the conversation'); return; } if(!summary){ showToast('⚠ Write what was discussed'); return; }
+    const who=(function(){ try{ return polWho()||((typeof currentViewer==='function'&&currentViewer())||clMe()||{})['Clinician']||''; }catch(e){ return ''; } })();
+    const rec={sid:sid,kind:'conv',date:date,type:v('cv-type'),who:v('cv-who'),summary:summary,next:v('cv-next'),followUp:v('cv-fu')};
+    let ok;
+    if(id){ const old=(PRIV.list||[]).find(function(x){ return x.__id===id; })||{}; const full=Object.assign({},old,rec,{editedBy:who,editedAt:new Date().toISOString()}); delete full.__id;
+      ok=window.privDocsStore.set?await window.privDocsStore.set(id,full):false; }
+    else ok=!!(await window.privDocsStore.add(Object.assign(rec,{by:who,at:new Date().toISOString()})));
+    if(!ok){ showToast('⚠ Could not save — check your access'); return; }
+    hbmClose(); showToast('✓ Conversation saved'); privDocsLoad(sid);
+  }catch(e){ console.error('privConvSave',e); showToast('⚠ Could not save'); } }
+async function privConvDel(id){ try{ const c=(PRIV.list||[]).find(function(x){ return x.__id===id; }); if(!c) return;
+    if(!confirm('Permanently delete the conversation from '+(c.date?usDate(c.date):'')+'? This can’t be undone.')) return;
+    if(!(await window.privDocsStore.remove(id))){ showToast('⚠ Could not delete'); return; } showToast('Deleted'); privDocsLoad(PRIV.sid); }catch(e){ console.error(e); } }
+async function privConvCopy(id){ const c=(PRIV.list||[]).find(function(x){ return x.__id===id; }); if(!c) return; const s=(STAFF||[]).find(function(x){ return x._id===c.sid; })||{};
+  const t='Documented conversation — '+(s['Clinician']||'')+'\nDate: '+(c.date?usDate(c.date):'')+'\nType: '+(c.type||'')+(c.who?'\nWho was there: '+c.who:'')+'\n\nWhat was discussed:\n'+(c.summary||'')+(c.next?'\n\nAgreed next steps:\n'+c.next:'')+(c.followUp?'\n\nFollow-up: '+usDate(c.followUp):'')+'\n\nDocumented by '+(c.by||'')+(c.at?' on '+usDate(String(c.at).slice(0,10)):'');
+  try{ await navigator.clipboard.writeText(t); showToast('📋 Copied'); }catch(e){ showToast('Couldn’t copy'); } }
 function hcalNav(d){ const x=new Date((HCAL.month||hcalIso(new Date()).slice(0,7)+'-01')+'T12:00'); x.setMonth(x.getMonth()+d); HCAL.month=hcalIso(x).slice(0,7)+'-01'; hcalPaint(); }
 function hcalPick(iso){ HCAL.sel=HCAL.sel===iso?null:iso; hcalPaint(); }
 // ── add / edit (admins) ──
@@ -28802,7 +29083,8 @@ window.policyStore = {
 window.privDocsStore = {
   list: async (sid) => { try { const snap = await getDocs(query(collection(db, 'privateDocs'), where('sid', '==', sid))); const out = []; snap.forEach(d => out.push({ __id: d.id, ...d.data() })); return out; } catch (e) { console.warn(e); return null; } },
   add: async (rec) => { try { const ref = doc(collection(db, 'privateDocs')); await setDoc(ref, rec); return ref.id; } catch (e) { console.error(e); return null; } },
-  remove: async (id) => { try { await deleteDoc(doc(db, 'privateDocs', id)); return true; } catch (e) { return false; } }
+  remove: async (id) => { try { await deleteDoc(doc(db, 'privateDocs', id)); return true; } catch (e) { return false; } },
+  set: async (id, rec) => { try { await setDoc(doc(db, 'privateDocs', id), rec); return true; } catch (e) { console.error(e); return false; } }   // c188: edit a documented conversation
 };
 window.alertClearStore = {
   // alertClears/{staffId}: practice notifications this person has cleared {sid, ids:{key:ISO}, at} (c162)

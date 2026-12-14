@@ -2073,3 +2073,97 @@ for it (Valant rows, manual groups, or meeting time), so these tabs work before 
   no-show rate, Licenses, Clinical Profile overdue, Manuals to sign, Employee File gaps, Leave/offboarding/new hires
   — FYI) with a people count; clicking a type (CLX_MF) opens who + the exact item + a link (Capacity / Profile /
   Employee File / Manuals). Types with something overdue get a red edge. Flags come from CLX.rows (= R, set in clxFill).
+
+## c185 — Office utilization shows data for older pay periods; section 5 renamed
+- Pay periods closed before c169 have no in-person hours (`inp`) in app_team_stats, so section 4 used to show only
+  "In-person hours start with the next pay period that closes". Now: reservations always show (by person / by office);
+  when in-person hours are missing a notice says so and % used shows "—". Someone with Payroll Processing (pvS('ppu',
+  'manage')) opening My Team triggers ONE shared rebuild (`clxRebuildStats()` → kpiBackfill(true), CLX_RB) that adds
+  in-person hours, session types and supervision hours to every closed period, then the sections repaint.
+  Supervision provided uses the same shared rebuild.
+- Section 5 title: "My Team’s Overdue Alerts and Tasks".
+- Session types (section 1) use the same shared rebuild: payroll staff opening My Team with Session types selected
+  fill in `cat` for older periods automatically, then the chart repaints. Everyone else sees a plain note that it
+  fills in the next time someone with Payroll Processing access opens My Team (signed in as themselves — "See it as"
+  uses the previewed person's permissions, so it won't rebuild).
+
+## c186 — Intake Traffic Control / Intake Matching: Valant code search fixed
+- The search was "sticky" (one letter, then focus lost): its oninput re-rendered with renderIntakeFinder() — which is
+  async — and restored focus right away onto an input that was about to be replaced. Now `itxQInput(el,k)` debounces
+  (350 ms) and `itxQGo(id,k)` awaits the render, then swaps the SAME live input back in (focus, caret and anything typed
+  meanwhile kept; re-runs if more was typed). Same fix for the therapist-name search (itf-q, ITF) and Valant ID search
+  (ips-q, IPS); `ifQObj(k)` maps 'ITX'|'ITF'|'IPS'.
+- The Valant code box (`itxSearchHtml()`) is first in the toolbar (left), larger, navy border, 🔎 icon, uppercase,
+  × to clear, Enter searches immediately.
+
+## c187 — Intake: "Kicked back from Therapist" tab, archive timeline, duplicate codes, Psych I/II
+- New Traffic Control / Intake Matching tab `kick` "Kicked back from Therapist" (between With therapist and Needs
+  screening; 7 tabs now). itxCat 'back' → ['kick','unresp'|'decl'] (subs: Unresponsive · Declined by therapist).
+  The old Needs assignment → "Kicked back prospects" sub-tab is gone. Rows there get two buttons instead of the
+  Actions menu (`itxMenu` k==='back'): ↻ Reassign (itxDo 'find') and 🗄 Archive (`itxArchiveKick`).
+- Archive → stage closed (archUnresp when unresponsive) → lands in Holding pattern / Archive → Archived / unresponsive,
+  then `itxTimelineOpen(id)` shows a copyable plain-text outline (`itxTimelineText`): request, every status change
+  (`itxHistEvents`, shared with the History panel), therapist workflow logs + notes (hb.notes), Intake notes
+  (inNotes), oldest first — for Valant → chart → Outreach. Every archive path (Actions menu, Needs-Intake list) shows it.
+- Duplicates: `itxDupsOf(p)` = any OTHER prospect with the same Valant code (codeFix||code), ANY stage incl. archive.
+  "⚠ Possible duplicate" tag on the row (tooltip lists stage + request date of each), note in the status line,
+  upload preview counts them (and marks each row's chk), and changing a code in Homebase (vppFixCode) asks first.
+  itcDupOf/itcDupTag now use this (they used to only catch "archived as unresponsive").
+- Psych I / Psych II tag (`itxCredTag`, from Title/Roles via itxCredOf) next to clinician names in match rows and
+  Find another match — Psych I = bills incident to.
+- Therapist Workflow intro text explains declined/unresponsive clients go to Intake's Kicked back list.
+
+## c188 — Events page; documented conversations in Private Docs
+- New page `events` (nav "📅 Events" under My Homebase, right after Notifications & Alerts): `renderEventsPage()` /
+  `evpPaint()` over the SAME events as the My Homebase calendar (kv/app_events, HCAL, hcalExpand for repeats).
+  Tabs Calendar (month grid with event names; click a day) · Upcoming (next 12 months, grouped by month) · Past (last
+  2 years, newest first). Site filter for everyone (All sites or any site; default = your own site; practice-wide
+  events always included) and a text search. Add / Edit / Delete / Skip date reuse hcalEdit / hcalDel / hcalSkipDate;
+  hcalPaint repaints the Events page when it's open. The My Homebase calendar card is unchanged.
+- Permission: the existing 'cal' area, renamed "Events — add, edit & delete": View = see events, Manage = add, edit,
+  repeat, skip and delete (Events page + My Homebase calendar). PV_PAGE events → 'cal' view (everyone has it).
+- Employee File → 🔒 Private Docs → new "🗣 Documented conversations" (`privConvHtml`, `privConvOpen/Save/Del/Copy`):
+  date, type (CONV_TYPES), who was there, what was discussed, agreed next steps, follow-up date; edit, copy as text,
+  delete. Stored in the same private collection: privateDocs/{id} {sid, kind:'conv', ...} (same Super Admin / Private
+  docs access; files list filters kind!=='conv'). privDocsStore gains `set(id, rec)` for edits.
+
+## c189 — Events page: events first, calendar small
+- Events page now leads with big "ticket" cards (date stub — navy practice-wide / teal site — with a dashed tear line,
+  title, time, location, description, flyer thumbnail, RSVP / repeat tags, "Details & RSVP →"). Tabs: Upcoming · Past.
+- The month calendar is a small side panel (`evpMiniCal`) under the Site picker: dots on days with events; click a day
+  to list just that day (EVP.sel, "Show all upcoming" to clear). On narrow screens the side panel moves above the list.
+
+## c190 — Events page: smaller banners with a flyer preview
+- Ticket cards are more compact (82px date stub, 16.5px title, description clamped to 2 lines, smaller buttons).
+- Right edge of each card shows a preview (`evpPreview`): the event picture (e.img), else the first image or PDF
+  attachment (e.files). PDFs render page 1 to a JPEG thumbnail with pdf.js (`evpThumbs`, cached in EVP_TH by path),
+  marked "PDF"; clicking opens the file. The preview never makes the card taller (image is absolutely positioned).
+
+## c190 — Events page: compact ticket banners with previews
+- Event ticket cards are shorter. When an event has an image or PDF attachment, the card shows it as a thumbnail (`evpPreview` / `evpThumbs`, cache `EVP_TH`). PDFs render page 1 via pdf.js to JPEG; the image is `position:absolute` so it never stretches the card.
+
+## c191 — Intake Traffic Control streamlined
+- Upload area is one slim line: "⬆ Valant prospect export · Last upload…", a "How it works" `<details>` (description + Start over), and an "⬆ Upload file" button (`itxUploadHtml`).
+- An "Intake workflow — pick a step" label (`.itx-wfl`) sits above `.itx-tabs`. Tabs are compact cards: count pill on top, short label below, colored left border (never color alone — label + count always shown).
+- Short tab labels: 'All prospects', 'Holding / Archive'; the full label is in the title tooltip.
+- Stats KPIs are collapsed into `<details class="itx-stats">` "📊 See stats"; open state kept in `ITX.statsOpen`.
+- PHI strip and Intake Matching description shortened.
+
+## c192 — Valant upload moved into the Traffic Control search bar
+- The upload bar above the workflow tabs is gone. `itxUpBtnHtml()` renders "⬆ Upload Valant export" (with the last-upload date) next to "＋ Add a prospect by hand" in `.itx-bar` (same conditions: `vppCan('manage')`, not in My plate). Full last-upload details and "how it works" text are in its tooltip. Super Admin "Start over" sits at the end of that row.
+- `itxUploadHtml()` now only shows the "ready to save" preview / error after a file is picked.
+- Search box is capped at 330px so the row stays on one line; placeholder shortened to "Search Valant code".
+
+## c193 — Documents to sign: recall, change & resend
+- Rows HR sent individually (`extra[sid]`) and not yet signed — overdue or not — get **✏ Change & resend** and **↩ Recall** (under the status pill; the old "Remove" link is gone). Audience-wide rows have no per-person actions (change those in Documents & sign-offs).
+- Recall (`pfAskSignRecall` → `pfAskSignRecallSave`): optional reason; removes `extra[sid]` and appends `{at,by,due,note,why}` to `policies/{pid}.recalled[sid]` (last 10) via `pfWithRecall`. Warns if they're also in the document's audience (it stays "To sign").
+- Recalled documents list under "↩ Recalled · N" in Documents to sign (`pfRecalledHtml`) with **↻ Resend**.
+- `pfAskSignOpen(sid, fromPid, mode)` — mode 'change' or 'resend' prefills document, sign-by (kept if not past, else +14 days) and note; title/button say "Send again". Picking a different document recalls the old one (why "Replaced with …"). `pfAskSignSave(sid, fromPid)` sets `extra[sid].sent` (2nd, 3rd time…), shown as "Sent again (2nd time)". Sign-by in the past is refused.
+- Table is now 3 columns (Document with manual · category · version underneath, Why, Status + actions) so nothing scrolls sideways. Button CSS `.pf-sact` lives in `polCss()`.
+- No rules change: `policies` writes already need Super Admin or Handbook & Manuals: Manage.
+
+## c194 — Recall / Change & resend also for documents sent to a whole group
+- Every unsigned row in Documents to sign now has ✏ Change & resend and ↩ Recall — including documents that reached the person through the audience (everyone / team / role).
+- Recalling a group-sent document adds `policies/{pid}.excl[sid] = {at,by}`: `polAssigned()` returns false for that one person (checked after `extra`, so an individual resend wins); `polAudPeople()` skips them too. Everyone else in the audience is unaffected. The recall dialog says so.
+- Resend / Change & resend sets `extra[sid]` (their own sign-by date + note) and clears `excl[sid]`. `polDue()` now uses `extra[sid].due` whenever it's set, even if they're also in the audience.
+- Change & resend on a group-sent row counts as the 2nd send; the date defaults to their current sign-by date if not past.
