@@ -226,14 +226,18 @@ service cloud.firestore {
     // the employee reads their own and can only mark one done).
     match /staffAlerts/{aid} {
       allow read: if isAdmin() || (isDomain() && resource.data.sid == myStaffId())
-        || pvAll('snot', 1) || pvFor('snot', 1, resource.data.sid);
+        || pvAll('snot', 1) || pvFor('snot', 1, resource.data.sid)
+        || (pvLv('hbm') >= 2 && resource.data.get('kind', '') == 'docsign');   // c197: "please sign" reminders from the Employee File
       // Notifications are also sent by license updates (Credentialing / Roster Manage) and payroll (anniversaries)
-      allow create: if (isAdmin() || pvFor('snot', 2, request.resource.data.sid) || pvLv('cred') >= 2 || pvLv('roster') >= 2 || pvLv('ppu') >= 2)
+      allow create: if (isAdmin() || pvFor('snot', 2, request.resource.data.sid) || pvLv('cred') >= 2 || pvLv('roster') >= 2 || pvLv('ppu') >= 2
+          || (pvLv('hbm') >= 2 && request.resource.data.get('kind', '') == 'docsign'))
         && request.resource.data.sid is string && request.resource.data.size() < 20;
-      allow delete: if isAdmin() || pvFor('snot', 2, resource.data.sid);
+      allow delete: if isAdmin() || pvFor('snot', 2, resource.data.sid)
+        || (pvLv('hbm') >= 2 && resource.data.get('kind', '') == 'docsign');
       // The employee can mark it done, set a status (seen / working / question / more time), add to the thread
       // with the sender and set a new target date (Nov 17 2026). Nothing else on the alert.
       allow update: if isAdmin() || pvFor('snot', 2, resource.data.sid)
+        || (pvLv('hbm') >= 2 && resource.data.get('kind', '') == 'docsign' && request.resource.data.get('kind', '') == 'docsign')
         || (isDomain() && resource.data.sid == myStaffId()
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'ackAt', 'ackBy', 'st', 'stAt', 'thread', 'newFor', 'eta'])
             && request.resource.data.status in ['open', 'done']
@@ -593,7 +597,7 @@ service cloud.firestore {
         || (key == 'app_recruit' && pvLv('rec') >= 1)
         || (key == 'app_comp_checklist' && pvAll('npd', 1))
         // app_team_stats = per-person note status / no-show counts for My Team: Supervisor level and up (new: My Team View)
-        || (key == 'app_team_stats' && isDomain() && (isAdmin() || isOldSupervisor() || pvLv('team') >= 1 || pvLv('supv') >= 1 || pvLv('ppu') >= 1))   // c168: + My Supervisees
+        || (key == 'app_team_stats' && isDomain() && (isAdmin() || isOldSupervisor() || pvLv('team') >= 1 || pvLv('supv') >= 1 || pvLv('ppu') >= 1 || pvLv('supr') >= 1))   // c168: + My Supervisees · c198: + Supervisor Report
         || (!(key in ['app_payroll_detail', 'app_recruit', 'app_comp_data', 'app_comp_checklist', 'app_team_stats']) && !key.matches('app_payroll_detail_[0-9]{4}') && isDomain());
       allow write: if ((key in ['app_payroll_detail', 'app_comp_data'] || key.matches('app_payroll_detail_[0-9]{4}')) && isSuperAdmin())
         || (key in ['app_recruit', 'app_comp_checklist'] && isAdmin())

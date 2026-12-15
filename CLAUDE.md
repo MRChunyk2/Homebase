@@ -2175,3 +2175,61 @@ for it (Valant rows, manual groups, or meeting time), so these tabs work before 
 - storage.rules: `isAdmin()` = owners · claim superadmin · claim admin while old roles are in force. Private Docs: owners or claim superadmin or `pd` level. Policies: + `hbm` manage. Library: + `paper`/`hbm` manage. staffFiles unchanged (any practice account creates `doc_`/`ceu_` ids; Firestore decides who sees them).
 - Employee File single upload: a refused Firestore save no longer says "Uploaded" (file removed, clear toast). Bulk upload: a refused save un-files the rows and lists them as failed. (`persistStaff()` returns false on refusal; `=== false` check keeps older callers working.)
 - **Deploy now includes storage + functions:** `firebase deploy --only hosting,firestore:rules,firestore:indexes,storage,functions --project advance-intranet` (run `cd functions && npm install` first if node_modules is missing).
+
+## c196 — Yearly capacity on the profile · revenue from average collected per CPT
+- Employee File → Job & capacity → Capacity: "Yearly capacity (CAP_YEAR)" for anyone with a weekly capacity (`efYearlyCapText` on the profile, `efYearlyCapHtml` read-only in Edit record). Value = `capCompute(p).annual` (same as the Capacity Dashboard goal); when ramp / leave / capacity changes adjust it, the full-year figure (`capAnnualGoal`) is shown beside it.
+- Projected Revenue now uses **average collected per CPT** from the Valant collections report: stored in Firestore `payrollConfig/cptCollected` = {asOf, file, rows:[{code,svc,units,total,avg}]} (payrollConfig rules: Super Admin / Insurance settings). NOT hard-coded in index.html (practice revenue; the page is public). Upload/update with "⬆ Upload collection averages (CSV)" on the Estimated revenue card (`insColFile` → preview modal with "Collections through" date → `insColSave`). Needs Insurance: Manage.
+- `insColRateMap()`: code → CPT via `insCptOf` (so "V-90846" merges into 90846, weighted by units: total ÷ units). Blank code / PROBONO rows are kept but earn nothing. `rate = Object.assign({}, insRateMap(cat), insColRateMap())` — collections win, the Insurance Catalogue fills codes the report lacks (marked "(catalogue)" in the By CPT table). The card tag shows "Average collected per CPT · collections through MM/DD/YYYY".
+- One unit = one counted appointment (groups: one per attendee), as before.
+
+## c197 — Notify the person when a document is sent / resent to sign
+- The Ask / Change & resend / Resend dialog (`pfAskSignOpen`) has "🔔 Notify {name}" (checked by default). On save, `pfSignNotify` adds a staffAlerts doc {kind:'docsign', pid, realm:'hr', cat:'general', level:'important', title "✍ Please sign “X”" or "✍ Sent again — please sign “X”", msg = note + where to sign + sign-by date, due}. It shows on their My Homebase / Notifications page like any notification.
+- Earlier open docsign notifications for the same document (and the old document when switching) are marked done first (`pfSignNotifyClose`); recalling a document closes them too. `extra[sid].notifiedAt` → "🔔 Notified MM/DD/YYYY" under Why they're asked.
+- `alertStore.docsignFor(sid)` queries sid + kind=='docsign' (equality only, no composite index).
+- firestore.rules staffAlerts: Handbook & Manuals: Manage (`pvLv('hbm') >= 2`) can read / create / update / delete only `kind == 'docsign'` alerts — so HR doesn't need Notifications access to send these.
+
+## c198 — Supervision for licensure (Psych I / II), supervisors' job-description hours, Supervisor Report
+- Employee File tab "Job & capacity" renamed **Job Details** (profile, side nav, Edit record).
+- Requirement (`supLicReq`): Psych I 1 hr/week, Psych II 2 hrs/week, half for part time (Capacity tier PART/FRAC; blank tier = full time), × 50 weeks (`SUP_LIC_WEEKS`). Level from `itxCredOf` (Roles/Title "Psychotherapist I/II"). Per-person overrides in Edit record → Job Details → Supervision: `Sup Req Weekly`, `Sup Req Weeks`. Prorated to the capacity year (`supYearFrac`: hire / term date and `_leaves`), and "expected so far" to the end of the last closed pay period.
+- Supervisors (`supIsSupervisor`: has supervisees, or role/title Supervisor / Team Manager / CTM / Program Manager / CPM): `Sup JD Weekly` = supervision hrs/week per their job description (editable any time, same Edit record card). Profile card shows it plus supervisees' combined weekly need (⚠ if more than the JD).
+- Profile: 🎓 Supervision card under Job Details (`supProfileCard`).
+- Payroll Processing: a supervision row whose supervisee is Psych II coded SUP UNPAID (or Psych I coded SUP PAID) raises an Exceptions warning to recode in Valant before closing. Pay itself is unchanged: SUP PAID = 1 hr at FFS, SUP UNPAID = tracked.
+- Closing a pay period now also writes `kv/app_team_stats['supr_'+ppId][sid] = {m, n, pm, um}` (supervision RECEIVED, from E.supRecv). Older periods: the report runs `kpiBackfill(true)` once for payroll staff.
+- **Insights & Reports → 🎓 Supervisor Report** (`rcSupHtml`, tab 'supr'): supervisees (required/wk, this year prorated, expected so far, received so far with paid/unpaid split, status On track ≥ 90% / Behind, code-mismatch note) and supervisors (JD hrs/wk, supervisees, their need, expected, provided, status). Site + "Needs attention" filters, CSV.
+- New permission area **`supr` "Supervisor Report"** (whose data: own / supervisees / site / all). Super Admins see it; grant it to CTMs / CPMs / supervisors in Roles & permissions. firestore.rules: `kv/app_team_stats` readable with `pvLv('supr') >= 1`.
+
+## c199 — Supervisor Report: supply & demand (open slots)
+- Report heading is now "Supervision analysis". New first section **Supervision demand vs open slots** (`rcSupDemand(act)`), all in hours per week:
+  - Demand = every Psych I / II's weekly requirement (`supLicReq().weekly`); split out "no clinical supervisor" (not in any active supervisor's `superviseesOf`).
+  - Supply = supervisors' job-description hrs/wk (`Sup JD Weekly`); Assigned = their current supervisees' need; Open = max(0, JD − assigned); Over = assigned beyond JD.
+  - Net = open − unassigned need (short / to spare). "Room for" converts open hours to Psych II FT (2 hrs) or Psych I FT (1 hr).
+  - By-site table (supervisees at their site, supervisors at theirs) with status: Short · Set job description hours · Covered from other sites · Full · Room for N hrs/wk; plus a "Needs a clinical supervisor" list.
+- Supervisors table: new "Open hrs/week" column; CSV adds "Open hrs/week".
+- Fix: the Edit record **Supervision** card was marked clinical-only, so non-clinical supervisors (e.g. a Clinical Program Manager) couldn't enter their job-description hours. Now `clinical: !supIsSupervisor(p)` — supervisors always see it.
+- Job Details sections are clearly separated: each card gets `sec-job` / `sec-capacity` / `sec-supervision` (navy / teal / orange header band, larger title, shadow, more space) and a one-line description (`EFB_DESC`) — on the profile (`pfbCard`) and in Edit record.
+- Roster table: Title cell shows a "Psych I" (teal outline) / "Psych II" (navy) label from `supLicLevel`.
+
+## c200 — Roster Title column
+- Title column shows only "Psych I" / "Psych II" for psychotherapists (`rosterTitleCell`, from `supLicLevel`), otherwise the job title (e.g. Billing Specialist).
+- Layout ideas for a denser roster were shared as a separate mockup (Claude outputs/homebase-roster-options.html — Option A compact table: person + Psych/title, team & status, clinical supervisor, capacity with attainment bar, license expiry chip + tenure, contact icons; Option B cards grouped by team). Not in index.html until one is chosen.
+
+## c201 — Roster: at-a-glance employment & job table
+- Roster table rebuilt with grouped column headings (`.rost-t`, colour bands like Job Details): **Person** (avatar, name, pronouns + missing-items flag under the name) · **💼 Job** (Title / role = Psych I / II or job title, plus "Also: other roles"; Site; Clinical supervisor; Reports to) · **🗓 Employment** (Status; Start date with tenure and employment type = capacity tier label) · **📞 Contact** (Google Voice phone as a tel: link + APP email as mailto:, truncated with tooltip) · ✏ edit icon.
+- Capacity, weekly hours, format and license columns removed from the roster (capacity lives on Job Details; license on Credentialing). Sorting still uses `srt('roster', field)`; colspans now 9.
+- Layout: `table-layout:fixed` with a `<colgroup>` of % widths and `min-width:780px` so it fits the zoomed page without sideways scrolling; pills wrap whole words only.
+- Helpers: `rosterOtherRoles`, `rosterStartCell`, `rosterTitleCell`.
+- The c200 mockup (homebase-roster-options.html, cards / compact table) is superseded — the user chose a grouped table without capacity.
+- **Super Admin roster CSV** (`rosterCsv`, button "⬇ Download CSV" `#roster-csv-btn`, shown only when `isSuperAdminView()`): every employment-profile field on the staff records for the people currently shown (search / filters apply, via `ROSTER_ROWS`), plus Psych level, site name, start date (US) and tenure. Excludes any "_" field (Employee File documents, CEUs, signed docs, capacity history, leaves, photos) and any password field. File: homebase_roster_YYYY-MM-DD.csv.
+
+## c202 — Roster: simpler, condensed
+- License shown right after the name (`.rost-lic`, e.g. "Alex Rivera LICSW"); pronouns and "N missing" (plain red link that opens the missing-items list) on a small line under it.
+- No coloured pills: Psych I / II as bold navy text, site as plain text (no " Team"), status as text with a small dot (green Active, orange Leave / Off Boarding), "No phone" / "No email" in grey. Group headings are plain words with a thin coloured underline. Rows tighter (6px), light zebra striping.
+- Column widths rebalanced (Name 21.5%); no mid-word breaks.
+- **PTO allowance** (staff field `PTO Allowance`, free text e.g. "2 weeks per year (10 days)"): Edit record → Job Details → Job (`ef-pto`); shown on the profile Job card (people who can see private details see "Not set" when empty); included in the Super Admin roster CSV right after Term Date. Not yet tied to the offer letter's PTO line or to leave tracking.
+
+## c203 — Sweep of the Dec 15 work (c195–c202)
+- Checked: no duplicate top-level functions; every nav page + every Insights & Reports tab + the Employee File tabs open with no script errors as Super Admin and as a therapist (preview); 15/15 flows pass; therapists don't see the roster CSV button or the Supervisor Report.
+- Removed dead `pfAskSignRemove` (the old "Remove" link was replaced by Recall in c193).
+- Roster sort by Start date now sorts by the real hire date (`capHireDate` → ISO) instead of the raw text, so mixed date formats order correctly.
+- Deploy reminder: since c195 the deploy must include `storage` and `functions` (syncMyClaims) — `firebase deploy --only hosting,firestore:rules,firestore:indexes,storage,functions --project advance-intranet` (run `cd functions && npm install` first). After deploying, upload the CPT collections CSV on Projected Revenue, grant "Supervisor Report" in Roles & permissions, and fill supervisors' job-description hours.
+- Claude outputs/homebase-roster-options.html (c200 mockup) is obsolete and can be deleted.
