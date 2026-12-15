@@ -10440,18 +10440,20 @@ async function ceuUpFileAll(){
         const up = await ceuStoreFile(r.sid, r.file, {date:r.date});
         if(!up){ r.err='upload failed'; fail++; continue; }
         if(!Array.isArray(st['_ceus'])) st['_ceus']=[];
-        st['_ceus'].push({date:r.date, title:r.title||r.fileName, hours:r.hours?parseFloat(r.hours):'', fileId:up.fid, filePath:up.path, fileName:r.fileName});
+        st['_ceus'].push({date:r.date, title:r.title||r.fileName, hours:r.hours?parseFloat(r.hours):'', fileId:up.fid, filePath:up.path, fileName:r.fileName}); r._put=[st['_ceus'],st['_ceus'][st['_ceus'].length-1]];
         nCeu++;
       } else {
         const path='staffFiles/'+r.sid+'/'+fileNewId('doc_')+'/'+fileSafeName(r.fileName);
-        if(!(await fileUpload(path, r.file))){ r.err='upload failed'; fail++; continue; }
+        if(!(await fileUpload(path, r.file))){ r.err=window.FILE_LAST_ERR==='storage/unauthorized'?'upload refused — access not recognised by file storage':'upload failed'+(window.FILE_LAST_ERR?' ('+window.FILE_LAST_ERR+')':''); fail++; continue; }
         if(!Array.isArray(st['_files'])) st['_files']=[];
-        st['_files'].push({name:r.fileName, label:(r.title||'').trim(), section:r.section, type:r.type, size:r.size, date:r.date||new Date().toISOString().slice(0,10), path:path, by:by, bulk:true});
+        st['_files'].push({name:r.fileName, label:(r.title||'').trim(), section:r.section, type:r.type, size:r.size, date:r.date||new Date().toISOString().slice(0,10), path:path, by:by, bulk:true}); r._put=[st['_files'],st['_files'][st['_files'].length-1]];
       }
       r.done=true; ok++;
     }catch(e){ console.error(e); r.err='upload failed'; fail++; }
   }
-  try{ await persistStaff(); }catch(e){ console.error(e); showToast('⚠ Files uploaded, but the records could not be saved — try again'); }
+  let saved=true; if(ok){ try{ saved=await persistStaff(); }catch(e){ console.error(e); saved=false; } }
+  if(saved===false){ todo.forEach(function(r){ if(r.done){ r.done=false; r.err='uploaded, but not saved to the Employee File'; } }); fail+=ok; ok=0; nCeu=0;
+    todo.forEach(function(r){ try{ if(r._put){ const i=r._put[0].indexOf(r._put[1]); if(i>=0) r._put[0].splice(i,1); r._put=null; } }catch(e){} }); }   // c195: don't report "Filed" when the save was refused
   _ceuUp=_ceuUp.filter(function(r){return !r.done;});
   renderCeuUpload();
   const res=document.getElementById('ceu-up-result');
@@ -18737,16 +18739,16 @@ async function handleFileUpload(sid, inputEl){
     const s = STAFF.find(r=>r._id===sid); if(!s) return;
     showToast('Uploading '+file.name+'…');
     const path='staffFiles/'+sid+'/'+fileNewId('doc_')+'/'+fileSafeName(file.name);
-    if(!(await fileUpload(path, file))){ alert('Could not upload "'+file.name+'". Please try again.'); return; }
+    if(!(await fileUpload(path, file))){ showToast(fileErrMsg(file.name)); return; }
     if(!s['_files']) s['_files']=[];
     const secEl=document.getElementById('file-sec-'+sid);
     s['_files'].push({ name:file.name, type:file.type||'application/octet-stream', size:file.size, section:(secEl&&secEl.value)||'other',
       date:new Date().toISOString().slice(0,10), path:path, by:(typeof libWhoAmI==='function'?libWhoAmI():'') });
-    try{ await persistStaff(); }
-    catch(err){ s['_files'].pop(); fileRemove(path); alert('Could not save "'+file.name+'" to the record. Please try again.'); }
+    let saved; try{ saved=await persistStaff(); }catch(err){ saved=false; }
+    if(saved===false){ s['_files'].pop(); fileRemove(path); showToast('⚠ “'+file.name+'” couldn’t be added to the Employee File — your account can’t edit this record. Reload and try again.'); return; }   // c195: a refused save no longer says "Uploaded"
     showToast('📎 Uploaded — '+file.name);
     if(currentMode==='roster' && currentId===sid){ renderRosterTabs(); }
-  }catch(err){ console.error(err); alert('Upload failed — please try again.'); }
+  }catch(err){ console.error(err); showToast('⚠ Upload failed — please try again.'); }
 }
 
 function deleteFile(sid, idx){
@@ -18785,9 +18787,19 @@ function fileNewId(prefix){ let r=''; try{ const a=new Uint8Array(12); crypto.ge
 function fileTooBig(f, max){ max=max||FILE_MAX_STORAGE; if(f && f.size>max){ showToast('⚠ '+f.name+' is '+fmtBytes(f.size)+' — the limit is '+fmtBytes(max)+' per file'); return true; } return false; }
 // Upload a File to Storage at `path`. Returns true/false; never throws.
 async function fileUpload(path, f){
-  try{ if(!window.fileStore) return false; return await window.fileStore.put(path, f, f.type||'application/octet-stream'); }
+  try{ if(!window.fileStore) return false; window.FILE_LAST_ERR='';
+    if(await window.fileStore.put(path, f, f.type||'application/octet-stream')) return true;
+    // c195: refused → refresh this person's permissions on their sign-in token once, then try again
+    if(window.FILE_LAST_ERR==='storage/unauthorized'&&typeof window.hbSyncClaims==='function'&&(await window.hbSyncClaims(true))){
+      window.FILE_LAST_ERR=''; if(await window.fileStore.put(path, f, f.type||'application/octet-stream')) return true; }
+    return false; }
   catch(e){ console.error(e); return false; }
 }
+// c195: plain-words reason for a failed upload
+function fileErrMsg(name){ const c=window.FILE_LAST_ERR||'';
+  if(c==='storage/unauthorized') return '⛔ “'+name+'” wasn’t uploaded — file storage doesn’t recognise your access yet. Ask Michael or Will to deploy the latest storage rules and Cloud Functions, then reload.';
+  if(c==='storage/quota-exceeded'||c==='storage/retry-limit-exceeded') return '⚠ “'+name+'” wasn’t uploaded — file storage is unavailable right now (billing or connection). Try again later.';
+  return '⚠ “'+name+'” wasn’t uploaded'+(c?' ('+c+')':'')+'. Please try again.'; }
 async function fileRemove(path){ try{ if(path && window.fileStore) await window.fileStore.del(path); }catch(e){} }
 // Open a stored file in a new tab (or download it). rec: {path} for Storage, or legacy
 // {b64} (raw base64) / {data} (data: URL) — or an async function that loads that record.
@@ -28401,6 +28413,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.5/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js';
 import { getFirestore, doc, getDoc, setDoc, deleteDoc, collection, getDocs, writeBatch, query, where, updateDoc, serverTimestamp, increment } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js';
 import { getStorage, ref as sRef, getDownloadURL, uploadBytes, deleteObject } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-storage.js';
+import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-functions.js';
 
 const firebaseConfig = {
   apiKey: "AIzaSyAwTeYG1LLJ5SjenLrNmwOkw9B9vH40ieg", // public client identifier, not a secret
@@ -28417,6 +28430,16 @@ const CRED_FIELDS = ['CAQH Username', 'CAQH Password', 'PECOS username', 'PECOS 
 
 const fbApp = initializeApp(firebaseConfig);
 const auth = getAuth(fbApp);
+// c195: Storage rules can't read Firestore, so syncMyClaims (Cloud Function) copies this person's Homebase role and
+// file permissions onto their sign-in token. Run after sign-in; again (forced) if an upload is refused.
+const _fns = getFunctions(fbApp, 'us-central1');
+window.hbSyncClaims = async function(force){
+  try { const u = auth.currentUser; if (!u) return false;
+    const r = await Promise.race([httpsCallable(_fns, 'syncMyClaims')({}), new Promise((_, j) => setTimeout(() => j(new Error('timeout')), 8000))]);
+    if ((r && r.data && r.data.changed) || force) await u.getIdToken(true);
+    return true;
+  } catch (e) { console.warn('syncMyClaims', (e && e.code) || e); return false; }
+};
 const db = getFirestore(fbApp);
 
 // Last-written JSON per doc, so saves only write what actually changed.
@@ -28690,7 +28713,7 @@ window.obStore = {
 window.fileStore = {
   put: async (path, file, type) => {
     try { await uploadBytes(sRef(_sto, path), file, { contentType: type || file.type || 'application/octet-stream' }); return true; }
-    catch (e) { console.error('fileStore.put', e); return false; }
+    catch (e) { console.error('fileStore.put', e); window.FILE_LAST_ERR = (e && e.code) || String(e); return false; }
   },
   url: async (path) => {
     try { return await getDownloadURL(sRef(_sto, path)); }
@@ -29234,6 +29257,7 @@ onAuthStateChanged(auth, async user => {
   }
   if (bootStarted) return;
   bootStarted = true;
+  try { window.hbSyncClaims && window.hbSyncClaims(); } catch (e) {}   // c195: no await — runs alongside boot
   ovState('loading');
   // Prime the userRoles diff cache so role syncs only write real changes.
   try { (await getDocs(collection(db, 'userRoles'))).forEach(d => _last.roles[d.id] = JSON.stringify(d.data())); } catch (e) {}

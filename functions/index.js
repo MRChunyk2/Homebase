@@ -175,3 +175,53 @@ exports.applicationReceived = onDocumentCreated(
     logger.info('confirmation queued', { appId: event.params.appId });
   }
 );
+
+/**
+ * Storage permissions (Dec 15 2026, c195).
+ *
+ * Firebase Storage rules in this project can't read Firestore (firestore.get/exists fail), so
+ * storage.rules used to name the only accounts allowed to upload. That meant a Super Admin who
+ * wasn't one of those named accounts (e.g. a new HR Super Admin) couldn't upload to Employee Files,
+ * Private Docs, policies or the library.
+ *
+ * Fix: each person's Homebase role + permission levels are copied onto their sign-in token as
+ * custom claims, which Storage rules CAN read:
+ *   hbRole  — userRoles/{email}.role ('superadmin', 'admin', …)
+ *   hbSid   — userRoles/{email}.staffId
+ *   hbOn    — permConfig/live.on (new Roles & permissions in force)
+ *   hbLv    — { area: 1|2 } for the file areas below, only where that level covers everyone
+ * The app calls syncMyClaims right after sign-in (and again if an upload is refused) and refreshes
+ * its token when anything changed. The function only ever reads the caller's OWN records with admin
+ * rights, so nobody can grant themselves anything — permissions are still set in Roles & permissions.
+ * Deploy: firebase deploy --only functions --project advance-intranet
+ */
+const { onCall, HttpsError } = require('firebase-functions/v2/https');
+const HB_FILE_AREAS = ['npd', 'ceu', 'bulk', 'hbm', 'paper', 'pd'];
+const HB_NO_SCOPE = ['bulk', 'hbm', 'paper'];   // areas without a "whose data" scope
+exports.syncMyClaims = onCall({ region: 'us-central1' }, async (req) => {
+  const a = req.auth;
+  const email = String((a && a.token && a.token.email) || '').toLowerCase();
+  if (!a || !email || a.token.email_verified !== true) throw new HttpsError('unauthenticated', 'Sign in first');
+  if (!/@advancepsychotherapy\.org$/.test(email)) throw new HttpsError('permission-denied', 'Practice accounts only');
+  const db = admin.firestore();
+  const [r, p, c] = await Promise.all([
+    db.doc('userRoles/' + email).get(), db.doc('userPerms/' + email).get(), db.doc('permConfig/live').get()]);
+  const rd = r.exists ? r.data() : {}, pd = p.exists ? p.data() : {};
+  const on = c.exists && c.data().on === true;
+  const lv = {};
+  if (on) {
+    const L = pd.lv || {}, vsc = pd.vsc || {}, msc = pd.msc || {};
+    HB_FILE_AREAS.forEach((k) => {
+      const n = Number(L[k] || 0); if (!n) return;
+      const sc = n >= 2 ? msc[k] : vsc[k];
+      if (HB_NO_SCOPE.includes(k) || sc === 'all') lv[k] = n;
+    });
+  }
+  const want = { hbRole: String(rd.role || ''), hbSid: String(rd.staffId || ''), hbOn: on, hbLv: lv };
+  const user = await admin.auth().getUser(a.uid);
+  const cur = user.customClaims || {};
+  const same = ['hbRole', 'hbSid', 'hbOn', 'hbLv'].every((k) => JSON.stringify(cur[k]) === JSON.stringify(want[k]));
+  if (!same) await admin.auth().setCustomUserClaims(a.uid, Object.assign({}, cur, want));
+  logger.info('syncMyClaims', { email, role: want.hbRole, changed: !same });
+  return { changed: !same, role: want.hbRole };
+});

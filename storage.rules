@@ -26,29 +26,32 @@ service firebase.storage {
         && request.auth.token.email_verified == true
         && em().matches('.*@advancepsychotherapy[.]org$');
     }
-    // Named here rather than looked up, because the firestore.get()/exists()
-    // calls below DO NOT WORK in this project's Storage rules — Firebase's rules
-    // evaluator rejects them with "Function not found: firestore.exists". So the
-    // role lookup always fails and only these hardcoded accounts can write.
-    // comms@ is listed because that role is permanent; anyone else who needs to
-    // upload must either be added here or the lookup replaced with an auth
-    // custom claim (the real fix).
+    // Dec 15 2026 (c195): firestore.get()/exists() DO NOT WORK in this project's Storage rules ("Function not
+    // found: firestore.exists"), so roles can't be looked up here. Instead the syncMyClaims Cloud Function copies
+    // each person's Homebase role and file permissions onto their sign-in token (custom claims), which the app
+    // refreshes right after sign-in:  hbRole · hbSid · hbOn (new permissions on) · hbLv {area: 1|2}.
+    // Permissions are still set ONLY in Roles & permissions — the claims just mirror them.
+    // The named accounts stay as a safety net (owners), so uploads keep working if the function isn't deployed.
     function isBootstrap() {
       return em() in ['will@advancepsychotherapy.org',
                       'michael@advancepsychotherapy.org',
                       'comms@advancepsychotherapy.org'];
     }
-    function hasRoleDoc() {
-      return firestore.exists(/databases/(default)/documents/userRoles/$(em()));
+    function claimRole() {
+      return request.auth != null ? request.auth.token.get('hbRole', '') : '';
     }
-    function roleDoc() {
-      return firestore.get(/databases/(default)/documents/userRoles/$(em())).data;
+    function claimLv(a) {
+      return request.auth != null ? request.auth.token.get('hbLv', {}).get(a, 0) : 0;
+    }
+    function isSuper() {
+      return isDomain() && claimRole() == 'superadmin';
     }
     function isAdmin() {
-      return isDomain() && (isBootstrap() || (hasRoleDoc() && roleDoc().role in ['admin', 'superadmin']));
+      return isDomain() && (isBootstrap() || isSuper()
+        || (claimRole() == 'admin' && request.auth.token.get('hbOn', false) != true));
     }
     function isSelf(staffId) {
-      return isDomain() && hasRoleDoc() && roleDoc().staffId == staffId;
+      return isDomain() && request.auth.token.get('hbSid', '') == staffId;
     }
     function under(mb) {
       return request.resource.size < mb * 1024 * 1024;
@@ -76,30 +79,31 @@ service firebase.storage {
     // Private Docs (Employee File, Nov 2026): Super Admins only. Named accounts (firestore.get() doesn't work here),
     // deliberately NOT the wider isAdmin()/isBootstrap() list.
     function isSuperStorage() {
-      return isDomain() && em() in ['will@advancepsychotherapy.org', 'michael@advancepsychotherapy.org'];
+      return isDomain() && (em() in ['will@advancepsychotherapy.org', 'michael@advancepsychotherapy.org'] || isSuper());
     }
     match /privateDocs/{staffId}/{fileId}/{fileName} {
-      allow read, delete: if isSuperStorage();
-      allow create: if isSuperStorage() && under(25);
+      allow read: if isSuperStorage() || claimLv('pd') >= 1;
+      allow delete: if isSuperStorage() || claimLv('pd') >= 2;
+      allow create: if (isSuperStorage() || claimLv('pd') >= 2) && under(25);
     }
 
     // Policy PDFs (Clinical Policies, Nov 2026): every version is a new path and is never replaced or deleted.
     // Everyone signed in reads; only Admins (isAdmin — the hardcoded accounts above) publish.
     match /policies/{pid}/{ver}/{fileName} {
       allow read: if isDomain();
-      allow create: if isAdmin() && under(25) && request.resource.contentType == 'application/pdf';
+      allow create: if (isAdmin() || claimLv('hbm') >= 2) && under(25) && request.resource.contentType == 'application/pdf';
     }
     // Signed copies (policy + signature certificate): written once by the signer into their own email folder.
     match /policySigned/{email}/{fileName} {
       allow create: if isDomain() && em() == email && under(40) && request.resource.contentType == 'application/pdf';
-      allow read: if (isDomain() && em() == email) || isAdmin();
+      allow read: if (isDomain() && em() == email) || isAdmin() || claimLv('npd') >= 1 || claimLv('hbm') >= 1;
     }
 
     // Library files: everyone signed in reads; admins add and remove.
     match /refLibrary/{fileId}/{fileName} {
       allow read: if isDomain();
-      allow create, update: if isAdmin() && under(20);
-      allow delete: if isAdmin();
+      allow create, update: if (isAdmin() || claimLv('paper') >= 2 || claimLv('hbm') >= 2) && under(20);
+      allow delete: if isAdmin() || claimLv('paper') >= 2 || claimLv('hbm') >= 2;
     }
 
     // A person's own documents (CEU certificates, Employee File documents).
@@ -111,7 +115,7 @@ service firebase.storage {
     match /staffFiles/{staffId}/{fileId}/{fileName} {
       allow get: if isDomain();
       allow create: if isDomain() && under(20) && fileId.matches('(ceu|doc)_[a-z0-9]{10,}');
-      allow update: if isAdmin() && under(20);
+      allow update: if (isAdmin() || claimLv('npd') >= 2 || claimLv('bulk') >= 2) && under(20);
       allow delete: if isDomain() && fileId.matches('(ceu|doc)_[a-z0-9]{10,}');
     }
 
