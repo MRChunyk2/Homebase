@@ -2233,3 +2233,20 @@ for it (Valant rows, manual groups, or meeting time), so these tabs work before 
 - Roster sort by Start date now sorts by the real hire date (`capHireDate` → ISO) instead of the raw text, so mixed date formats order correctly.
 - Deploy reminder: since c195 the deploy must include `storage` and `functions` (syncMyClaims) — `firebase deploy --only hosting,firestore:rules,firestore:indexes,storage,functions --project advance-intranet` (run `cd functions && npm install` first). After deploying, upload the CPT collections CSV on Projected Revenue, grant "Supervisor Report" in Roles & permissions, and fill supervisors' job-description hours.
 - Claude outputs/homebase-roster-options.html (c200 mockup) is obsolete and can be deleted.
+
+## c204 — Supervision & allowances edited right on the profile (new rules)
+- One **🎓 Supervision** card on Employee File → Job Details, edited in place (Employee File: Manage). Replaces the c198 card, the Edit record "Supervision" section and the old "Supervisees" panel (`supervisorPanelHtml` is no longer shown; `#m-supervisees` is empty).
+  - **Supervision they need** (Psych I / II): defaults by Capacity tier — Psych I FTE (Salary/Full Time) 4 hrs/week, PTE (Part Time) 2 hrs/month, unpaid; Psych II half (2 hrs/week · 1 hr/month), paid at FFS; Fractional none; blank tier = "set the capacity tier". 48-week cycle (`SUP_LIC_WEEKS=48`); monthly → weekly equivalent × 12 ÷ 52. Override any time: `Sup Need Hrs` + `Sup Need Per` (week|month), "Use default" clears.
+  - **Supervision they give** (anyone with supervisees, a Supervisor/CTM/CPM role, a capacity set, or Psych II): capacity `Sup Give Weekly` (hrs/week), current supervisees with Remove, "Add supervisee" picker. Designating = setting the supervisee's **Clinical supervisor** (`Supervisor`) field (single source of truth); any hand-set Roles supervisee lists (`SUPERVISEE_OVERRIDES`) are kept in step.
+- **💵 Allowances** card (visible to people who can see private details, the person, or Employee File managers; editable by Employee File: Manage):
+  - Paid time & admin: Psych I / II FTE 4 hrs/month, PTE 2 hrs/month at $25/hr (`SUP_ADMIN_RATE`), fractional none; override `Admin Allow Hrs`.
+  - Training & professional expense reimbursement (all departments, not mileage): FTE $1,000, PTE $500 per calendar year, fractional none; override `Training Allow`; used this year `Training Used` = "YYYY:amount" (a different year counts as 0 → resets every Jan 1).
+- `supSaveFields` (one save path, reverts on a refused save) → `supRefresh` rebuilds the profile (`openRoster` without a history push) and returns to Job Details at the same scroll position.
+- One-time clean-up (`supCleanupOld`, first roster render by a Super Admin): deletes the c198 test fields `Sup Req Weekly`, `Sup Req Weeks`, `Sup JD Weekly` from every staff record. Clinical supervisor assignments are NOT touched.
+- Supervisor Report uses the new rules (labels like "2 hrs/month", "Capacity not set"; Room for: Psych II FT 2 hrs/week, Psych I FT 4).
+
+## c205 — Supervision in Edit record too; clinical supervisors count as clinical
+- Edit record gets a **🎓 Supervision & allowances** tab (EFB_TABS 's') with the same cards as the profile; changes there save straight away and redraw only the card (`.sup-host` + `supRedrawHosts`), so the form and its unsaved edits stay put. Profile saves redraw the card the same way (no page rebuild).
+- Inputs are read from the card that was clicked (`supVal(id, el)`), because the profile stays in the page under Edit record and the ids exist twice.
+- Edit record nav note: "Training, documents and other records are on the profile — Cancel to go back."
+- `isClinicianRec` also counts the Psychotherapist / Clinical Supervisor / Interim Hourly Supervisor role or title — a clinical supervisor with no license or capacity entered yet was being treated as non-clinical (capacity, licensure and credentialing hidden).

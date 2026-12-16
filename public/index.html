@@ -301,11 +301,12 @@ tr.rw-new td{background:#fafafa}
 .efb-body{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}@media (max-width:900px){.efb-body{grid-template-columns:1fr}}
 .efb-card{border:1px solid #e5e7eb;border-radius:12px;background:#fff;min-width:0}.efb-card>.efb-ch{border-radius:11px 11px 0 0}.efb-card.wide{grid-column:1/-1}
 /* c199: Job Details — clearly separated sections (colour band + description) */
-.efb-card.sec-job,.efb-card.sec-capacity,.efb-card.sec-supervision{margin:0 0 18px;box-shadow:0 1px 4px rgba(18,43,103,.08);border-color:#dbe2ee}
+.efb-card.sec-job,.efb-card.sec-capacity,.efb-card.sec-supervision,.efb-card.sec-allowances{margin:0 0 18px;box-shadow:0 1px 4px rgba(18,43,103,.08);border-color:#dbe2ee}
 .efb-card.sec-job>.efb-ch{border-left-color:#122B67;background:#e9eef8}
 .efb-card.sec-capacity>.efb-ch{border-left-color:#18A9B6;background:#e6f6f8}
 .efb-card.sec-supervision>.efb-ch{border-left-color:#F2A54B;background:#fff4e4}
-.efb-card.sec-job>.efb-ch,.efb-card.sec-capacity>.efb-ch,.efb-card.sec-supervision>.efb-ch{font-size:16px;padding:11px 14px;letter-spacing:.01em}
+.efb-card.sec-allowances>.efb-ch{border-left-color:#5EBAC8;background:#eef8fa}
+.efb-card.sec-job>.efb-ch,.efb-card.sec-capacity>.efb-ch,.efb-card.sec-supervision>.efb-ch,.efb-card.sec-allowances>.efb-ch{font-size:16px;padding:11px 14px;letter-spacing:.01em}
 .efb-desc{padding:7px 14px;font-size:12px;color:#475569;background:#fafbfd;border-bottom:1px solid #eef0f4}
 .efb-ch{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:7px 12px;border-bottom:1px solid #e5e7eb;background:#f2f5fb;font-weight:800;color:#122B67;font-size:15px;border-left:5px solid #18A9B6}
 .efb-hn{margin-left:auto;font-size:11.5px;font-weight:600;color:#6b7280}
@@ -3044,6 +3045,7 @@ function isClinicianRec(s){
   return /psychotherapist/i.test(s['Service Types']||'')
     || String(s['License']||'').trim()!==''
     || /intern/i.test(cat)
+    || (function(){ try{ return /Psychotherapist|Clinical Supervisor|Interim Hourly Supervisor/i.test(staffRolesOf(s).join(' ')+' '+String(s['Title']||'')); }catch(e){ return false; } })()   // c205: clinical roles count
     || parseFloat(s['Weekly Capacity']||'0')>0;  // a capacity of 0 is not clinical work
 }
 // Interns work clinically but are supervised trainees — they cannot hold a
@@ -3138,7 +3140,7 @@ function addrInputsHtml(p,idPrefix,attr,missCss){
 function addrViewHtml(p){ const o=addrParts(p); if(!ADDR_KEYS.some(function(k){ return o[k[0]]; })) return '';
   return '<span class="addr-v">'+ADDR_KEYS.map(function(k){ return '<span class="addr-c addr-'+k[0]+'"><small>'+k[2]+'</small>'+(o[k[0]]?hesc(o[k[0]]):'<i>—</i>')+'</span>'; }).join('')+'</span>'; }
 // Employee File view, layout B (Nov 30 2026): tabs + cards with bold headers, label beside value — same look as the edit form.
-var EFB_DESC={Job:'Title, team, who they report to and their clinical supervisor.',Capacity:'Weekly clinical-hour capacity and this year’s goal.',Supervision:'Supervision they need for licensure, and supervision they give as a supervisor.'};   // c199
+var EFB_DESC={Job:'Title, team, who they report to and their clinical supervisor.',Capacity:'Weekly clinical-hour capacity and this year’s goal.',Supervision:'Supervision they need for licensure, and the supervision they give — edit right here.',Allowances:'Paid time & admin, and training & professional expense reimbursement.'};   // c199
 function pfbCard(ic,title,inner,note,wide,two){ if(!inner) return ''; const n=(inner.match(/class="pa-r[^"]*\bmiss\b/g)||[]).length;
   return '<section class="efb-card sec-'+String(title).toLowerCase().replace(/[^a-z]+/g,'-')+(wide?' wide':'')+'"><div class="efb-ch"><span aria-hidden="true">'+ic+'</span>'+title+(n?'<span class="efb-mp">'+n+' missing</span>':'')+(note?'<span class="efb-hn">🔒 '+note+'</span>':'')+'</div>'
     +(EFB_DESC[title]?'<div class="efb-desc">'+EFB_DESC[title]+'</div>':'')
@@ -3182,7 +3184,7 @@ function pfDemoHtml(p){
     }
     return '<div class="pa">'+pfbTabs([
         ['p','👤 Contact & personal',pfbCard('✉️','Contact',contact)+pfbCard('🪪','Personal',personal,priv?'Only you and HR see date of birth and address':'')+pfbCard('🚑','Emergency contact',emerg,priv?'Only you and HR see this':'')],
-        ['j','💼 Job Details',pfbCard('💼','Job',job,'',true,true)+pfbCard('📈','Capacity',cap,'',true,false)+pfbCard('🎓','Supervision',supProfileCard(p),'Change in ✏ Edit record → Job Details → Supervision',true,false)]])+'</div>';
+        ['j','💼 Job Details',pfbCard('💼','Job',job,'',true,true)+pfbCard('📈','Capacity',cap,'',true,false)+'<style>'+SUP_CSS+'</style>'+supHostCard('sup',p)+((pvA('privdet','view',p._id)||p._id===window.AUTH_STAFF_ID||pvA('roster','manage',p._id))?supHostCard('allow',p):'')]])+'</div>';
   }catch(e){ console.error(e); return '<div class="hs-none">Couldn’t show this profile.</div>'; }
 }
 function rowM(p,label,key,display){
@@ -3457,6 +3459,7 @@ function renderRoster(){
   // Add Employee is admin-only, and only meaningful on the full roster view.
   const _addBtn=document.getElementById('add-emp-btn');
   if(_addBtn) _addBtn.style.display = pvA('roster','manage') ? '' : 'none';
+  try{ supCleanupOld(); }catch(e){}   // c204
   try{ const cb=document.getElementById('roster-csv-btn'); if(cb) cb.style.display=isSuperAdminView()?'':'none'; if(_addBtn&&cb) _addBtn.style.marginLeft=isSuperAdminView()?'0':'auto'; }catch(e){}   // c201
   const vis=visibleStaffIds('roster');   // null = admin sees all
   // Hide the search/filter bar when the viewer only sees themselves (therapist) —
@@ -11516,7 +11519,7 @@ function openRoster(id){
     (pvA('roster','manage',id)?`<span style="display:inline-flex;align-items:center;margin-left:2px">${benefitDots(id)}</span>`:'');
   // Build the three tab panels from the existing section/row helpers.
   const demoPanel = pfDemoHtml(p)
-    + `<div id="m-supervisees">${supervisorPanelHtml(id)}</div>`
+    + `<div id="m-supervisees"></div>`   /* c204: supervisees are managed in Job Details → Supervision */
     ;
 
   // Credentialing tab: License + Credentialing & payers cards (layout B, Nov 30 2026) — same fields as before
@@ -12343,13 +12346,9 @@ function buildRosterEditForm(p){
       {id:'ef-yearly-x', label:'Yearly capacity ('+CAP_YEAR+')', html:efYearlyCapHtml(p)},   // c196
       {id:'ef-caphist-x',label:'', html:'<div data-caphist>'+capEfHistHtml(p)+'</div>', full:true},
     ]},
-    // c198: supervision for licensure (Psych I / II) and supervision a supervisor provides per their job description
-    {label:'Supervision', clinical:!supIsSupervisor(p), fields:[
-      {id:'ef-supreq',  label:'Supervision required for licensure (hrs/week)', html:inp('ef-supreq','Sup Req Weekly').replace('<input ','<input inputmode="decimal" placeholder="'+(supLicLevel(p)?'Default: '+supH(supLicDefWeekly(p))+' ('+(supLicLevel(p)==='p2'?'Psych II':'Psych I')+', '+(supLicPart(p)?'part':'full')+' time)':'Psych I / II only')+'" '), key:'Sup Req Weekly'},
-      {id:'ef-supwks',  label:'Supervision weeks per year', html:inp('ef-supwks','Sup Req Weeks').replace('<input ','<input inputmode="decimal" placeholder="Default: '+SUP_LIC_WEEKS+'" '), key:'Sup Req Weeks'},
-      {id:'ef-supjd',   label:'Supervision to provide — job description (hrs/week)', html:inp('ef-supjd','Sup JD Weekly').replace('<input ','<input inputmode="decimal" placeholder="Supervisors, CTMs & CPMs" '), key:'Sup JD Weekly'},
-      {id:'ef-supnote-x', label:'', html:'<div style="font-size:11.5px;color:#64748b">Leave the first two blank to use the defaults: Psych I 1 hr/week full time (½ part time), Psych II 2 hrs/week full time (½ part time), '+SUP_LIC_WEEKS+' weeks. Part time = Capacity tier Part Time or Fractional.</div>', full:true},
-    ]},
+    // c205: same cards as the profile, saved straight away (not by Save Changes)
+    {label:'Supervision', fields:[{id:'ef-sup-x', label:'', full:true, html:'<style>'+SUP_CSS+'</style><div class="sup-host" data-k="sup" data-sid="'+p._id+'">'+(supProfileCard(p)||'<div class="pa-sub" style="padding:10px 14px">Not a Psych I / II or a supervisor — nothing to set here.</div>')+'</div><div style="font-size:11.5px;color:#64748b;padding:6px 2px">Changes here save straight away.</div>'}]},
+    {label:'Allowances', fields:[{id:'ef-allow-x', label:'', full:true, html:'<div class="sup-host" data-k="allow" data-sid="'+p._id+'">'+supAllowCard(p)+'</div>'}]},
     // Shown on the Credentialing tab of the Employee File
     {label:'Licensure', tab:'Credentialing tab', clinical:true, fields:[
       {id:'ef-lic',      label:'License Type',       html:inp('ef-lic','License'),           key:'License'},
@@ -12387,8 +12386,8 @@ function buildRosterEditForm(p){
   var hideClin=false; try{ hideClin=!isClinicianRec(p); }catch(e){}
   // Layout B (Nov 30 2026): three tabs · compact cards with bold headers · label beside each field · Find a field · Missing only.
   // Every field stays in the DOM (hidden tabs just aren't shown), so saveEdit reads the same ids as before.
-  var EFB_TABS=[['p','👤 Contact & personal',['Contact','Personal','Emergency contact']],['j','💼 Job Details',['Job','Capacity','Supervision']],['c','🏥 License & credentialing',['Licensure','Credentialing']]];
-  var EFB_IC={'Contact':'✉️','Personal':'🪪','Emergency contact':'🚑','Job':'💼','Capacity':'📈','Supervision':'🎓','Licensure':'📜','Credentialing':'🏥'};
+  var EFB_TABS=[['p','👤 Contact & personal',['Contact','Personal','Emergency contact']],['j','💼 Job Details',['Job','Capacity']],['s','🎓 Supervision & allowances',['Supervision','Allowances']],['c','🏥 License & credentialing',['Licensure','Credentialing']]];
+  var EFB_IC={'Contact':'✉️','Personal':'🪪','Emergency contact':'🚑','Job':'💼','Capacity':'📈','Supervision':'🎓','Allowances':'💵','Licensure':'📜','Credentialing':'🏥'};
   var secMiss=function(sec){ return sec.fields.filter(function(f){ return f.key&&!f.extra&&REQ_MISS.has(f.key); }).length; };
   var tabSecs=function(t){ return sections.filter(function(s){ return t[2].indexOf(s.label)>=0; }); };
   var totMiss=sections.reduce(function(a,s){ return a+secMiss(s); },0);
@@ -12398,11 +12397,11 @@ function buildRosterEditForm(p){
   if(hideClin) out+='<div id="ef-clin-note" class="efb-note-bar">Non-clinical staff — capacity, licensure and credentialing are hidden. <a href="#" onclick="document.querySelectorAll(\'#m-edit-grid [data-clinsec]\').forEach(function(e){e.style.display=\'\';});this.parentNode.remove();return false;">Show clinical fields</a></div>';
   out+='<div class="efa-lay"><nav class="efb-tabs efa-nav" role="tablist" aria-label="Sections"><div class="pfa-g">Edit record</div>'+EFB_TABS.map(function(t,i){ const n=tabSecs(t).reduce(function(a,s){ return a+secMiss(s); },0), clin=t[0]==='c'&&hideClin;
     return '<button type="button" role="tab" class="efb-tab'+(i===0?' on':'')+'" data-efbtab="'+t[0]+'"'+(clin?' data-clinsec="1" style="display:none"':'')+' onclick="efbTab(\''+t[0]+'\')">'+t[1]
-      +(n?' <span class="efb-mp">'+n+'</span>':' <span class="efb-ok">✓</span>')+'</button>'; }).join('')+'</nav><div class="efa-main">';
+      +(n?' <span class="efb-mp">'+n+'</span>':' <span class="efb-ok">✓</span>')+'</button>'; }).join('')+'<div style="font-size:11.5px;color:#64748b;padding:8px 10px 2px;line-height:1.35">Training, documents and other records are on the profile — Cancel to go back.</div></nav><div class="efa-main">';
   EFB_TABS.forEach(function(t,i){
     out+='<div class="efb-body" data-efbpanel="'+t[0]+'"'+(i?' style="display:none"':'')+'>';
     tabSecs(t).forEach(function(sec){
-      const clin=sec.clinical&&hideClin, two=sec.label==='Job'||sec.label==='Credentialing', wide=two||sec.label==='Capacity'||sec.label==='Supervision', n=secMiss(sec);
+      const clin=sec.clinical&&hideClin, two=sec.label==='Job'||sec.label==='Credentialing', wide=two||sec.label==='Capacity'||sec.label==='Supervision'||sec.label==='Allowances', n=secMiss(sec);
       out+='<section class="efb-card sec-'+String(sec.label).toLowerCase().replace(/[^a-z]+/g,'-')+(wide?' wide':'')+'"'+(clin?' data-clinsec="1" style="display:none"':'')+'>'
         +'<div class="efb-ch"><span aria-hidden="true">'+(EFB_IC[sec.label]||'')+'</span>'+sec.label+(n?'<span class="efb-mp">'+n+' missing</span>':'')
         +((sec.note||sec.tab)?'<span class="efb-hn">'+(sec.tab?'Shown on the '+sec.tab:'🔒 '+sec.note)+'</span>':'')
@@ -15536,20 +15535,26 @@ function capRestoreFromFile(inputEl){
 }
 
 // Compute the full set of numbers for one therapist.
-// ══ c198: Supervision for licensure (Psych I / II) + supervisors' job-description supervision ══
-// Psych I: 1 hr/week full time (½ part time); Psych II: 2 hrs/week full time (½ part time); 50 weeks a year. Full / part time
-// follows Capacity tier (Part Time or Fractional = part time). HR can override per person in Edit record → Job Details →
-// Supervision: 'Sup Req Weekly' (hrs/week) and 'Sup Req Weeks' (weeks/year). Supervisors (anyone with supervisees, or a
-// Supervisor / CTM / Program Manager role) carry 'Sup JD Weekly' = supervision hours/week their job description asks them
-// to provide. Year = the capacity year (pay periods), prorated for hire / end date and leave. Received / provided hours
-// come from closed pay periods: kv/app_team_stats['supr_'+pp][sid] (received) and ['sup_'+pp][sid] (provided).
-var SUP_LIC_DEF={p1:1,p2:2}, SUP_LIC_WEEKS=50;
+// ══ c204: Supervision for licensure, supervision capacity, allowances (replaces c198) ══
+// Employment from Capacity tier: Salary / Full Time = FTE · Part Time = PTE · Fractional = none of these apply · blank = not set.
+// Supervision NEEDED (Psych I / II, 48-week cycle):  Psych I FTE 4 hrs/week · Psych I PTE 2 hrs/month (unpaid, SUP UNPAID)
+//                                                   Psych II = half: FTE 2 hrs/week · PTE 1 hr/month (paid at FFS, SUP PAID)
+// Monthly amounts are converted to a weekly equivalent (× 12 ÷ 52) and counted over the same 48 weeks.
+// Supervision a supervisor can GIVE: 'Sup Give Weekly' (hrs/week, their job description), set on their profile.
+// Overrides (any time, on the profile): 'Sup Need Hrs' + 'Sup Need Per' ('week'|'month').
+// Paid time & admin (Psych I / II): FTE 4 hrs/month, PTE 2 hrs/month at the $25 admin rate · override 'Admin Allow Hrs'.
+// Training & professional expense reimbursement (all departments, not mileage): FTE $1,000, PTE $500 per calendar year,
+// resets Jan 1 · override 'Training Allow' · used this year 'Training Used' = "YYYY:amount" (another year = 0 used).
+var SUP_LIC_WEEKS=48, SUP_ADMIN_RATE=25;
 function supLicLevel(s){ try{ const c=itxCredOf(s); return c==='p1'||c==='p2'?c:''; }catch(e){ return ''; } }
-function supLicPart(s){ try{ return capTierIsPart(String((s&&s['Capacity Tier'])||'')); }catch(e){ return false; } }
+function supEmp(s){ const t=String((s&&s['Capacity Tier'])||'').trim(); return t==='SAL'||t==='FULL'?'fte':t==='PART'?'pte':t==='FRAC'?'frac':''; }
+function supEmpLabel(e){ return e==='fte'?'Full time':e==='pte'?'Part time':e==='frac'?'Fractional':'Capacity tier not set'; }
 function supNum(v){ const t=String(v==null?'':v).trim(); if(!t) return null; const n=parseFloat(t.replace(/[^\d.]/g,'')); return isNaN(n)?null:n; }
-function supLicDefWeekly(s){ const l=supLicLevel(s); return l?SUP_LIC_DEF[l]*(supLicPart(s)?0.5:1):0; }
+function supH(x){ x=Math.round((+x||0)*10)/10; return (x%1?x.toFixed(1):String(x)); }
+function supRateTxt(h,per){ return supH(h)+' hr'+(+h===1?'':'s')+'/'+(per==='month'?'month':'week'); }
+function supNeedDefault(s){ const l=supLicLevel(s), e=supEmp(s); if(!l||e==='frac'||!e) return null;
+  const base=e==='fte'?{hrs:4,per:'week'}:{hrs:2,per:'month'}; return {hrs:l==='p2'?base.hrs/2:base.hrs, per:base.per}; }
 function supYearBounds(){ const a=ALL_PPS[CAP_PP_OFFSET], b=ALL_PPS[CAP_PP_OFFSET+25]; return {start:a?a.startISO:CAP_YEAR+'-01-01', end:b?b.endISO:CAP_YEAR+'-12-31'}; }
-// share of the capacity year this person is employed and not on leave — the whole year, and up to `until`
 function supYearFrac(s,until){ try{
     const Y=supYearBounds(), tl=capTimeline(s), iso=function(d){ return d?capISO(d):''; };
     const days=function(x,y){ return x&&y&&y>=x?Math.round((capDateOf(y)-capDateOf(x))/86400000)+1:0; };
@@ -15558,33 +15563,120 @@ function supYearFrac(s,until){ try{
     const act=function(end){ const e=end<z?end:z; let d=days(a,e); (tl.leaves||[]).forEach(function(l){ const ls=iso(l.start), le=iso(l.end)||Y.end; d-=days(ls>a?ls:a, le<e?le:e); }); return Math.max(0,d); };
     return {year:act(Y.end)/tot, toDate:until?act(until)/tot:0};
   }catch(e){ return {year:1,toDate:0}; } }
-function supLicReq(s,until){ const lvl=supLicLevel(s); if(!lvl) return null;
-  const ow=supNum(s['Sup Req Weekly']), owk=supNum(s['Sup Req Weeks']);
-  const weekly=ow!=null?ow:supLicDefWeekly(s), weeks=owk!=null&&owk>0?owk:SUP_LIC_WEEKS, fr=supYearFrac(s,until);
-  return {lvl:lvl, part:supLicPart(s), tierSet:!!String(s['Capacity Tier']||'').trim(), weekly:weekly, weeks:weeks, custom:ow!=null||owk!=null,
-    annual:weekly*weeks, year:Math.round(weekly*weeks*fr.year*10)/10, toDate:Math.round(weekly*weeks*fr.toDate*10)/10, paid:lvl==='p2'}; }
-function supIsSupervisor(s){ try{ if(!s) return false; if(superviseesOf(s._id).length) return true; const r=staffRolesOf(s).join(' ')+' '+String(staffTitleOf(s)||'');
+// Psych I / II requirement: {lvl, emp, hrs, per, weekly (weekly equivalent), annual, year (prorated), toDate, paid, custom, def, label}
+function supLicReq(s,until){ const lvl=supLicLevel(s); if(!lvl) return null; const emp=supEmp(s), def=supNeedDefault(s);
+  const oh=supNum(s['Sup Need Hrs']), op=String(s['Sup Need Per']||'')==='month'?'month':'week', custom=oh!=null;
+  const hrs=custom?oh:(def?def.hrs:0), per=custom?op:(def?def.per:'week'), weekly=per==='month'?hrs*12/52:hrs, fr=supYearFrac(s,until);
+  return {lvl:lvl, emp:emp, hrs:hrs, per:per, weekly:weekly, weeks:SUP_LIC_WEEKS, annual:weekly*SUP_LIC_WEEKS, year:Math.round(weekly*SUP_LIC_WEEKS*fr.year*10)/10,
+    toDate:Math.round(weekly*SUP_LIC_WEEKS*fr.toDate*10)/10, paid:lvl==='p2', custom:custom, def:def, label:hrs?supRateTxt(hrs,per):'None', part:emp==='pte', none:!hrs}; }
+function supIsSupervisor(s){ try{ if(!s) return false; if(superviseesOf(s._id).length) return true; if(supNum(s['Sup Give Weekly'])) return true; const r=staffRolesOf(s).join(' ')+' '+String(staffTitleOf(s)||'');
     return /Supervisor|Team Manager|\bCTM\b|Program Manager|\bCPM\b/i.test(r); }catch(e){ return false; } }
 function supActiveSupervisees(s){ try{ return superviseesOf(s._id).map(function(id){ return (STAFF||[]).find(function(z){ return z._id===id; }); }).filter(function(p){ return p&&clActive(p); }); }catch(e){ return []; } }
-function supJdOf(s,until){ const w=supNum(s&&s['Sup JD Weekly']); if(w==null) return null; const fr=supYearFrac(s,until);
+function supJdOf(s,until){ const w=supNum(s&&s['Sup Give Weekly']); if(w==null) return null; const fr=supYearFrac(s,until);
   return {weekly:w, year:Math.round(w*SUP_LIC_WEEKS*fr.year*10)/10, toDate:Math.round(w*SUP_LIC_WEEKS*fr.toDate*10)/10}; }
 function supNeedOf(sv){ return Math.round(sv.reduce(function(a,p){ const r=supLicReq(p); return a+(r?r.weekly:0); },0)*100)/100; }
-function supH(x){ x=Math.round((+x||0)*10)/10; return (x%1?x.toFixed(1):String(x)); }
-// Employee File → Job Details → Supervision card
+// Allowances
+function supAdminAllow(s){ const l=supLicLevel(s), e=supEmp(s), o=supNum(s['Admin Allow Hrs']);
+  const def=(l&&(e==='fte'||e==='pte'))?(e==='fte'?4:2):0, hrs=o!=null?o:def;
+  return {elig:!!(l&&(e==='fte'||e==='pte'))||o!=null, hrs:hrs, def:def, custom:o!=null, month$:hrs*SUP_ADMIN_RATE, year$:hrs*SUP_ADMIN_RATE*12, why:!l?'Psych I / II only':e==='frac'?'Fractional — not eligible':!e?'Set the capacity tier':''}; }
+function supTrainAllow(s){ const e=supEmp(s), o=supNum(s['Training Allow']), yr=new Date().getFullYear();
+  const def=e==='fte'?1000:e==='pte'?500:0, amt=o!=null?o:def;
+  const u=String(s['Training Used']||''), m=u.match(/^(\d{4}):([\d.]+)$/), used=m&&+m[1]===yr?+m[2]:0;
+  return {amt:amt, def:def, custom:o!=null, used:used, left:Math.max(0,amt-used), year:yr, why:e==='frac'?'Fractional — not eligible':!e?'Set the capacity tier':''}; }
+function supMoney(x){ return '$'+(Math.round((+x||0)*100)/100).toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:2}); }
+// ── one shared save for profile edits (fields on the staff record) ──
+async function supSaveFields(sid,obj,msg){ try{
+    if(!pvA('roster','manage',sid)){ showToast('🔒 Needs Employee File: Manage'); return false; }
+    const p=(STAFF||[]).find(function(x){ return x._id===sid; }); if(!p) return false; const prev={};
+    Object.keys(obj).forEach(function(k){ prev[k]=p[k]; if(obj[k]==null||obj[k]==='') delete p[k]; else p[k]=obj[k]; });
+    let ok; try{ ok=await persistStaff(); }catch(e){ ok=false; }
+    if(ok===false){ Object.keys(prev).forEach(function(k){ if(prev[k]==null) delete p[k]; else p[k]=prev[k]; }); return false; }
+    showToast(msg||'✓ Saved'); try{ supRefresh(sid); }catch(e){} return true; }catch(e){ console.error('supSaveFields',e); showToast('⚠ Could not save'); return false; } }
+// c205: the Supervision / Allowances cards live in hosts so a save redraws just the card (profile AND Edit record)
+function supHostCard(k,p){ const inner=k==='sup'?supProfileCard(p):supAllowCard(p); if(!inner) return '';
+  return pfbCard(k==='sup'?'🎓':'💵',k==='sup'?'Supervision':'Allowances','<div class="sup-host" data-k="'+k+'" data-sid="'+p._id+'">'+inner+'</div>','',true,false); }
+function supRedrawHosts(){ let n=0; document.querySelectorAll('.sup-host').forEach(function(h){ const p=(STAFF||[]).find(function(x){ return x._id===h.dataset.sid; }); if(!p) return; h.innerHTML=h.dataset.k==='sup'?supProfileCard(p):supAllowCard(p); n++; }); return n; }
+function supRefresh(sid){ if(supRedrawHosts()) return;   // redraw just the cards (profile or Edit record) — never leaves the page or the form
+ const go=function(){ try{ if(typeof currentMode!=='undefined'&&currentMode==='roster'&&currentId===sid){ const y=(document.getElementById('m-body')||{}).scrollTop, hp=window.hbPushSub; try{ window.hbPushSub=function(){}; openRoster(sid); }finally{ window.hbPushSub=hp; } switchRosterTab('demo:j'); const b=document.getElementById('m-body'); if(b&&y) b.scrollTop=y; } }catch(e){} }; go(); }   // rebuild the profile and stay on Job Details after a save
+function supVal(id,el){ const root=(el&&el.closest&&el.closest('.sup-host'))||document; const x=root.querySelector('#'+id)||document.getElementById(id); return String((x||{}).value||'').trim(); }   // c205: read the box in the same card
+function supNeedSave(sid,el){ const h=supVal('supn-h',el), per=supVal('supn-p',el)||'week'; if(h===''||supNum(h)==null){ showToast('⚠ Enter the hours'); return; } supSaveFields(sid,{'Sup Need Hrs':String(supNum(h)),'Sup Need Per':per},'✓ Supervision needed updated'); }
+function supNeedReset(sid){ supSaveFields(sid,{'Sup Need Hrs':'','Sup Need Per':''},'✓ Back to the default'); }
+function supGiveSave(sid,el){ const h=supVal('supg-h',el); supSaveFields(sid,{'Sup Give Weekly':h===''?'':String(supNum(h)||0)},'✓ Supervision capacity updated'); }
+function supAdminSave(sid,el){ const h=supVal('supa-h',el); supSaveFields(sid,{'Admin Allow Hrs':h===''?'':String(supNum(h)||0)},'✓ Paid time & admin updated'); }
+function supTrainSave(sid,el){ const a=supVal('supt-a',el), u=supVal('supt-u',el); supSaveFields(sid,{'Training Allow':a===''?'':String(supNum(a)||0),'Training Used':u===''?'':new Date().getFullYear()+':'+(supNum(u)||0)},'✓ Training reimbursement updated'); }
+// Designate a supervisee: their Clinical supervisor field becomes this supervisor (one source of truth). If someone's
+// supervisee list was set by hand earlier (Roles overrides), that list is updated too so both agree.
+async function supAssign(supId,staffId){ try{
+    const sup=(STAFF||[]).find(function(x){ return x._id===supId; }), p=(STAFF||[]).find(function(x){ return x._id===staffId; }); if(!sup||!p) return;
+    if(!pvA('roster','manage',staffId)){ showToast('🔒 Needs Employee File: Manage for '+(p['Clinician']||'them')); return; }
+    const prevSup=String(p['Supervisor']||'').trim();
+    if(!(await supSaveFields(staffId,{'Supervisor':sup['Clinician']||''},'✓ '+(p['Clinician']||'')+' now supervised by '+(sup['Clinician']||'')))) return;
+    try{ let ch=false; Object.keys(SUPERVISEE_OVERRIDES||{}).forEach(function(k){ const L=SUPERVISEE_OVERRIDES[k]; if(!Array.isArray(L)) return;
+        if(k!==supId&&L.indexOf(staffId)>=0){ SUPERVISEE_OVERRIDES[k]=L.filter(function(x){ return x!==staffId; }); ch=true; }
+        if(k===supId&&L.indexOf(staffId)<0){ L.push(staffId); ch=true; } }); if(ch) persistRoles(); }catch(e){}
+    supRefresh(supId);
+  }catch(e){ console.error('supAssign',e); } }
+async function supUnassign(supId,staffId){ try{
+    const p=(STAFF||[]).find(function(x){ return x._id===staffId; }); if(!p) return;
+    if(!confirm('Remove '+(p['Clinician']||'this person')+' as a supervisee? Their Clinical supervisor will be blank.')) return;
+    if(!(await supSaveFields(staffId,{'Supervisor':''},'Removed'))) return;
+    try{ const L=(SUPERVISEE_OVERRIDES||{})[supId]; if(Array.isArray(L)&&L.indexOf(staffId)>=0){ SUPERVISEE_OVERRIDES[supId]=L.filter(function(x){ return x!==staffId; }); persistRoles(); } }catch(e){}
+    supRefresh(supId);
+  }catch(e){ console.error('supUnassign',e); } }
+function supAssignPick(supId,el){ const v=supVal('supg-add',el); if(!v){ showToast('⚠ Choose a person'); return; } supAssign(supId,v); }
+// ── Employee File → Job Details → 🎓 Supervision card (editable in place) ──
 function supProfileCard(p){ try{
-    let h=''; const r=supLicReq(p);
-    if(r){ const lv=r.lvl==='p2'?'Psychotherapist II':'Psychotherapist I';
-      h+=pfF('Supervision for licensure','<b>'+supH(r.weekly)+' hr'+(r.weekly===1?'':'s')+'/week</b> × '+supH(r.weeks)+' weeks = <b>'+supH(r.annual)+' hrs/year</b>'
-          +' <span class="pa-sub">('+(r.custom?'set by HR':lv+', '+(r.part?'part time':'full time')+(r.tierSet?'':' — capacity tier not set, assumed full time'))+')</span>')
-        +pfF('This capacity year ('+CAP_YEAR+')','<b>'+supH(r.year)+' hrs</b>'+(Math.abs(r.year-r.annual)>0.05?' <span class="pa-sub">(prorated for start date, leave or end date)</span>':''))
-        +pfF('Paid?',r.paid?'💵 Paid — SUP PAID at their FFS rate':'Unpaid — SUP UNPAID (tracked, not paid)');
+    const can=pvA('roster','manage',p._id), r=supLicReq(p), out=[], q=function(x){ return hesc(String(x)); };
+    const inpS='width:76px;font:inherit;font-size:13px;padding:5px 8px;border:1px solid #cfd6e4;border-radius:8px';
+    if(r){ const lv=r.lvl==='p2'?'Psych II':'Psych I', d=r.def;
+      out.push('<div class="sup-blk"><div class="sup-bh">Supervision they need for licensure</div>'
+        +'<div class="sup-big">'+(r.none?'<b>None</b>':'<b>'+r.label+'</b> <span class="pa-sub">≈ '+supH(r.annual)+' hrs over '+SUP_LIC_WEEKS+' weeks · '+supH(r.year)+' hrs this capacity year</span>')+'</div>'
+        +'<div class="pa-sub">'+lv+' · '+supEmpLabel(r.emp)+' · '+(r.paid?'💵 Paid at their FFS rate (SUP PAID)':'Unpaid (SUP UNPAID)')
+          +(r.custom?' · <b>Set by HR</b> (default '+(d?supRateTxt(d.hrs,d.per):'none')+')':(r.emp==='frac'?' · Fractional staff don’t need these hours':!r.emp?' · Set the capacity tier to get the default':' · Default'))+'</div>'
+        +(can?'<div class="sup-ed"><span>Change to</span><input id="supn-h" inputmode="decimal" style="'+inpS+'" value="'+(r.custom?q(r.hrs):'')+'" placeholder="'+(d?q(d.hrs):'0')+'"> hrs per <select id="supn-p" style="'+inpS+';width:auto">'
+          +'<option value="week"'+(r.per==='week'?' selected':'')+'>week</option><option value="month"'+(r.per==='month'?' selected':'')+'>month</option></select>'
+          +'<button class="sup-btn" onclick="supNeedSave(\''+p._id+'\',this)\">Save</button>'+(r.custom?'<button class="sup-lk" onclick="supNeedReset(\''+p._id+'\')">Use default</button>':'')+'</div>':'')
+        +'<div class="sup-row"><span>Clinical supervisor</span><b>'+(p['Supervisor']?q(p['Supervisor']):'<span class="pa-sub">None set</span>')+'</b></div></div>');
     }
-    if(supIsSupervisor(p)){ const jd=supJdOf(p), sv=supActiveSupervisees(p), need=supNeedOf(sv);
-      h+=pfF('Supervision to provide (job description)',jd?'<b>'+supH(jd.weekly)+' hrs/week</b> <span class="pa-sub">('+supH(jd.year)+' hrs this capacity year)</span>':'<span class="pa-sub">Not set — add it in ✏ Edit record → Job Details</span>',{keep:true})
-        +pfF('Supervisees’ licensure needs',sv.length?'<b>'+supH(need)+' hrs/week</b> <span class="pa-sub">across '+sv.length+' supervisee'+(sv.length===1?'':'s')+(jd&&need>jd.weekly+0.01?' — ⚠ more than the job description':'')+'</span>':'<span class="pa-sub">No supervisees</span>',{keep:true});
+    if(supIsSupervisor(p)||r&&r.lvl==='p2'){ const jd=supJdOf(p), sv=supActiveSupervisees(p), need=supNeedOf(sv), open=jd?Math.round((jd.weekly-need)*10)/10:null;
+      const cands=(STAFF||[]).filter(function(x){ return x._id!==p._id&&clActive(x)&&sv.indexOf(x)<0&&(supLicLevel(x)||isClinicianRec(x)); })
+        .sort(function(a,b){ return (supLicLevel(b)?1:0)-(supLicLevel(a)?1:0)||String(a['Clinician']).localeCompare(String(b['Clinician'])); });
+      out.push('<div class="sup-blk"><div class="sup-bh">Supervision they give</div>'
+        +'<div class="sup-big">'+(jd?'<b>'+supH(jd.weekly)+' hrs/week</b> capacity':'<b>No capacity set</b>')+' · supervisees need <b>'+supH(need)+' hrs/week</b>'
+          +(open==null?'':open>=0?' · <span style="color:#157a45;font-weight:700">'+supH(open)+' hrs/week open</span>':' · <span style="color:#b91c1c;font-weight:700">⚠ '+supH(-open)+' hrs/week over capacity</span>')+'</div>'
+        +(can?'<div class="sup-ed"><span>Capacity</span><input id="supg-h" inputmode="decimal" style="'+inpS+'" value="'+(jd?q(jd.weekly):'')+'" placeholder="e.g. 6"> hrs/week <button class="sup-btn" onclick="supGiveSave(\''+p._id+'\',this)\">Save</button></div>':'')
+        +'<div class="sup-list">'+(sv.length?sv.map(function(x){ const rr=supLicReq(x); return '<div class="sup-li">'+avatarHtml(x['Clinician'],x._id,24)+'<b>'+q(x['Clinician']||'')+'</b><span class="pa-sub">'+(rr?(rr.lvl==='p2'?'Psych II':'Psych I')+' · '+supEmpLabel(rr.emp)+' · needs '+rr.label:q(x['Title']||''))+'</span>'
+            +(can?'<button class="sup-x" title="Remove as supervisee" onclick="supUnassign(\''+p._id+'\',\''+x._id+'\')">Remove</button>':'')+'</div>'; }).join(''):'<div class="pa-sub">No supervisees yet.</div>')+'</div>'
+        +(can?'<div class="sup-ed"><span>Add supervisee</span><select id="supg-add" style="'+inpS+';width:auto;max-width:330px"><option value="">Choose a person…</option>'
+          +cands.map(function(x){ const rr=supLicReq(x); return '<option value="'+x._id+'">'+q(x['Clinician']||'')+(rr?' — '+(rr.lvl==='p2'?'Psych II':'Psych I')+', needs '+rr.label:'')+(x['Supervisor']?' (now: '+q(x['Supervisor'])+')':'')+'</option>'; }).join('')
+          +'</select><button class="sup-btn" onclick="supAssignPick(\''+p._id+'\',this)\">Add</button></div>':'')+'</div>');
     }
-    return h;
+    return out.length?'<div class="sup-card">'+out.join('')+'</div>':'';
   }catch(e){ console.error('supProfileCard',e); return ''; } }
+// ── Employee File → Job Details → 💵 Allowances card ──
+function supAllowCard(p){ try{
+    const can=pvA('roster','manage',p._id), A=supAdminAllow(p), T=supTrainAllow(p), q=function(x){ return hesc(String(x)); };
+    const inpS='width:86px;font:inherit;font-size:13px;padding:5px 8px;border:1px solid #cfd6e4;border-radius:8px';
+    let h='<div class="sup-card"><div class="sup-blk"><div class="sup-bh">Paid time &amp; admin</div>'
+      +'<div class="sup-big">'+(A.hrs?'<b>'+supH(A.hrs)+' hrs/month max</b> at $'+SUP_ADMIN_RATE+'/hr = '+supMoney(A.month$)+'/month ('+supMoney(A.year$)+'/year)':'<b>Not eligible</b> <span class="pa-sub">'+q(A.why||'')+'</span>')+'</div>'
+      +'<div class="pa-sub">Psych I / II: full time 4 hrs/month, part time 2 hrs/month · fractional none'+(A.custom?' · <b>Set by HR</b> (default '+supH(A.def)+' hrs/month)':'')+'</div>'
+      +(can?'<div class="sup-ed"><span>Change to</span><input id="supa-h" inputmode="decimal" style="'+inpS+'" value="'+(A.custom?q(A.hrs):'')+'" placeholder="'+supH(A.def)+'"> hrs/month <button class="sup-btn" onclick="supAdminSave(\''+p._id+'\',this)\">Save</button>'+(A.custom?'<button class="sup-lk" onclick="this.closest(\'.sup-blk\').querySelector(\'#supa-h\').value=\'\';supAdminSave(\''+p._id+'\',this)">Use default</button>':'')+'</div>':'')+'</div>'
+      +'<div class="sup-blk"><div class="sup-bh">Training &amp; professional expense reimbursement · '+T.year+'</div>'
+      +'<div class="sup-big">'+(T.amt?'<b>'+supMoney(T.amt)+'</b> this year · used '+supMoney(T.used)+' · <span style="color:'+(T.left>0?'#157a45':'#b91c1c')+';font-weight:700">'+supMoney(T.left)+' left</span>':'<b>Not eligible</b> <span class="pa-sub">'+q(T.why||'')+'</span>')+'</div>'
+      +'<div class="pa-sub">All departments: full time $1,000, part time $500 a year · fractional none · resets every Jan 1 · mileage is not included'+(T.custom?' · <b>Set by HR</b> (default '+supMoney(T.def)+')':'')+'</div>'
+      +(can?'<div class="sup-ed"><span>Allowance</span><input id="supt-a" inputmode="decimal" style="'+inpS+'" value="'+(T.custom?q(T.amt):'')+'" placeholder="'+T.def+'"><span>Used in '+T.year+'</span><input id="supt-u" inputmode="decimal" style="'+inpS+'" value="'+(T.used?q(T.used):'')+'" placeholder="0"><button class="sup-btn" onclick="supTrainSave(\''+p._id+'\',this)\">Save</button></div>':'')+'</div></div>';
+    return h;
+  }catch(e){ console.error('supAllowCard',e); return ''; } }
+var SUP_CSS='.sup-card{display:flex;flex-direction:column}.sup-blk{padding:10px 14px;border-bottom:1px solid #eef0f4}.sup-blk:last-child{border-bottom:0}.sup-bh{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#64748b;margin-bottom:4px}'
+  +'.sup-big{font-size:14px;color:#1f2937;margin-bottom:3px}.sup-ed{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px;font-size:12.5px;color:#475569}.sup-ed>span{font-weight:700}'
+  +'.sup-btn{font:inherit;font-size:12.5px;font-weight:700;color:#fff;background:#122B67;border:0;border-radius:8px;padding:6px 12px;cursor:pointer}.sup-lk{font:inherit;font-size:12px;color:#0f6f78;background:none;border:0;text-decoration:underline;cursor:pointer}'
+  +'.sup-row{display:flex;gap:10px;margin-top:8px;font-size:13px}.sup-row>span{color:#64748b;font-weight:700;font-size:12px;min-width:130px}.sup-list{margin-top:8px;display:flex;flex-direction:column;gap:4px}'
+  +'.sup-li{display:flex;align-items:center;gap:8px;padding:5px 8px;border:1px solid #eef0f4;border-radius:8px;font-size:13px}.sup-li .pa-sub{margin-left:4px}.sup-x{margin-left:auto;font:inherit;font-size:12px;color:#b91c1c;background:none;border:0;cursor:pointer;text-decoration:underline}';
+// One-time clean-up of the c198 test entries (Sup Req Weekly / Sup Req Weeks / Sup JD Weekly), run by a Super Admin.
+var SUP_CLEANED=false;
+async function supCleanupOld(){ try{ if(SUP_CLEANED||!isSuperAdminView()) return; SUP_CLEANED=true; let n=0;
+    (STAFF||[]).forEach(function(p){ ['Sup Req Weekly','Sup Req Weeks','Sup JD Weekly'].forEach(function(k){ if(k in p){ delete p[k]; n++; } }); });
+    if(n){ const ok=await persistStaff(); if(ok!==false) console.info('c204: cleared '+n+' old supervision entries'); } }catch(e){ console.error('supCleanupOld',e); } }
 function efYearlyCapText(p){ try{ const wk=parseFloat(p['Weekly Capacity']||0)||0; if(!(wk>0)) return '';
     const yr=Math.round(+capCompute(p).annual||0), full=Math.round(+capAnnualGoal(p)||0);
     return '<b>'+yr.toLocaleString()+' clinical hrs</b>'+(yr!==full?' <span class="pa-sub">(full year at '+wk+'/wk: '+full.toLocaleString()+' — adjusted for start date, leave or capacity changes)</span>':''); }catch(e){ return ''; } }
@@ -26619,7 +26711,7 @@ async function rcSupHtml(){
     const svL=fil(SV).sort(function(a,b){ return (b.gap-a.gap)||String(a.s['Clinician']).localeCompare(String(b.s['Clinician'])); });
     const spL=fil(SP).sort(function(a,b){ return String(a.s['Clinician']).localeCompare(String(b.s['Clinician'])); });
     RC._supSv=svL; RC._supSp=spL;
-    const pill=function(st,gap){ return st==='ok'?'<span class="rcs-p ok">✅ On track</span>':st==='behind'?'<span class="rcs-p bad">⚠ Behind'+(gap?' · '+supH(gap)+' hrs short':'')+'</span>':st==='nojd'?'<span class="rcs-p warn">✏ Job description hours not set</span>':'<span class="rcs-p">— No data yet</span>'; };
+    const pill=function(st,gap){ return st==='ok'?'<span class="rcs-p ok">✅ On track</span>':st==='behind'?'<span class="rcs-p bad">⚠ Behind'+(gap?' · '+supH(gap)+' hrs short':'')+'</span>':st==='nojd'?'<span class="rcs-p warn">✏ Capacity not set</span>':'<span class="rcs-p">— No data yet</span>'; };
     const lab=function(s){ return '<b>'+rcEsc(s['Clinician']||'')+'</b><small>'+rcEsc(rcTeamLab(s['Team']||'')||'')+'</small>'; };
     const nB=SV.filter(function(x){ return x.st==='behind'; }).length, nSB=SP.filter(function(x){ return x.st==='behind'; }).length;
     let h='<style>.rcs-p{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:800;background:#eef2f7;color:#334155;white-space:normal;line-height:1.3}.rcs-p.ok{background:#e7f6ee;color:#157a45}.rcs-p.bad{background:#fdecec;color:#b91c1c}.rcs-p.warn{background:#fff4e0;color:#8a5208}.rcs-t td small,.rcs-t td .sm{display:block;font-size:11.5px;color:#64748b;font-weight:500}.rcs-t td.l b{display:block}.rcs-t{font-size:12.5px;width:100%}.rcs-t th,.rcs-t td{white-space:normal}.rcs-t td:first-child{max-width:240px}.rcs-t td:last-child{min-width:130px;max-width:190px}.rcs-lk{font:inherit;font-size:12px;font-weight:700;color:#0f6f78;background:none;border:0;text-decoration:underline;cursor:pointer;padding:0}</style>';
@@ -26635,8 +26727,8 @@ async function rcSupHtml(){
     const DM=rcSupDemand(act);
     const dRows=(RCS.site?DM.sites.filter(function(x){ return x.site===RCS.site; }):DM.sites);
     const T=RCS.site?(dRows[0]||DM.zero):DM.tot, net=Math.round((T.open-T.unNeed)*100)/100;
-    const room=function(h){ h=Math.floor((+h||0)*2)/2; if(h<0.5) return '—'; const p2=Math.floor(h/2), p1=Math.floor(h); return (p2?p2+' Psych II FT':'')+(p2&&p1?' or ':'')+(p1?p1+' Psych I FT':'')+(h%1?' (+½ hr)':''); };
-    const verdict=function(x){ const n=x.open-x.unNeed; return x.jd<=0.01&&x.need<=0.01&&!x.nSp?'<span class="rcs-p">— Nothing yet</span>':n<-0.01?'<span class="rcs-p bad">⚠ Short '+supH(-n)+' hrs/wk</span>'+(x.noJd?'<div class="sm">'+x.noJd+' supervisor'+(x.noJd===1?'':'s')+' without job-description hours</div>':''):x.noJd?'<span class="rcs-p warn">✏ Set job description hours</span>':!x.nSp?'<span class="rcs-p ok">✅ Covered from other sites</span>':n<1?'<span class="rcs-p warn">● Full</span>':'<span class="rcs-p ok">✅ Room for '+supH(n)+' hrs/wk</span>'; };
+    const room=function(h){ h=+h||0; if(h<0.45) return '—'; const p2=Math.floor(h/2), p1=Math.floor(h/4); return (p2?p2+' Psych II FT':'')+(p2&&p1?' or ':'')+(p1?p1+' Psych I FT':'')+(!p2?'part-time supervisees only':''); };   // c204: Psych I FT 4 hrs/wk, Psych II FT 2
+    const verdict=function(x){ const n=x.open-x.unNeed; return x.jd<=0.01&&x.need<=0.01&&!x.nSp?'<span class="rcs-p">— Nothing yet</span>':n<-0.01?'<span class="rcs-p bad">⚠ Short '+supH(-n)+' hrs/wk</span>'+(x.noJd?'<div class="sm">'+x.noJd+' supervisor'+(x.noJd===1?'':'s')+' without job-description hours</div>':''):x.noJd?'<span class="rcs-p warn">✏ Set supervision capacity</span>':!x.nSp?'<span class="rcs-p ok">✅ Covered from other sites</span>':n<1?'<span class="rcs-p warn">● Full</span>':'<span class="rcs-p ok">✅ Room for '+supH(n)+' hrs/wk</span>'; };
     h+='<div class="rc-c">'+rcHead('Supply &amp; demand','Supervision demand vs open slots',['Hours per week'])
       +'<div class="ou-kpis" style="margin:12px 0 0">'
       +'<div><b>'+supH(T.need)+'</b><span>hrs/week needed by '+T.nSv+' Psych I / II ('+T.n1+' Psych I · '+T.n2+' Psych II)</span></div>'
@@ -26651,22 +26743,22 @@ async function rcSupHtml(){
         +'<tr style="border-top:2px solid #cbd5e1"><td class="l"><b>All sites</b></td><td><b>'+supH(DM.tot.need)+'</b></td><td><b>'+supH(DM.tot.unNeed)+'</b></td><td><b>'+supH(DM.tot.jd)+'</b></td><td><b>'+supH(DM.tot.used)+'</b></td><td><b>'+supH(DM.tot.open)+'</b></td><td class="l">'+room(DM.tot.open)+'</td><td class="l">'+verdict(DM.tot)+'</td></tr></tbody></table></div>':'')
       +(DM.un.filter(function(x){ return !RCS.site||x.s['Team']===RCS.site; }).length?'<div style="margin-top:12px"><div style="font-size:12px;font-weight:800;color:#122B67;text-transform:uppercase;letter-spacing:.04em">Needs a clinical supervisor</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">'
         +DM.un.filter(function(x){ return !RCS.site||x.s['Team']===RCS.site; }).map(function(x){ return '<span class="ou-tag">'+rcEsc(x.s['Clinician']||'')+' · '+(x.r.lvl==='p2'?'Psych II':'Psych I')+' · '+supH(x.r.weekly)+' hr'+(x.r.weekly===1?'':'s')+'/wk <small>'+rcEsc(rcTeamLab(x.s['Team']||'')||'')+'</small></span>'; }).join('')+'</div></div>':'')
-      +'<div class="muted" style="font-size:11.5px;margin-top:8px">Open = a supervisor’s job-description hours minus the weekly need of the supervisees already assigned to them (never below 0). Supervisees count at their own site, supervisors at theirs — a supervisor can take someone from another site. Room for: Psych II full time needs 2 hrs/week, Psych I full time 1 (part time half). Supervisors without job-description hours add no open slots.</div></div>';
+      +'<div class="muted" style="font-size:11.5px;margin-top:8px">Open = a supervisor’s capacity minus the weekly need of the supervisees already assigned to them (never below 0). Monthly requirements are converted to a weekly equivalent (× 12 ÷ 52). Supervisees count at their own site, supervisors at theirs. Room for: Psych I full time needs 4 hrs/week, Psych II full time 2.</div></div>';
     // supervisees table
     h+='<div class="rc-c">'+rcHead('Supervisees','Supervision received vs required',[])
-      +(svL.length?'<div style="overflow-x:auto;margin-top:10px"><table class="rc-t rcs-t"><thead><tr><th class="l">Supervisee<br><small>site · clinical supervisor</small></th><th class="l">Level</th><th>Required<br><small>hrs/week</small></th><th>This year<br><small>prorated</small></th><th>Expected so far</th><th>Received so far</th><th class="l">Status</th></tr></thead><tbody>'
-        +svL.map(function(x){ const r=x.r; return '<tr><td class="l"><b>'+rcEsc(x.s['Clinician']||'')+'</b><small>'+rcEsc(rcTeamLab(x.s['Team']||'')||'')+' · '+(supName(x.s)?'🎓 '+rcEsc(supName(x.s)):'no clinical supervisor set')+'</small></td><td class="l">'+(r.lvl==='p2'?'Psych II':'Psych I')+'<small>'+(r.part?'Part time':'Full time')+(r.paid?' · paid':' · unpaid')+'</small></td>'
-          +'<td>'+supH(r.weekly)+(r.custom?'<small>set by HR</small>':'')+'</td><td>'+supH(r.year)+'</td><td>'+supH(x.exp)+'</td><td><b>'+supH(x.got)+'</b>'+(x.got?'<small>'+supH(x.ph)+' paid · '+supH(x.uh)+' unpaid</small>':'')+'</td>'
+      +(svL.length?'<div style="overflow-x:auto;margin-top:10px"><table class="rc-t rcs-t"><thead><tr><th class="l">Supervisee<br><small>site · clinical supervisor</small></th><th class="l">Level</th><th>Required</th><th>This year<br><small>prorated</small></th><th>Expected so far</th><th>Received so far</th><th class="l">Status</th></tr></thead><tbody>'
+        +svL.map(function(x){ const r=x.r; return '<tr><td class="l"><b>'+rcEsc(x.s['Clinician']||'')+'</b><small>'+rcEsc(rcTeamLab(x.s['Team']||'')||'')+' · '+(supName(x.s)?'🎓 '+rcEsc(supName(x.s)):'no clinical supervisor set')+'</small></td><td class="l">'+(r.lvl==='p2'?'Psych II':'Psych I')+'<small>'+supEmpLabel(r.emp)+(r.paid?' · paid':' · unpaid')+'</small></td>'
+          +'<td>'+r.label+(r.custom?'<small>set by HR</small>':'')+'</td><td>'+supH(r.year)+'</td><td>'+supH(x.exp)+'</td><td><b>'+supH(x.got)+'</b>'+(x.got?'<small>'+supH(x.ph)+' paid · '+supH(x.uh)+' unpaid</small>':'')+'</td>'
           +'<td class="l">'+pill(x.st,x.gap)+(x.mis?'<div class="sm" style="color:#b45309;font-weight:700;margin-top:3px">⚠ '+(x.mis==='unpaid'?'Some supervision was coded SUP UNPAID — Psych II is paid':'Some supervision was coded SUP PAID — Psych I is unpaid')+'</div>':'')+'</td></tr>'; }).join('')+'</tbody></table></div>'
         :'<div class="muted" style="margin-top:10px">'+(RCS.view==='behind'?'Nobody needs attention.':'No Psych I or Psych II staff here.')+'</div>')
-      +'<div class="muted" style="font-size:11.5px;margin-top:8px">Required: Psych I 1 hr/week, Psych II 2 hrs/week (half for part time), '+SUP_LIC_WEEKS+' weeks a year — unless HR set their own. “This year” and “Expected so far” are prorated for start date, leave and end date. Received = SUP PAID + SUP UNPAID sessions where they were the supervisee, from closed pay periods. On track = at least 90% of expected.</div></div>';
+      +'<div class="muted" style="font-size:11.5px;margin-top:8px">Required: Psych I full time 4 hrs/week, part time 2 hrs/month (unpaid); Psych II half of that (paid at FFS); fractional none — over a '+SUP_LIC_WEEKS+'-week year, unless HR set their own. “This year” and “Expected so far” are prorated for start date, leave and end date. Received = SUP PAID + SUP UNPAID sessions where they were the supervisee, from closed pay periods. On track = at least 90% of expected.</div></div>';
     // supervisors table
     h+='<div class="rc-c">'+rcHead('Supervisors','Supervision provided vs job description',[])
       +(spL.length?'<div style="overflow-x:auto;margin-top:10px"><table class="rc-t rcs-t"><thead><tr><th class="l">Supervisor</th><th>Job description<br><small>hrs/week</small></th><th>Supervisees</th><th>Supervisees need<br><small>hrs/week</small></th><th>Open<br><small>hrs/week</small></th><th>Expected so far</th><th>Provided so far</th><th class="l">Status</th></tr></thead><tbody>'
         +spL.map(function(x){ return '<tr><td class="l">'+lab(x.s)+'</td><td>'+(x.jd?supH(x.jd.weekly):'—')+'</td><td>'+x.sv+'</td><td>'+supH(x.need)+(x.over?'<small style="color:#b45309;font-weight:700">⚠ more than job description</small>':'')+'</td><td>'+(x.jd?'<b style="color:'+(x.jd.weekly-x.need>=0.5?'#0f6f78':'#64748b')+'">'+supH(Math.max(0,x.jd.weekly-x.need))+'</b>':'—')+'</td>'
           +'<td>'+(x.jd?supH(x.jd.toDate):'—')+'</td><td><b>'+supH(x.got)+'</b></td><td class="l">'+pill(x.st,x.jd?Math.max(0,Math.round((x.jd.toDate-x.got)*10)/10):0)+'</td></tr>'; }).join('')+'</tbody></table></div>'
         :'<div class="muted" style="margin-top:10px">'+(RCS.view==='behind'?'Nobody needs attention.':'No supervisors here.')+'</div>')
-      +'<div class="muted" style="font-size:11.5px;margin-top:8px">Job description hours are set in each supervisor’s Employee File (✏ Edit record → Job Details → Supervision). Expected = those hours × '+SUP_LIC_WEEKS+' weeks, prorated to the last closed pay period. Provided = SUP PAID + SUP UNPAID sessions they ran. Supervisees need = the weekly licensure requirement of everyone whose Clinical supervisor is them.</div></div>';
+      +'<div class="muted" style="font-size:11.5px;margin-top:8px">Supervision capacity (hrs/week) is set on each supervisor’s Employee File → Job Details → Supervision. Expected = capacity × '+SUP_LIC_WEEKS+' weeks, prorated to the last closed pay period. Provided = SUP PAID + SUP UNPAID sessions they ran. Supervisees need = the weekly-equivalent requirement of everyone whose Clinical supervisor is them.</div></div>';
     return h;
   }catch(e){ console.error('rcSupHtml',e); return '<div class="ppu-card">Couldn’t load the Supervisor Report.</div>'; }
 }
