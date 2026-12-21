@@ -10416,7 +10416,7 @@ function docDestOptions(cur,mode){ const sel=function(v){ return v===cur?' selec
     +'<optgroup label="Credentialing tab"><option value="license"'+sel('license')+'>'+L('license')+'</option></optgroup>';
   if(mode==='bulk') h+='<optgroup label="Training & CEU tab"><option value="ceus"'+sel('ceus')+'>'+L('ceus')+'</option></optgroup>';
   if(mode==='bulk'||(typeof hbCan==='function'&&hbCan('see-comp'))) h+='<optgroup label="Comp & Benes tab (restricted)"><option value="comp"'+sel('comp')+'>'+L('comp')+'</option></optgroup>';
-  if(docPrivOK()) h+='<optgroup label="🔒 Private Docs (Super Admins only — the employee never sees these)">'+PRIV_CATS.map(function(c){ return '<option value="priv:'+c[0]+'"'+sel('priv:'+c[0])+'>🔒 '+c[1]+'</option>'; }).join('')+'</optgroup>';
+  if(docPrivOK()) h+='<optgroup label="🔒 Private Docs (Super Admins only — the employee never sees these)">'+privCats().map(function(c){ return '<option value="priv:'+c[0]+'"'+sel('priv:'+c[0])+'>🔒 '+c[1]+'</option>'; }).join('')+'</optgroup>';
   return h; }
 async function docPrivUpload(sid,f,cat,date,notes){
   if(!docPrivOK()){ showToast('🔒 Private Docs are for Super Admins'); return false; }
@@ -11805,7 +11805,62 @@ function switchRosterTab(k){ k=String(k||'demo'); if(k.indexOf('demo:')===0){ wi
 // writable only by the hardcoded super-admin accounts in storage.rules (isSuperStorage).
 const PRIV_CATS=[['investigation','Investigation'],['discipline','Corrective action / discipline'],['medical','Medical & accommodation'],['legal','Legal'],['separation','Separation'],['other','Other']];
 var PRIV={sid:null,list:null};
-function privCatLabel(k){ return (PRIV_CATS.find(function(c){ return c[0]===k; })||[k,k])[1]; }
+function privCatLabel(k){ return (privCats().find(function(c){ return c[0]===k; })||PRIV_CATS.find(function(c){ return c[0]===k; })||[k,k])[1]; }
+// ── c224 Employee profile options (Homebase Control Panel) — kv/app_emp_opts {priv:{cats:[{id,l}],def,help,reqDate,reqNote}} ──
+var EMPOPT={loaded:false,d:null,draft:null,chk:null};
+function empOpts(){ return (EMPOPT.d&&EMPOPT.d.priv)||{}; }
+function privCats(){ const c=empOpts().cats; return Array.isArray(c)&&c.length?c.map(function(x){ return [x.id,x.l]; }):PRIV_CATS; }
+async function empOptsLoad(force){ if(EMPOPT.loaded&&!force) return EMPOPT.d; try{ const r=await window.storage.get('app_emp_opts'); EMPOPT.d=r&&r.value?(JSON.parse(r.value)||{}):{}; }catch(e){ EMPOPT.d=EMPOPT.d||{}; } EMPOPT.loaded=true; return EMPOPT.d; }
+function empOptCanEdit(){ try{ if(pvOn()) return pvIsSA()||(pvCan('pd','manage')&&pvSc('pd','manage')==='all'); return isSuperAdminView(); }catch(e){ return false; } }
+async function hbmRenderEmpOpts(el){
+  el.innerHTML='<div class="hs-none">Loading…</div>'; await empOptsLoad(true); if(!document.getElementById('hbm-sec')) return;
+  const o=empOpts(), d=EMPOPT.draft||(EMPOPT.draft={cats:privCats().map(function(c){ return {id:c[0],l:c[1]}; }),def:o.def||'',help:o.help||'',reqDate:o.reqDate!==false,reqNote:!!o.reqNote});
+  const F='font:inherit;font-size:13.5px;padding:8px 10px;border:1px solid #d1d5db;border-radius:6px', used=function(id){ return (PRIV.list||[]).filter(function(x){ return x.cat===id; }).length; };
+  let h='<div class="hbm-head"><div><b>👤 Employee profile options</b><div class="hbm-sub">Settings for what you see on each person’s Employee File.</div></div></div>'
+   +'<div class="hbm-card" style="background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:14px 16px;margin-bottom:14px"><div style="font-weight:800;color:#122B67;font-size:15px">🔒 Private Docs</div>'
+   +'<div class="hbm-sub" style="margin:2px 0 10px">Who can see and upload Private Docs is set in <a href="#" onclick="event.preventDefault();HBM.sec=\'perm2\';renderAdmin()">Roles &amp; permissions → Private Docs</a> (View = see, Manage = upload and delete).</div>'
+   +'<div style="font-size:12px;font-weight:700;color:#4b5563;margin:6px 0 4px">Categories</div>'
+   +d.cats.map(function(c,i){ return '<div style="display:flex;gap:6px;align-items:center;padding:3px 0"><input style="'+F+';flex:1" maxlength="60" value="'+hesc(c.l)+'" aria-label="Category name" oninput="EMPOPT.draft.cats['+i+'].l=this.value">'
+      +'<button class="btn btn-secondary hbm-b" onclick="empOptMove('+i+',-1)"'+(i===0?' disabled':'')+' aria-label="Move up">↑</button><button class="btn btn-secondary hbm-b" onclick="empOptMove('+i+',1)"'+(i===d.cats.length-1?' disabled':'')+' aria-label="Move down">↓</button>'
+      +'<button class="btn btn-secondary hbm-b del" onclick="empOptDel('+i+')">Delete</button></div>'; }).join('')
+   +'<button class="btn btn-secondary" style="font-size:12.5px;margin-top:6px" onclick="EMPOPT.draft.cats.push({id:\'pc_\'+Date.now().toString(36),l:\'\'});hbmRefresh()">+ Add a category</button>'
+   +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px">'
+   +'<label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:#4b5563">Category picked first<select style="'+F+'" onchange="EMPOPT.draft.def=this.value"><option value="">First in the list</option>'+d.cats.filter(function(c){ return c.l; }).map(function(c){ return '<option value="'+hesc(c.id)+'"'+(d.def===c.id?' selected':'')+'>'+hesc(c.l)+'</option>'; }).join('')+'</select></label>'
+   +'<label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:#4b5563">Note shown under the upload button<input style="'+F+'" maxlength="200" value="'+hesc(d.help)+'" placeholder="PDF, Word, Excel or images, up to 25 MB each." oninput="EMPOPT.draft.help=this.value"></label>'
+   +'<label class="hbm-ck"><input type="checkbox"'+(d.reqDate?' checked':'')+' onchange="EMPOPT.draft.reqDate=this.checked"> Require a document date</label>'
+   +'<label class="hbm-ck"><input type="checkbox"'+(d.reqNote?' checked':'')+' onchange="EMPOPT.draft.reqNote=this.checked"> Require a short note</label></div>'
+   +'<div style="display:flex;gap:8px;margin-top:12px;align-items:center"><button class="btn btn-primary" onclick="empOptSave()">Save Private Docs settings</button><span style="font-size:11.5px;color:#9ca3af">Renaming a category keeps its documents. Deleting one leaves its documents under “Other”.</span></div></div>'
+   +'<div class="hbm-card" style="background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:14px 16px"><div style="font-weight:800;color:#122B67;font-size:15px">🔎 Check file upload access</div>'
+   +'<div class="hbm-sub" style="margin:2px 0 10px">If uploads to someone’s Employee File (including Private Docs) are refused, the person having trouble opens this and presses <b>Run the check</b> while signed in as themselves. It tests their access and says what’s wrong in plain words.</div>'
+   +'<button class="btn btn-secondary" onclick="empAccessCheck()">Run the check</button><div id="emp-chk" style="margin-top:10px">'+(EMPOPT.chk||'')+'</div></div>';
+  el.innerHTML=h; }
+function empOptMove(i,dir){ const a=EMPOPT.draft.cats, j=i+dir; if(j<0||j>=a.length) return; const t=a[i]; a[i]=a[j]; a[j]=t; hbmRefresh(); }
+function empOptDel(i){ const c=EMPOPT.draft.cats[i]; if(!c) return; if(EMPOPT.draft.cats.length<=1){ showToast('⚠ Keep at least one category'); return; } if(c.l&&!confirm('Delete the category “'+c.l+'”? Documents already in it will show as “Other”.')) return; EMPOPT.draft.cats.splice(i,1); hbmRefresh(); }
+async function empOptSave(){ try{ const d=EMPOPT.draft, cats=[], seen={};
+    for(const c of d.cats){ const l=String(c.l||'').replace(/\s+/g,' ').trim(); if(!l) continue; if(seen[l.toLowerCase()]){ showToast('⚠ “'+l+'” is listed twice'); return; } seen[l.toLowerCase()]=1; cats.push({id:c.id,l:l}); }
+    if(!cats.length){ showToast('⚠ Add at least one category'); return; }
+    if(d.reqDate===undefined) d.reqDate=true;
+    await empOptsLoad(true); const all=Object.assign({},EMPOPT.d||{}); all.priv={cats:cats,def:cats.some(function(c){ return c.id===d.def; })?d.def:'',help:String(d.help||'').trim().slice(0,200),reqDate:!!d.reqDate,reqNote:!!d.reqNote,at:new Date().toISOString(),by:(typeof libWhoAmI==='function'?libWhoAmI():'')||''};
+    if(!(await window.storage.set('app_emp_opts',JSON.stringify(all)))) throw new Error('save');
+  }catch(e){ console.error('empOptSave',e); showToast('⚠ Could not save — check your access'); return; }
+  EMPOPT.draft=null; await empOptsLoad(true); showToast('🔒 Private Docs settings saved'); hbmRefresh(); }
+// File upload access check — runs as the signed-in person (window.hbAccessCheck lives in the Firebase module)
+async function empAccessCheck(){ const el=document.getElementById('emp-chk'); if(!el) return; el.innerHTML='<div class="hs-none">Checking…</div>';
+  let r=null; try{ r=window.hbAccessCheck?await window.hbAccessCheck():null; }catch(e){ r={err:String(e)}; }
+  if(!r){ el.innerHTML='<div class="hs-none">The check runs on the live site (not in the preview).</div>'; return; }
+  const me=homeMe(), sa=(function(){ try{ return isSuperAdminView(); }catch(e){ return false; } })(), pdM=(function(){ try{ return pvOn()&&pvCan('pd','manage'); }catch(e){ return false; } })();
+  const row=function(ok,t,why){ return '<div style="display:flex;gap:10px;padding:7px 0;border-bottom:1px solid #eef0f4"><span style="font-size:16px">'+(ok===true?'✅':ok===false?'⛔':'ℹ️')+'</span><div><b>'+t+'</b>'+(why?'<div style="font-size:12.5px;color:#475569;margin-top:2px">'+why+'</div>':'')+'</div></div>'; };
+  const cl=r.claims||{}, role=String((r.userRole&&r.userRole.role)||''), sync=r.sync||{};
+  let h=row(null,'Signed in as '+hesc(r.email||'?'),me?'Homebase matched this to the staff record for <b>'+hesc(me['Clinician']||'')+'</b>'+(me['Email Address']&&String(me['Email Address']).toLowerCase()!==String(r.email||'').toLowerCase()?' — <b style="color:#b42318">but that record’s email is '+hesc(me['Email Address'])+'</b>. The security rules look people up by the sign-in email, so fix the email on the staff record (Roster → Edit record), then sign out and back in.':''):'<b style="color:#b42318">No staff record has this email.</b> Add it to their Roster record.');
+  h+=row(sa||pdM,'In Homebase: '+(sa?'Super Admin':pdM?'Private Docs · Manage':'no Private Docs upload rights'),sa||pdM?'':'Give them Private Docs at Manage in Roles &amp; permissions.');
+  h+=row(role==='superadmin'?true:(sa?false:(pdM?null:false)),'Security role on file (userRoles): '+(role?hesc(role):'none'),role==='superadmin'?'':role?'The database rules see them as “'+hesc(role)+'”, not Super Admin.'+' To fix: a Super Admin who can upload (e.g. Michael) opens any person on the Roster and saves their record — that re-writes everyone’s security roles — then this person signs out and back in.':'No security role is stored for this sign-in email — usually the staff record’s email doesn’t match the Google account. Fix the email on their Roster record and save it (that writes the security role), then they sign out and back in.');
+  h+=row(sync.ok===true,'Permission sync (Cloud Function syncMyClaims): '+(sync.ok?'working':'not working'),sync.ok?'':'Error: '+hesc(sync.err||'unknown')+'. '+(/not-found|NOT_FOUND|internal|unavailable/i.test(sync.err||'')?'The Cloud Functions probably weren’t deployed — run the deploy with <code>functions</code> included (cd functions &amp;&amp; npm install first).':'Ask Michael or Will to check the Cloud Functions logs.'));
+  h+=row(cl.hbRole==='superadmin'||((cl.hbLv||{}).pd>=2)?true:false,'File storage sees: '+(cl.hbRole?hesc(cl.hbRole):'no role')+((cl.hbLv||{}).pd?' · Private Docs level '+cl.hbLv.pd:''),cl.hbRole==='superadmin'||((cl.hbLv||{}).pd>=2)?'':'File storage can’t read the database, so it relies on this. It stays empty until the sync above works and the security role is right.');
+  const st=r.storage||{}; h+=row(st.priv===true,'Test upload to Private Docs: '+(st.priv===true?'allowed':'refused'),st.priv===true?'':'('+hesc(st.privErr||'')+')');
+  h+=row(st.staff===true,'Test upload to someone else’s Employee File (Non-Private Docs): '+(st.staff===true?'allowed':'refused'),st.staff===true?'':'('+hesc(st.staffErr||'')+')');
+  const txt='Homebase access check '+new Date().toLocaleString()+'\nemail: '+(r.email||'')+'\nstaff: '+(me?me['Clinician']+' / '+(me['Email Address']||''):'none')+'\nHomebase: '+(sa?'Super Admin':pdM?'pd manage':'none')+'\nuserRoles: '+(role||'none')+'\nsync: '+(sync.ok?'ok':'ERR '+(sync.err||''))+'\nclaims: '+JSON.stringify(cl)+'\nstorage: priv='+st.priv+' '+(st.privErr||'')+' / staff='+st.staff+' '+(st.staffErr||'');
+  h+='<button class="btn btn-secondary" style="font-size:12.5px;margin-top:8px" onclick="navigator.clipboard&&navigator.clipboard.writeText(this.dataset.t).then(function(){ showToast(\'📋 Copied\'); })" data-t="'+hesc(txt)+'">📋 Copy the details (to send to Michael or Will)</button>';
+  EMPOPT.chk=h; el.innerHTML=h; }
 // ══ c183: Employee File → Non-Private Docs → Documents to sign ══
 // HR (Handbook & Manuals: Manage) can ask ONE person to sign any document that already exists in Documents & sign-offs.
 // Stored on the document: policies/{pid}.extra[sid] = {due, by, at, note}. polAssigned() treats that person as in the
@@ -11950,7 +12005,7 @@ async function pfLoadSigned(sid){
 async function privDocsLoad(sid){
   const el=document.getElementById('priv-docs'); if(!el) return;
   try{ if(!window.privDocsStore){ el.innerHTML='<div class="hs-none">Private Docs load on the live site.</div>'; return; }
-    PRIV.sid=sid; PRIV.list=(await window.privDocsStore.list(sid))||[]; if(!document.getElementById('priv-docs')) return; el.innerHTML=privDocsHtml(sid)+privConvHtml(sid); }
+    try{ await empOptsLoad(); }catch(e){} PRIV.sid=sid; PRIV.list=(await window.privDocsStore.list(sid))||[]; if(!document.getElementById('priv-docs')) return; el.innerHTML=privDocsHtml(sid)+privConvHtml(sid); }
   catch(e){ console.error(e); el.innerHTML='<div class="hs-none">Couldn’t load Private Docs.</div>'; }
 }
 function privDocsHtml(sid){
@@ -11958,11 +12013,11 @@ function privDocsHtml(sid){
   const F='font:inherit;font-size:13px;padding:7px 9px;border:1px solid #d1d5db;border-radius:8px';
   let h='<div class="pa-sec" style="margin-top:6px"><div class="pa-h">🔒 Private Docs<span class="pa-hn">Super Admins only — the employee and other admins can’t see these</span></div><div style="padding:12px 16px">'
     +'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;align-items:end">'
-    +'<label style="display:flex;flex-direction:column;gap:3px;font-size:11.5px;font-weight:700;color:#6b7280">Category<select id="priv-cat" style="'+F+'">'+PRIV_CATS.map(function(c){ return '<option value="'+c[0]+'">'+c[1]+'</option>'; }).join('')+'</select></label>'
-    +'<label style="display:flex;flex-direction:column;gap:3px;font-size:11.5px;font-weight:700;color:#6b7280">Document date<input id="priv-date" type="date" style="'+F+'" value="'+capISO(new Date())+'"></label>'
-    +'<label style="display:flex;flex-direction:column;gap:3px;font-size:11.5px;font-weight:700;color:#6b7280;grid-column:span 2">Note (optional)<input id="priv-note" style="'+F+'" placeholder="Short description"></label>'
+    +'<label style="display:flex;flex-direction:column;gap:3px;font-size:11.5px;font-weight:700;color:#6b7280">Category<select id="priv-cat" style="'+F+'">'+privCats().map(function(c){ return '<option value="'+c[0]+'"'+(empOpts().def===c[0]?' selected':'')+'>'+hesc(c[1])+'</option>'; }).join('')+'</select></label>'
+    +'<label style="display:flex;flex-direction:column;gap:3px;font-size:11.5px;font-weight:700;color:#6b7280">Document date'+(empOpts().reqDate!==false?' *':'')+'<input id="priv-date" type="date" style="'+F+'" value="'+capISO(new Date())+'"></label>'
+    +'<label style="display:flex;flex-direction:column;gap:3px;font-size:11.5px;font-weight:700;color:#6b7280;grid-column:span 2">'+(empOpts().reqNote?'Note *':'Note (optional)')+'<input id="priv-note" style="'+F+'" placeholder="Short description"></label>'
     +'<label class="btn btn-primary" style="font-size:13px;cursor:pointer;text-align:center">⬆ Upload files<input type="file" multiple style="display:none" onchange="privDocsUpload(\''+sid+'\',this)"></label></div>'
-    +'<div style="font-size:11.5px;color:#9ca3af;margin-top:6px">PDF, Word, Excel or images, up to 25 MB each.</div></div>';
+    +'<div style="font-size:11.5px;color:#9ca3af;margin-top:6px">'+hesc(empOpts().help||'PDF, Word, Excel or images, up to 25 MB each.')+'</div></div>';
   if(!L.length) return h+'<div style="padding:4px 16px 16px;color:#9ca3af;font-size:13px">No private documents yet.</div></div>';
   h+='<div style="overflow-x:auto"><table class="rc-t" style="margin:0"><thead><tr><th class="l">Document</th><th class="l">Category</th><th class="l">Date</th><th class="l">Added by</th><th></th></tr></thead><tbody>'
     +L.map(function(d){ return '<tr><td class="l"><button class="hcal-link" onclick="privDocsOpen(\''+hesc(d.__id)+'\')">📄 '+hesc(d.name||'file')+'</button>'+(d.notes?'<div class="muted" style="font-size:11.5px">'+hesc(d.notes)+'</div>':'')+'</td>'
@@ -11973,6 +12028,7 @@ function privDocsHtml(sid){
 async function privDocsUpload(sid,inp){
   try{ const files=[].slice.call(inp.files||[]); inp.value=''; if(!files.length) return;
     const cat=(document.getElementById('priv-cat')||{}).value||'other', date=(document.getElementById('priv-date')||{}).value||'', notes=String((document.getElementById('priv-note')||{}).value||'').trim();
+    if(empOpts().reqDate!==false&&!date){ showToast('⚠ Add the document date first'); return; } if(empOpts().reqNote&&!notes){ showToast('⚠ Add a short note first'); return; }
     let ok=0;
     for(const f of files){
       if(f.size>25*1024*1024){ showToast('⚠ '+f.name+' is larger than 25 MB'); continue; }
@@ -16629,7 +16685,7 @@ function rtDelete(kind,from){
 function renderAdmin(){
   const outer=document.getElementById('admin-body'); if(!outer) return;
   const sec=hbmShell(outer); if(!sec) return;
-  try{ if(HBM.sec==='payset'){ sec.innerHTML='<div id="coderules-body" style="width:100%"></div>'; CR.draft=CR.dirty?CR.draft:null; renderCodeRules(); return; } if(HBM.sec==='sugg'){ hbmRenderSugg(sec); return; } if(HBM.sec==='perm2'){ pv2Render(sec); return; } if(HBM.sec==='bulk'){ sec.innerHTML='<div id="ceu-upload-body"></div>'; renderCeuUpload(); return; } if(HBM.sec==='offices'){ hbmRenderOffices(sec); return; } if(HBM.sec==='locations'){ hbmRenderLocations(sec); return; } if(HBM.sec==='groups'){ hbmRenderGroups(sec); return; } if(HBM.sec==='mtgset'){ hbmRenderMtgSet(sec); return; } if(HBM.sec==='hrgoal'){ hrgRender(sec); return; } if(HBM.sec==='ipq'){ ipcRender(sec); return; } if(HBM.sec==='offb'){ offTplRender(sec); return; } if(HBM.sec==='rt'){ sec.innerHTML='<div class="hbm-head"><div><b>Roles &amp; job titles</b><div class="hbm-sub">The roles and job titles you pick from on each employee record. Add, rename or delete them here — renaming or deleting one that people hold asks where to move them and updates their records.</div></div></div>'+rtHtml(); return; } if(HBM.sec==='ins'){ insRender(sec); return; } if(HBM.sec==='ben'){ benRender(sec); return; } if(HBM.sec==='docs'){ polSettingsRender(sec); return; } if(HBM.sec==='alerts'){ hbmRenderAlerts(sec); return; } if(HBM.sec==='news'){ hbmRenderNews(sec); return; } if(HBM.sec==='events'){ hbmRenderEvents(sec); return; } }catch(e){ console.error(e); }
+  try{ if(HBM.sec==='payset'){ sec.innerHTML='<div id="coderules-body" style="width:100%"></div>'; CR.draft=CR.dirty?CR.draft:null; renderCodeRules(); return; } if(HBM.sec==='sugg'){ hbmRenderSugg(sec); return; } if(HBM.sec==='perm2'){ pv2Render(sec); return; } if(HBM.sec==='bulk'){ sec.innerHTML='<div id="ceu-upload-body"></div>'; renderCeuUpload(); return; } if(HBM.sec==='offices'){ hbmRenderOffices(sec); return; } if(HBM.sec==='locations'){ hbmRenderLocations(sec); return; } if(HBM.sec==='groups'){ hbmRenderGroups(sec); return; } if(HBM.sec==='mtgset'){ hbmRenderMtgSet(sec); return; } if(HBM.sec==='hrgoal'){ hrgRender(sec); return; } if(HBM.sec==='ipq'){ ipcRender(sec); return; } if(HBM.sec==='offb'){ offTplRender(sec); return; } if(HBM.sec==='empopts'){ hbmRenderEmpOpts(sec); return; } if(HBM.sec==='rt'){ sec.innerHTML='<div class="hbm-head"><div><b>Roles &amp; job titles</b><div class="hbm-sub">The roles and job titles you pick from on each employee record. Add, rename or delete them here — renaming or deleting one that people hold asks where to move them and updates their records.</div></div></div>'+rtHtml(); return; } if(HBM.sec==='ins'){ insRender(sec); return; } if(HBM.sec==='ben'){ benRender(sec); return; } if(HBM.sec==='docs'){ polSettingsRender(sec); return; } if(HBM.sec==='alerts'){ hbmRenderAlerts(sec); return; } if(HBM.sec==='news'){ hbmRenderNews(sec); return; } if(HBM.sec==='events'){ hbmRenderEvents(sec); return; } }catch(e){ console.error(e); }
   renderAdminRoles(sec);
 }
 function renderAdminRoles(body){
@@ -19136,7 +19192,7 @@ async function fileUpload(path, f){
 }
 // c195: plain-words reason for a failed upload
 function fileErrMsg(name){ const c=window.FILE_LAST_ERR||'';
-  if(c==='storage/unauthorized') return '⛔ “'+name+'” wasn’t uploaded — file storage doesn’t recognise your access yet. Ask Michael or Will to deploy the latest storage rules and Cloud Functions, then reload.';
+  if(c==='storage/unauthorized') return '⛔ “'+name+'” wasn’t uploaded — file storage doesn’t recognise your access. Open Homebase Control Panel → Employee profile options → Check file upload access to see why.';
   if(c==='storage/quota-exceeded'||c==='storage/retry-limit-exceeded') return '⚠ “'+name+'” wasn’t uploaded — file storage is unavailable right now (billing or connection). Try again later.';
   return '⚠ “'+name+'” wasn’t uploaded'+(c?' ('+c+')':'')+'. Please try again.'; }
 async function fileRemove(path){ try{ if(path && window.fileStore) await window.fileStore.del(path); }catch(e){} }
@@ -21734,7 +21790,7 @@ async function newsTypesSave(){
     NTYPE_DRAFT=null; showToast('🏷 Post types saved'); hbmRefresh(); try{ newsRepaint(); }catch(e){}
   }catch(e){ console.error('newsTypesSave',e); showToast('⚠ Could not save the types'); } }
 // ══ the page ══
-function hbmSections(){ try{ if(pvOn()) return pvHbmSections(); }catch(e){ return []; } const s=[]; try{ if(isAdminView()) s.push(['groups','👪 Group control panel'],['mtgset','🕒 Meeting & admin time settings'],['hrgoal','🎯 Clinical hours goal'],['ipq','🗂 Clinical profile questions']); }catch(e){} if(hbmCanContent()){ s.push(['news','📣 Announcements'],['events','📅 Events calendar'],['locations','📍 Locations']); } try{ if(hbCan('manage-offices')) s.push(['offices','🚪 Office settings']); }catch(e){} try{ if(isAdminView()) s.push(['offb','🚪 Offboarding checklist']); }catch(e){} if(hbmCanRoles()){ s.push(['perm2','🔐 Roles & permissions'],['rt','🏷 Roles & job titles']); s.push(['roles','🗂 Current roles (in effect now)']); } try{ if(isSuperAdminView()) s.push(['sugg','📬 Suggestions']); }catch(e){} try{ if(isAdminView()) s.push(['bulk','📂 Bulk record upload']); }catch(e){} try{ if(isSuperAdminView()) s.push(['docs','✍️ Documents & sign-offs'],['ins','🏥 Insurance Catalogue'],['ben','🩺 Benefits & premiums'],['payset','💵 Payroll Settings']); }catch(e){} return s; }
+function hbmSections(){ try{ if(pvOn()) return pvHbmSections(); }catch(e){ return []; } const s=[]; try{ if(isAdminView()) s.push(['groups','👪 Group control panel'],['mtgset','🕒 Meeting & admin time settings'],['hrgoal','🎯 Clinical hours goal'],['ipq','🗂 Clinical profile questions']); }catch(e){} if(hbmCanContent()){ s.push(['news','📣 Announcements'],['events','📅 Events calendar'],['locations','📍 Locations']); } try{ if(hbCan('manage-offices')) s.push(['offices','🚪 Office settings']); }catch(e){} try{ if(isAdminView()) s.push(['offb','🚪 Offboarding checklist']); }catch(e){} try{ if(isSuperAdminView()) s.push(['empopts','👤 Employee profile options']); }catch(e){} if(hbmCanRoles()){ s.push(['perm2','🔐 Roles & permissions'],['rt','🏷 Roles & job titles']); s.push(['roles','🗂 Current roles (in effect now)']); } try{ if(isSuperAdminView()) s.push(['sugg','📬 Suggestions']); }catch(e){} try{ if(isAdminView()) s.push(['bulk','📂 Bulk record upload']); }catch(e){} try{ if(isSuperAdminView()) s.push(['docs','✍️ Documents & sign-offs'],['ins','🏥 Insurance Catalogue'],['ben','🩺 Benefits & premiums'],['payset','💵 Payroll Settings']); }catch(e){} return s; }
 // New permissions: one area per Homebase Control Panel section (Nov 18 2026)
 function pvHbmSections(){ const s=[], C=function(k,l){ return pvCan(k,l||'manage')&&pvSc(k,l||'manage')==='all'; };   // c127: Control Panel = practice-wide settings — 'manage their own' (e.g. a therapist's own profile or meetings) doesn't count
   if(C('mtg')) s.push(['groups','👪 Group control panel'],['mtgset','🕒 Meeting & admin time settings']);
@@ -21743,6 +21799,7 @@ function pvHbmSections(){ const s=[], C=function(k,l){ return pvCan(k,l||'manage
   if(C('news')) s.push(['news','📣 APP News and Updates']); if(C('cal')) s.push(['events','📅 Events calendar']);
   if(C('loc')) s.push(['locations','📍 Locations']); if(C('obs')) s.push(['offices','🚪 Office settings']);
   if(C('onb')) s.push(['offb','🚪 Offboarding checklist']);
+  if(C('pd')||pvIsSA()) s.push(['empopts','👤 Employee profile options']);
   if(C('perm','view')) s.push(['perm2','🔐 Roles & permissions']); if(C('perm')||pvIsSA()) s.push(['rt','🏷 Roles & job titles']); if(pvIsSA()) s.push(['roles','🗂 Access levels (old system)']);
   if(C('sugg','view')) s.push(['sugg','📬 Suggestions']); if(C('bulk')) s.push(['bulk','📂 Bulk record upload']); if(C('hbm')) s.push(['docs','✍️ Documents & sign-offs']);
   if(C('ins')) s.push(['ins','🏥 Insurance Catalogue']); if(C('ben')) s.push(['ben','🩺 Benefits & premiums']); if(C('pset')) s.push(['payset','💵 Payroll Settings']);
@@ -21751,7 +21808,7 @@ function hbmShell(body){
   const secs=hbmSections(); if(!secs.length){ body.innerHTML='<div style="padding:24px;text-align:center;color:#9a6212">🔒 Homebase Control Panel is for Admins.</div>'; return null; }
   if(!HBM.sec||!secs.some(function(x){ return x[0]===HBM.sec; })) HBM.sec=secs[0][0];
   // Side navigation (Nov 2026): sections grouped down the left instead of rows of tabs across the top.
-  const GROUPS=[['Communication',['alerts','news','events']],['Sites & offices',['locations','offices']],['Groups & meetings',['groups','mtgset']],['Insights & goals',['hrgoal']],['Intake',['ipq']],['People & access',['offb','perm2','rt','roles']],['Feedback',['sugg']],['Records',['docs','bulk']],['Billing & payroll',['ins','ben','payset']]];
+  const GROUPS=[['Communication',['alerts','news','events']],['Sites & offices',['locations','offices']],['Groups & meetings',['groups','mtgset']],['Insights & goals',['hrgoal']],['Intake',['ipq']],['People & access',['empopts','offb','perm2','rt','roles']],['Feedback',['sugg']],['Records',['docs','bulk']],['Billing & payroll',['ins','ben','payset']]];
   const by={}; secs.forEach(function(x){ by[x[0]]=x[1]; });
   const item=function(k){ const lab=by[k]; const m=String(lab).match(/^(\S+)\s+(.*)$/)||[0,'',lab];
     return '<button class="hbm-nl'+(HBM.sec===k?' on':'')+'" aria-current="'+(HBM.sec===k?'page':'false')+'" onclick="hbmGoSec(\''+k+'\')"><span class="ic" aria-hidden="true">'+m[1]+'</span><span>'+hesc(m[2])+'</span></button>'; };
@@ -23428,6 +23485,7 @@ async function boot() { // called by the Firebase auth module once sign-in compl
   await loadRoles();
   try{ await loadPermRoles(); }catch(e){}
   try{ await pv2Load(); }catch(e){ console.error(e); }   // new Roles & permissions — must be in before the first render
+  try{ await empOptsLoad(); }catch(e){}   // c224 Employee profile options (Private Docs categories)
   await loadPhotos();
   await loadCompChecklist();
   try{ const r=await window.storage.get('app_comp_data'); if(r&&r.value){ COMP_DATA=JSON.parse(r.value)||{}; } }catch(e){}
@@ -29306,6 +29364,21 @@ window.hbSyncClaims = async function(force){
   } catch (e) { console.warn('syncMyClaims', (e && e.code) || e); return false; }
 };
 const db = getFirestore(fbApp);
+// c224: file upload access check (Homebase Control Panel → Employee profile options) — runs as the signed-in person
+window.hbAccessCheck = async function(){
+  const u = auth.currentUser; if (!u) return { err: 'not signed in' };
+  const out = { email: String(u.email || '').toLowerCase(), sync: {}, storage: {} };
+  try { const r = await Promise.race([httpsCallable(_fns, 'syncMyClaims')({}), new Promise((_, j) => setTimeout(() => j(new Error('timeout')), 10000))]); out.sync = { ok: true, data: r && r.data }; }
+  catch (e) { out.sync = { ok: false, err: String((e && (e.code || e.message)) || e) }; }
+  try { const t = await u.getIdTokenResult(true); const c = t.claims || {}; out.claims = { hbRole: c.hbRole || '', hbSid: c.hbSid || '', hbOn: !!c.hbOn, hbLv: c.hbLv || {} }; } catch (e) { out.claims = {}; }
+  try { const d = await getDoc(doc(db, 'userRoles', out.email)); out.userRole = d.exists() ? d.data() : null; } catch (e) { out.userRole = null; }
+  const blob = new Blob(['Homebase access check — safe to delete'], { type: 'text/plain' }), stamp = Date.now().toString(36);
+  const tryPut = async (path) => { try { const r = sRef(_sto, path); await uploadBytes(r, blob, { contentType: 'text/plain' }); try { await deleteObject(r); } catch (e) {} return [true, '']; } catch (e) { return [false, String((e && e.code) || e)]; } };
+  const sid = (out.claims && out.claims.hbSid) || window.AUTH_STAFF_ID || 'unknown';
+  let x = await tryPut('privateDocs/_check/' + stamp + '/check.txt'); out.storage.priv = x[0]; out.storage.privErr = x[1];
+  x = await tryPut('staffFiles/_check/doc_' + (stamp + Math.random().toString(36).slice(2)).replace(/[^a-z0-9]/g, '').slice(0, 14) + '/check.txt'); out.storage.staff = x[0]; out.storage.staffErr = x[1];
+  return out;
+};
 
 // Last-written JSON per doc, so saves only write what actually changed.
 const _last = { staff: {}, priv: {}, cred: {}, photos: {}, roles: {} };
