@@ -17451,7 +17451,7 @@ function capPPGo(sid,idx){
     PSNAP.fromCap={sid:sid,view:CAPV.view}; paySnapGo(sid,capISO(st),capISO(en)); }catch(e){ console.error(e); }
 }
 function capTabSet(t){ CAPV.tab=t; document.querySelectorAll('.cdx-tabs .cdx-tab').forEach(function(b){ b.classList.toggle('on',b.getAttribute('data-t')===t); }); document.querySelectorAll('.cdx-pane').forEach(function(p){ p.style.display=p.getAttribute('data-t')===t?'':'none'; }); }
-const CAP_VIEW_TITLES={goalpp:'Clinical hours each pay period vs goal',cum:'Clinical hours vs goal — year to date',pp:'Over / under goal — each pay period',team:'Attainment by site — year to date, each pay period',teamhrs:'Clinical hours by site — each pay period',sessint:'Intakes — each pay period',ns:'No-shows — each pay period',grp:'Group sessions — each pay period',types:'Sessions by type — each pay period',del:'In person vs virtual — each pay period'};
+const CAP_VIEW_TITLES={hrs:'Clinical hours each pay period + year to date',goalpp:'Clinical hours each pay period vs goal',cum:'Clinical hours vs goal — year to date',pp:'Over / under goal — each pay period',team:'Attainment by site — year to date, each pay period',teamhrs:'Clinical hours by site — each pay period',sessint:'Intakes — each pay period',ns:'No-shows — each pay period',grp:'Group sessions — each pay period',types:'Sessions by type — each pay period',del:'In person vs virtual — each pay period'};
 function capCurView(){ return String(CAPV.sid||'').indexOf('__prac')===0?CAPP.view:CAPV.view; }
 function capViewSet(v){ if(String(CAPV.sid||'').indexOf('__prac')===0) CAPP.view=v; else CAPV.view=v; const cum=document.getElementById('cdx-v-cum'), alt=document.getElementById('cdx-v-alt'), t=document.getElementById('cdx-t');
   if(t) t.textContent=CAP_VIEW_TITLES[v]||'';
@@ -17518,7 +17518,7 @@ function capAltChartPrac(view,host,s){
         +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">'+sites.map(function(k,ix){ const on=(s.Team||'')===k; return '<button onclick="CAPP.site=\''+hesc(k==='—'?'':k)+'\';HRG.sel=null;renderReportCenter()" style="font:inherit;font-size:12px;font-weight:700;border-radius:20px;padding:3px 10px;cursor:pointer;border:2px solid '+COL[ix%COL.length]+';background:'+(on?COL[ix%COL.length]:'#fff')+';color:'+(on?'#fff':'#122B67')+'">'+hesc(rcTeamLab(k)||k)+' · '+by[k].n+(by[k].n?'':' clinicians')+'</button>'; }).join('')
         +(s.Team?'<button onclick="CAPP.site=\'\';renderReportCenter()" style="font:inherit;font-size:12px;font-weight:700;border-radius:20px;padding:3px 10px;cursor:pointer;border:1px solid #d4dbe6;background:#fff;color:#122B67">All sites</button>':'')+'</div>'
         +(last>=0?'<svg viewBox="0 0 '+W+' '+H+'" width="100%" style="display:block">'+svg+'</svg><div class="cdx-tip" id="cdx-tip"></div>':'<div class="cdx-muted" style="padding:30px 0;text-align:center">No pay periods with hours yet this year.</div>');
-      const tip=document.getElementById('cdx-tip'); host.querySelectorAll('.cdx-hz').forEach(function(el){ el.addEventListener('mousemove',function(e){ const r=host.getBoundingClientRect(); tip.textContent=el.getAttribute('data-t'); tip.style.display='block'; tip.style.left=Math.min(e.clientX-r.left+12,r.width-260)+'px'; tip.style.top=(e.clientY-r.top+12)+'px'; }); el.addEventListener('mouseleave',function(){ tip.style.display='none'; }); });
+      const tip=document.getElementById('cdx-tip'); host.querySelectorAll('.cdx-hz').forEach(function(el){ el.addEventListener('mousemove',function(e){ const r=host.getBoundingClientRect(); tip.textContent=el.getAttribute('data-t'); tip.style.display='block'; const z=parseFloat(getComputedStyle(document.body).zoom)||1, mx=(e.clientX-r.left)/z, W=r.width/z; tip.style.maxWidth='340px'; tip.style.whiteSpace='normal'; const tw=tip.offsetWidth||300; tip.style.left=Math.max(0,(mx+12+tw>W?mx-tw-12:mx+12))+'px'; tip.style.top=((e.clientY-r.top)/z+14)+'px'; }); el.addEventListener('mouseleave',function(){ tip.style.display='none'; }); });
       return; }
     // goalpp
     if(!s.Team){ host.innerHTML='<div class="cdx-muted" style="padding:20px 0;text-align:center">Loading…</div>'; hrgChartHtml(true).then(function(h){ if(document.getElementById('cdx-v-alt')===host&&capCurView()==='goalpp') host.innerHTML=h; }); return; }
@@ -17615,6 +17615,15 @@ function capVerdict(me,avg,tol){ if(me==null||avg==null) return ''; const d=me-a
 function capKBars(rows,unit){ const mx=Math.max.apply(null,rows.map(function(r){ return r[1]||0; }).concat([0.0001]))*1.15;
   return '<div class="cdx-bars">'+rows.map(function(r){ const v=r[1]; return '<div class="cdx-br'+(r[2]?' me':'')+'"><span class="cdx-bl">'+r[0]+'</span><span class="cdx-bt"><span style="width:'+(v==null?0:v/mx*100)+'%"></span></span><b>'+(v==null?'—':(Math.round(v*10)/10)+unit)+'</b></div>'; }).join('')+'</div>'; }
 // The other chart views (bars per pay period), labelled quietly: one small number per bar
+// c225: the hover label sits right on the bar (inside the chart), never off to the side
+function capHrsTip(el,on){ try{ const svg=el.ownerSVGElement, g=svg&&svg.querySelector('#cap-hrs-tip'); if(!g) return; if(!on){ g.style.display='none'; return; }
+    const t=g.querySelectorAll('text'), r=g.querySelector('rect'), pa=g.querySelector('path'), L=[el.getAttribute('data-l1'),el.getAttribute('data-l2'),el.getAttribute('data-l3')];
+    L.forEach(function(x,i){ t[i].textContent=x; }); g.style.display='';
+    const W=Math.max.apply(null,[].map.call(t,function(x){ return x.getComputedTextLength(); }))+22, H=60, vb=svg.viewBox.baseVal, cx=+el.getAttribute('data-cx'), y=+el.getAttribute('data-y');
+    const x=Math.max(4,Math.min(vb.width-W-4,cx-W/2)), top=Math.max(2,y-H-10);
+    r.setAttribute('x',x); r.setAttribute('y',top); r.setAttribute('width',W); r.setAttribute('height',H);
+    [[top+19],[top+36],[top+52]].forEach(function(a,i){ t[i].setAttribute('x',x+11); t[i].setAttribute('y',a[0]); });
+    pa.setAttribute('d','M'+(cx-6)+' '+(top+H-1)+' L'+cx+' '+(top+H+7)+' L'+(cx+6)+' '+(top+H-1)+' Z'); }catch(e){} }
 function capAltChart(view){
   const host=document.getElementById('cdx-v-alt'); if(!host) return; const sid=CAPV.sid, s=(STAFF||[]).find(function(x){ return x._id===sid; })||(CAPV.S&&CAPV.S._id===sid?CAPV.S:null); if(!s){ host.innerHTML=''; return; }
   const D=CAPV.data[sid], N=26, w=1000, h=300, top=26, bot=34, X=function(i){ return 50+i*(w-70)/N; }, bw=(w-70)/N*.62, M=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -17622,7 +17631,23 @@ function capAltChart(view){
   let svg=''; const ys=new Date(CAP_YEAR_START); for(let m=0;m<12;m++){ const d=new Date(ys.getFullYear(),ys.getMonth()+m,1), i=Math.max(0,(d-ys)/86400000/14); if(i>N) break; const x=X(i); svg+='<line x1="'+x+'" y1="'+top+'" x2="'+x+'" y2="'+(h-bot)+'" stroke="#f2f3f6"/><text x="'+(x+4)+'" y="'+(h-12)+'" font-size="12" fill="#6b7280">'+M[d.getMonth()]+'</text>'; }
   let legend='', note='';
   if(view==='goalpp'||view==='team'||view==='teamhrs'){ capAltChartPrac(view,host,s); return; }
-  if(view==='pp'){ let rows=[]; try{ rows=capPeriodRows(s,s._prac?CAPV.C:capCompute(s)); }catch(e){}
+  if(view==='hrs'){ let rows=[]; try{ rows=capPeriodRows(s,s._prac?CAPV.C:capCompute(s)); }catch(e){}
+    // c225: bars = clinical hours each pay period (left scale); line = running total for the year (right scale), dashed = goal to date
+    let ca=0, ce=0; const pts=rows.map(function(r){ ca+=r.actual; ce+=r.expected; return {r:r,ca:ca,ce:ce}; });
+    const mxB=Math.max(4,...rows.map(function(r){ return Math.max(r.actual,r.expected); }))*1.15, mxC=Math.max(1,ca,ce)*1.08, base=h-bot, scB=(h-top-bot)/mxB, scC=(h-top-bot)/mxC;
+    pts.forEach(function(p){ const r=p.r, cx=X(r.idx+.5), x=cx-bw/2, hh=Math.max(1,r.actual*scB), ey=base-r.expected*scB;
+      svg+='<rect x="'+x+'" y="'+(base-hh)+'" width="'+bw+'" height="'+hh+'" rx="3" fill="#122B67" opacity=".85"/>'
+        +'<line pointer-events="none" x1="'+(x-2)+'" y1="'+ey+'" x2="'+(x+bw+2)+'" y2="'+ey+'" stroke="#F2A54B" stroke-width="2.5"/>'
+        +'<rect x="'+(cx-(w-70)/N/2)+'" y="'+top+'" width="'+((w-70)/N)+'" height="'+(h-top-bot)+'" fill="transparent" style="cursor:pointer" onclick="capPPAsk(event,\''+hesc(sid)+'\','+r.idx+')" onmouseenter="capHrsTip(this,1)" onmouseleave="capHrsTip(this,0)" data-cx="'+cx+'" data-y="'+Math.min(base-hh,ey)+'" data-l1="'+hesc(r.label+' · '+r.range+(r.prov?' · not closed yet':''))+'" data-l2="'+(Math.round(r.actual*10)/10)+' hrs this pay period · goal '+(Math.round(r.expected*10)/10)+'" data-l3="Year to date '+(Math.round(p.ca*10)/10).toLocaleString('en-US')+' hrs · goal '+(Math.round(p.ce*10)/10).toLocaleString('en-US')+' ('+(p.ce>0?Math.round(p.ca/p.ce*100):0)+'%)"/>'
+        +(hh>16?'<text x="'+cx+'" y="'+(base-hh+12)+'" font-size="'+(rows.length>20?9:10)+'" fill="#fff" font-weight="700" text-anchor="middle" pointer-events="none">'+Math.round(r.actual)+'</text>':''); });
+    if(pts.length){ const ln=function(k,col,dash){ return '<polyline pointer-events="none" fill="none" stroke="'+col+'" stroke-width="'+(dash?2:3)+'"'+(dash?' stroke-dasharray="6 5"':'')+' points="'+pts.map(function(p){ return X(p.r.idx+.5)+','+(base-p[k]*scC); }).join(' ')+'"/>'; };
+      svg+=ln('ce','#9fb0d6',true)+ln('ca','#18A9B6',false);
+      pts.forEach(function(p){ svg+='<circle cx="'+X(p.r.idx+.5)+'" cy="'+(base-p.ca*scC)+'" r="3.5" fill="#18A9B6" pointer-events="none"/>'; });
+      svg+='<g id="cap-hrs-tip" style="display:none" pointer-events="none"><rect rx="8" fill="#122B67" stroke="#fff" stroke-width="1.5"/><text fill="#fff" font-size="12" font-weight="800"></text><text fill="#fff" font-size="11.5"></text><text fill="#9fe0e6" font-size="11.5" font-weight="700"></text><path fill="#122B67"/></g>'; }
+    const LZ=pts[pts.length-1];
+    legend=(LZ?'<div style="font-size:14px;color:#0b6b73;font-weight:800;margin-bottom:3px">Year to date: '+Math.round(LZ.ca).toLocaleString('en-US')+' clinical hrs · '+(LZ.ce>0?Math.round(LZ.ca/LZ.ce*100):0)+'% of goal to date ('+Math.round(LZ.ce).toLocaleString('en-US')+')</div>':'')+'<span style="color:#122B67">■</span> clinical hours each pay period (number on the bar) · <span style="color:#F2A54B">▬</span> that pay period’s goal · <span style="color:#18A9B6">●━</span> year to date (running total) · <span style="color:#9fb0d6">╌</span> goal to date · point at a bar for its numbers · click to open that pay period’s snapshot';
+    if(!rows.length) note='No pay periods with hours yet this year.';
+  } else if(view==='pp'){ let rows=[]; try{ rows=capPeriodRows(s,s._prac?CAPV.C:capCompute(s)); }catch(e){}
     const mx=Math.max(4,...rows.map(function(r){ return Math.abs(r.diff); })), base=top+(h-top-bot)/2, sc=(h-top-bot)/2/mx*.85;
     svg+='<line x1="50" y1="'+base+'" x2="'+(w-20)+'" y2="'+base+'" stroke="#cbd2df"/>'+T(46,base+4,'goal','#6b7280','end',600);
     rows.forEach(function(r){ const cx=X(r.idx+.5), x=cx-bw/2, full=r.leaveDays>=14&&r.expected<=0.05;
@@ -17661,7 +17686,7 @@ function capAltChart(view){
       :'<span style="color:#F2A54B">■</span> group sessions (90853) each pay period';
     if(!Object.keys(D.pp).length) note='No closed pay periods yet this year.'; }
   host.innerHTML='<div style="font-size:12px;color:#6b7280;margin-bottom:4px">'+legend+'</div>'+(note?'<div class="cdx-muted" style="padding:30px 0;text-align:center">'+note+'</div>':'<svg viewBox="0 0 '+w+' '+h+'" width="100%" style="display:block">'+svg+'</svg><div class="cdx-tip" id="cdx-tip"></div>');
-  const tip=document.getElementById('cdx-tip'), card=host; host.querySelectorAll('.cdx-hz').forEach(function(el){ el.addEventListener('mousemove',function(e){ const r=card.getBoundingClientRect(); tip.textContent=el.getAttribute('data-t'); tip.style.display='block'; tip.style.left=Math.min(e.clientX-r.left+12,r.width-300)+'px'; tip.style.top=(e.clientY-r.top+12)+'px'; }); el.addEventListener('mouseleave',function(){ tip.style.display='none'; }); });
+  const tip=document.getElementById('cdx-tip'), card=host; host.querySelectorAll('.cdx-hz').forEach(function(el){ el.addEventListener('mousemove',function(e){ const r=card.getBoundingClientRect(); tip.textContent=el.getAttribute('data-t'); tip.style.display='block'; const z=parseFloat(getComputedStyle(document.body).zoom)||1, mx=(e.clientX-r.left)/z, W=r.width/z; tip.style.maxWidth='340px'; tip.style.whiteSpace='normal'; const tw=tip.offsetWidth||300; tip.style.left=Math.max(0,(mx+12+tw>W?mx-tw-12:mx+12))+'px'; tip.style.top=((e.clientY-r.top)/z+14)+'px'; }); el.addEventListener('mouseleave',function(){ tip.style.display='none'; }); });
 }
 // ── Graph notes: Firestore capNotes {sid, by (staff id), byName, date, text, vis 'all'|'lead', at} ──
 // Write: the clinician, their leaders (Capacity Dashboard view of that person) and admins. Read: 'all' = everyone who
@@ -17949,7 +17974,9 @@ function capDrillHTML(s,c){
 
   // ── CAPACITY ATTAINMENT BY WEEK (per pay period: actual vs expected) ──
   const prows = capPeriodRows(s, c);
+  let ytdA=0, ytdE=0;   // c225: running year-to-date totals
   const weekRows = prows.map(r=>{
+    ytdA+=r.actual; ytdE+=r.expected; const ytdPct=ytdE>0?Math.round(ytdA/ytdE*100):null;
     const over = r.diff >= 0;
     const diffColor = over ? '#16a34a' : '#dc2626';
     const diffTxt = (over?'+':'') + (Math.round(r.diff*10)/10);
@@ -17970,6 +17997,9 @@ function capDrillHTML(s,c){
       <td style="padding:8px 12px;font-size:12.5px;text-align:right;font-weight:700;color:${diffColor}">${diffTxt}</td>
       <td style="padding:8px 12px;text-align:right">${fullLeave?'<span style="font-size:9px;font-weight:700;padding:1px 7px;border-radius:8px;background:#e8eef9;color:#122B67">ON LEAVE</span>':`<span style="font-size:11px;font-weight:700;color:${pctColor}">${pct===null?'—':pct+'%'}</span>
         <span style="display:inline-block;margin-left:6px;font-size:9px;font-weight:700;padding:1px 7px;border-radius:8px;${over?'background:#e3f3ea;color:#157a45':'background:#fde4e0;color:#c0432a'}">${over?'OVER':'UNDER'}</span>`}</td>
+      <td style="padding:8px 12px;font-size:12.5px;text-align:right;font-weight:800;color:#122B67;background:#f4f7fc;border-left:2px solid #dbe3f1">${Math.round(ytdA*10)/10}</td>
+      <td style="padding:8px 12px;font-size:12.5px;text-align:right;color:#888;background:#f4f7fc">${Math.round(ytdE*10)/10}</td>
+      <td style="padding:8px 12px;font-size:11px;text-align:right;font-weight:800;background:#f4f7fc;color:${capStatusColor(ytdPct)}">${ytdPct===null?'—':ytdPct+'%'}</td>
     </tr>`;
   }).join('');
   const totalActual = prows.reduce((a,r)=>a+r.actual,0);
@@ -17978,7 +18008,7 @@ function capDrillHTML(s,c){
   const weekTable = `
     <div style="margin-top:16px;background:#fff;border:1px solid #e8e8e8;border-radius:10px;overflow:hidden">
       <div style="padding:12px 16px;border-bottom:1px solid #eee;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#999">Capacity Attainment by Week</div>
-      ${prows.length ? `<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;min-width:560px">
+      ${prows.length ? `<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;min-width:820px">
         <thead><tr style="background:#f9fafb;border-bottom:1px solid #eee">
           <th style="padding:8px 12px;text-align:left;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#999">Pay Period</th>
           <th style="padding:8px 12px;text-align:left;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#999">Qtr</th>
@@ -17986,6 +18016,9 @@ function capDrillHTML(s,c){
           <th style="padding:8px 12px;text-align:right;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#999">Expected</th>
           <th style="padding:8px 12px;text-align:right;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#999">+/−</th>
           <th style="padding:8px 12px;text-align:right;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#999">Attainment</th>
+          <th style="padding:8px 12px;text-align:right;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#122B67;background:#eef2fa;border-left:2px solid #dbe3f1">Year to date</th>
+          <th style="padding:8px 12px;text-align:right;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#122B67;background:#eef2fa">YTD goal</th>
+          <th style="padding:8px 12px;text-align:right;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#122B67;background:#eef2fa">YTD %</th>
         </tr></thead>
         <tbody>${weekRows}</tbody>
         <tfoot><tr style="border-top:2px solid #e8e8e8;background:#f9fafb">
@@ -17994,6 +18027,7 @@ function capDrillHTML(s,c){
           <td style="padding:9px 12px;font-size:12.5px;text-align:right;color:#888;font-weight:700">${Math.round(totalExpected*10)/10}</td>
           <td style="padding:9px 12px;font-size:12.5px;text-align:right;font-weight:800;color:${totalDiff>=0?'#16a34a':'#dc2626'}">${(totalDiff>=0?'+':'')+(Math.round(totalDiff*10)/10)}</td>
           <td style="padding:9px 12px;text-align:right;font-size:11px;font-weight:800;color:${capStatusColor(totalExpected>0?Math.round(totalActual/totalExpected*100):null)}">${totalExpected>0?Math.round(totalActual/totalExpected*100)+'%':'—'}</td>
+          <td colspan="3" style="padding:9px 12px;font-size:11px;text-align:right;color:#64748b;background:#eef2fa;border-left:2px solid #dbe3f1">running total through each pay period</td>
         </tr></tfoot>
       </table></div>
       <div style="padding:9px 16px;font-size:10.5px;color:#aaa;border-top:1px dashed #eee">Each pay period is two weeks. "Expected" is this clinician's target for the period${capUsesRamp(s)?' (ramp-adjusted during their first 60 days)':''}; OVER/UNDER compares actual hours to that target.</div>`
@@ -18079,8 +18113,8 @@ function capDrillHTML(s,c){
     +'<div><div class="cdx-lab">Attainment score</div><div class="cdx-big">'+Math.round(c.ytd)+' of '+Math.round(c.expectedToDate)+' hrs expected so far</div>'
     +'<div class="cdx-sub">Year goal <b>'+Math.round(c.annual)+' hrs</b> · '+c.weekly+' hrs/wk · pace needed '+(c.adjWeekly?Math.round(c.adjWeekly*10)/10:0)+' hrs/wk</div></div></div>'
     +'<div class="cdx-catch">'+catchUp+'</div></div>';
-  const views=s._prac?[['goalpp','Clinical hours each pay period vs goal'],['cum','Year to date (cumulative)'],['pp','Over / under by pay period'],['team','Attainment by site'],['teamhrs','Clinical hours by site'],['ns','No-shows'],['grp','Groups'],['types','Session types'],['sessint','Intakes'],['del','In person vs virtual']]
-    :[['cum','Year to date (cumulative)'],['pp','Over / under by pay period'],['ns','No-shows'],['grp','Groups'],['types','Session types'],['sessint','Intakes'],['del','In person vs virtual']];
+  const views=s._prac?[['goalpp','Clinical hours each pay period vs goal'],['hrs','Clinical hours by pay period + year to date'],['cum','Year to date (cumulative)'],['pp','Over / under by pay period'],['team','Attainment by site'],['teamhrs','Clinical hours by site'],['ns','No-shows'],['grp','Groups'],['types','Session types'],['sessint','Intakes'],['del','In person vs virtual']]
+    :[['cum','Year to date (cumulative)'],['hrs','Clinical hours by pay period + year to date'],['pp','Over / under by pay period'],['ns','No-shows'],['grp','Groups'],['types','Session types'],['sessint','Intakes'],['del','In person vs virtual']];
   const VW=s._prac?CAPP.view:CAPV.view;
   const siteSel=s._prac?(function(){ const sites=capSiteList();
       return '<select class="cdx-sel" aria-label="Site" onchange="CAPP.site=this.value;HRG.sel=null;renderReportCenter()"><option value="">Site: Entire practice</option>'+sites.map(function(t){ return '<option value="'+hesc(t)+'"'+(t===(s.Team||'')?' selected':'')+'>Site: '+hesc(rcTeamLab(t))+'</option>'; }).join('')+'</select>'; })():'';
