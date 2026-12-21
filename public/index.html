@@ -2580,10 +2580,12 @@ function clxRank(M){
     let h='<div class="clx-res"><div class="clx-resh">'+T[0]+' · '+CAP_YEAR+' so far</div><div class="clx-ress">'+T[1]+'</div>'
       +'<div class="clx-resa"><span>Team average <b>'+fmt(team)+'</b></span>'+(prac!=null?'<span>Practice average <b>'+fmt(prac)+'</b></span>':'')+'</div>'
       +'<div class="clx-resw"><table class="clx-rt"><thead><tr><th>Name</th>'+(M==='types'?CC.map(function(c){ return '<th class="n">'+c[1]+'</th>'; }).join('')+'<th class="n">Total</th>':'<th class="n">Result</th>')
-      +'<th>Compared with</th></tr></thead><tbody>'
+      +'<th>Compared with</th><th></th></tr></thead><tbody>'
       +rows.map(function(r){ return '<tr'+(sel===r.s._id?' class="me"':'')+'><td class="nm">'+hesc(r.s['Clinician']||'')+'</td>'
         +(M==='types'?CC.map(function(c){ return '<td class="n">'+Math.round((r.mix&&r.mix[c[0]])||0)+'</td>'; }).join('')+'<td class="n v">'+Math.round(r.v)+'</td>':'<td class="n v">'+(M==='att'&&r.x?r.x.met+' of '+r.x.gk+' <span style="font-weight:600;color:#4b5563">('+fmt(r.v)+')</span>':fmt(r.v))+'</td>')
-        +'<td><div class="clx-cmp">'+cmp(r.v,team,'team')+cmp(r.v,prac,'practice')+'</div></td></tr>'; }).join('')+'</tbody></table></div></div>';
+        +'<td><div class="clx-cmp">'+cmp(r.v,team,'team')+cmp(r.v,prac,'practice')+'</div></td>'
+        +'<td style="text-align:right;white-space:nowrap"><button type="button" class="clx-capbtn" onclick="rosterViewCapacity(\''+hesc(r.s._id)+'\')" title="Open '+hesc(r.s['Clinician']||'')+'’s Capacity Dashboard">📈 Capacity Dashboard →</button></td></tr>'; }).join('')+'</tbody></table></div></div>'
+      +'<style>.clx-capbtn{font:inherit;font-size:12.5px;font-weight:700;color:#122B67;background:#eef2fa;border:1px solid #d5ddef;border-radius:8px;padding:5px 10px;cursor:pointer}.clx-capbtn:hover{background:#dfe7f6}.clx-capbtn:focus-visible{outline:2px solid #18A9B6;outline-offset:2px}</style>';
     return h;
   }catch(e){ console.error('clxRank',e); return ''; }
 }
