@@ -2294,8 +2294,8 @@ var CL={team:null, sort:'attain', mode:'team', tview:null};
 function clTView(){ return 'site'; }   // c180: replaced by the My Team tabs (CL.mode 'team' | 'supv')
 // c180: one My Team page, broken out by what each person may see (Roles & permissions): 'team' = My Team (site / reports to) tab,
 // 'supv' = My supervisees tab (clinical supervisors see only their own supervisees; CTMs / CPMs by their scope).
-function clTabs(){ const o=[]; ['team','supv'].forEach(function(m){ try{ if(clScope(m)) o.push(m); }catch(e){} }); return o; }
-function clSetTab(m){ CL.mode=m==='supv'?'supv':'team'; CL.team=null; CLX.who='__team'; CLX.sel=null; try{ localStorage.setItem('hb_myteam_tab',CL.mode); }catch(e){} renderClinLeadership(); }
+function clTabs(){ const o=[]; ['team','supv','prac'].forEach(function(m){ try{ if(clScope(m)) o.push(m); }catch(e){} }); return o; }
+function clSetTab(m){ CL.mode=m==='supv'||m==='prac'?m:'team'; CL.team=null; CLX.who='__team'; CLX.sel=null; try{ localStorage.setItem('hb_myteam_tab',CL.mode); }catch(e){} renderClinLeadership(); }
 function clSetTView(v){ CL.tview=v==='mine'?'mine':'site'; try{ localStorage.setItem('hb_myteam_scope',CL.tview); }catch(e){} CLX.who='__team'; CLX.sel=null; renderClinLeadership(); }
 function clSetTeam(v){ CL.team=v; try{ localStorage.setItem('hb_myteam_view',v); }catch(e){} renderClinLeadership(); }
 function clMe(){ return currentViewer() || (STAFF||[]).find(function(x){ return x._id===window.AUTH_STAFF_ID; }) || null; }
@@ -2304,7 +2304,9 @@ function clMe(){ return currentViewer() || (STAFF||[]).find(function(x){ return 
 function clReportsOf(me){ const nm=me?String(me['Clinician']||'').trim().toLowerCase():''; return nm?(STAFF||[]).filter(function(x){ return x._id!==me._id&&String(x['Reports To']||'').trim().toLowerCase()===nm; }).map(function(x){ return x._id; }):[]; }
 function clHasSup(x){ const v=String(x&&x['Supervisor']||'').trim(); return !!v&&v!=='N/A'; }
 // c169: My Team shows only your own team — no "All teams" view. Whose-data = Everyone behaves like your site (+ direct reports).
-function clScope(mode){ const r=clScope0(mode), SV=(mode||CL.mode||'team')==='supv';
+// c226: Entire practice tab — permission 'teamprac' (Roles & permissions); legacy: Admins. Uses the practice-wide ('all') view with a site picker.
+function clPracScope(){ const me=clMe(); try{ if(pvOn()) return pvCan('teamprac','view')?{level:'all',me:me,sups:[]}:null; }catch(e){ return null; } try{ return isAdminView()?{level:'all',me:me,sups:[]}:null; }catch(e){ return null; } }
+function clScope(mode){ if((mode||CL.mode||'team')==='prac') return clPracScope(); const r=clScope0(mode), SV=(mode||CL.mode||'team')==='supv';
   // c181: the My supervisees tab is always just the viewer's own clinical supervisees, wherever they sit (the site tab covers the site)
   if(SV) return r&&(r.sups.length||r.level==='sup')?{level:'sup',me:r.me,sups:r.sups}:null;
   if(r&&!SV&&r.level==='all'){ const me=r.me; return me&&me['Team']?{level:'team',me:me,teams:[me['Team']],sups:r.sups}:{level:'sup',me:me,sups:r.sups}; }
@@ -2871,7 +2873,7 @@ function renderClinLeadership(){
     const siteT=sc.level==='team'?sc.teams[0]:null, siteN=siteT?(STAFF||[]).filter(function(x){ return clActive(x)&&x._id!==meId&&x['Team']===siteT; }).length:0;
     const siteLbl=siteT?(function(l){ return /team$/i.test(l)?l:l+' Team'; })(teamLabel(siteT)||siteT):'';
     const tSc=(function(){ try{ return clScope('team'); }catch(e){ return null; } })(), tSite=tSc&&tSc.level==='team'?tSc.teams[0]:null, tLbl=tSite?(function(l){ return /team$/i.test(l)?l:l+' Team'; })(teamLabel(tSite)||tSite):'My team';
-    const tabLbl={team:'📍 '+tLbl,supv:'👥 My supervisees'}, tabSub={team:'everyone at your site',supv:'the people you supervise, at any site'};
+    const tabLbl={team:'📍 '+tLbl,supv:'👥 My supervisees',prac:'🏢 Entire practice'}, tabSub={team:'everyone at your site',supv:'the people you supervise, at any site',prac:'everyone at every site'};
     const tvSeg='<div role="tablist" aria-label="My Team views" style="display:flex;gap:4px;flex-wrap:wrap;border-bottom:2px solid #d5ddef;margin-bottom:16px">'
       +TABS.map(function(m){ const on=CL.mode===m; return '<button type="button" role="tab" aria-selected="'+on+'" onclick="clSetTab(\''+m+'\')" style="font:inherit;font-size:15px;font-weight:800;padding:11px 20px 10px;border:2px solid '+(on?'#d5ddef':'transparent')+';border-bottom:'+(on?'2px solid #f9fafb':'0')+';margin-bottom:-2px;border-radius:12px 12px 0 0;cursor:pointer;background:'+(on?'#f9fafb':'transparent')+';color:'+(on?'#122B67':'#6b7280')+'">'+tabLbl[m]
         +'<span style="display:block;font-size:11.5px;font-weight:600;color:'+(on?'#4b5b85':'#9ca3af')+'">'+tabSub[m]+'</span></button>'; }).join('')+'</div>';
@@ -2926,7 +2928,7 @@ function renderClinLeadership(){
     let h='<div style="padding:18px 22px 80px;max-width:1240px;margin:0 auto">'
       +tvSeg
       +'<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:12px"><div style="font-size:13px;color:#4b5563;max-width:720px">'
-      +(sc.level==='all'?(CL.team==='__mine'?W.who+' Switch the view to see a team or the whole practice.':CL.team==='__all'?'Every team'+(supRows.length?W.plus:'')+'.':teamLabel(CL.team)+(supRows.length?W.plus:'')+'.'):sc.level==='team'?(!SV&&clTView()==='mine'?'The people you clinically supervise (their Supervisor field names you), wherever they sit.'+(mineRows.length?'':' <b>Nobody lists you as their supervisor yet.</b>'):W.teamTxt):W.who)+'</div>'
+      +(sc.level==='all'?(CL.team==='__mine'?W.who+' Switch the view to see a team or the whole practice.':CL.team==='__all'?(CL.mode==='prac'?'Everyone in the practice, at every site. Pick a site to narrow it.':'Every team'+(supRows.length?W.plus:'')+'.'):teamLabel(CL.team)+(supRows.length?W.plus:'')+'.'):sc.level==='team'?(!SV&&clTView()==='mine'?'The people you clinically supervise (their Supervisor field names you), wherever they sit.'+(mineRows.length?'':' <b>Nobody lists you as their supervisor yet.</b>'):W.teamTxt):W.who)+'</div>'
       +(sc.level==='all'?'<label style="font-size:12px;font-weight:700;color:#6b7280">View <select id="cl-view" onchange="clSetTeam(this.value)" style="font:inherit;font-size:13px;padding:6px 9px;border:1px solid #d1d5db;border-radius:8px">'+(supRows.length?'<option value="__mine"'+(CL.team==='__mine'?' selected':'')+'>'+W.pick+' ('+supRows.length+')</option>':'')+'<option value="__all"'+(CL.team==='__all'?' selected':'')+'>All teams</option>'
         +teams.map(function(t){ return '<option value="'+hesc(t)+'"'+(CL.team===t?' selected':'')+'>'+hesc(teamLabel(t))+'</option>'; }).join('')+'</select></label>':'')+'</div>';
     h+='<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px">'
@@ -8162,7 +8164,8 @@ async function renderIntakeFinder(){
       const nTodo=vppOk?itcTodoLists().n:0; if(vppOk&&VPP.loaded) itcSaveStats(itcStats(VPP.rows));
       tabs=[["match","Intake Matching",vppOk?(nToSend||nOver?[nToSend?nToSend+" to send":"",nOver?nOver+" overdue":""].filter(Boolean).join(" · "):"Therapists needing clients"):"Find clinicians for a client","#18A9B6"]]
         .concat([["find","Find a therapist","Search by criteria","#122B67"]])   // c159
-        .concat(vppOk?[["risk","Screening","Safety screening","#F2A54B"]]:[]);   // c137 order: Intake Matching · Therapist Workflow Status · Screening
+        .concat(vppOk?[["risk","Screening","Safety screening","#F2A54B"]]:[])
+        .concat([["pstat","Therapist Profile Status",(function(){ const st=ipstRows(IF_DATA), o=st.filter(function(x){ return x.ov; }).length, nv=st.filter(function(x){ return x.age===null; }).length; return o||nv?[o?o+" overdue":"",nv?nv+" not set up":""].filter(Boolean).join(" · "):"Everyone up to date"; })(),"#5EBAC8"]]);   // c227   // c137 order: Intake Matching · Therapist Workflow Status · Screening
       if(IF_TAB==='upload') tabs=tabs.concat([["upload","Upload Valant export","Prospect file","#5EBAC8"]]);
     } else {
       IF_TAB='mine';   // c124: Client Intake is only the therapist's own workflow (Profile status removed from this page)
@@ -8195,6 +8198,7 @@ async function renderIntakeFinder(){
       queue:['Match queue','Every clinician’s matched prospects in one place: what still needs to be verified and sent, who hasn’t answered, and what’s been accepted.'],
       mine:['Therapist Workflow','Your new clients from Intake, left to right: take or decline, contact them (up to 3 times), wait to hear back, book. After a final contact with no reply, a client is held for '+VPM_HOLD_H+' hours, then goes back to Intake as unresponsive. Clients you decline or mark unresponsive land on Intake’s “Kicked back from Therapist” list, where Intake reassigns or archives them — your contact attempts and notes go into the client’s Valant chart. Each client has a symbol so you can recognise them without names.'],
       cal:['Openings calendar','How many clinicians taking new clients are open each hour. Click an hour to see who.'],
+      pstat:['Therapist Profile Status','Who is overdue to update their New Client Request and Clinical Profile, and for how long. Requests are due every '+IP_STALE_DAYS+' days — an out-of-date request means Intake may match clients to the wrong openings.'],
       stale:['Profile status','Everyone’s New Client Request and clinical profile — click a name to open it'+(full?'':' on your team')+'. Requests older than '+IP_STALE_DAYS+' days or never set up need updating — their openings may be out of date.']}[IF_TAB]||['',''];
     let main='';
     const phi=['vpp','queue','mine','match','wfs','ps'].indexOf(IF_TAB)>=0&&(IF_TAB!=='match'||vppOk)?'<div class="vphi-strip" role="note">🔒 <b>No personal health information in Homebase yet.</b> Valant ID only'+(IF_TAB==='mine'?' (and their symbol)':'')+'. Names, contact and clinical details stay in Valant.</div>':'';
@@ -8203,6 +8207,7 @@ async function renderIntakeFinder(){
     else if(IF_TAB==="upload"){ ITC.ps='pool'; main=itcPsTab(); }
     else if(IF_TAB==="wfs") main=itcWfsTab(rows);
     else if(IF_MODE==='traffic'&&IF_TAB==="find") main=itfTab(IF_DATA);
+    else if(IF_MODE==='traffic'&&IF_TAB==="pstat") main=ipstTab(IF_DATA);
     else if(IF_TAB==="risk") main=IF_MODE==='traffic'&&vppOk?itxScreenTab(IF_DATA):itcRiskTab();
     else if(IF_TAB==="manual") main=imsTab(rows);
     else if(IF_TAB==="ps") main=itcPsTab();
@@ -8444,6 +8449,70 @@ function ifStatusTab(rows,stale){
           +'<td class="l">'+(!p?'<span class="ifb-sm">—</span>':x.age===null?'<span class="ifb-stale">request not set up</span>':x.upd?'<span class="ifb-stale" style="white-space:nowrap">⚠ '+x.age+'d ago</span>':'<span class="ifb-fresh">'+(x.age===0?'today':x.age+'d ago')+'</span>')+'</td>'
           +'</tr>'; }).join('')+'</tbody></table></div>';
   }catch(e){ console.error('ifStatusTab',e); return ifStaleTab(stale); } }
+// ══ c227: Intake Traffic Control → Therapist Profile Status ══
+// Everyone's New Client Request / Clinical Profile: days since the last update or confirmation, due date (every IP_STALE_DAYS
+// days), how long overdue, missing info, new questions to answer, last reminder. Reminder = staffAlerts kind 'ipremind';
+// last-reminded dates kept in kv/app_ip_reminders {sid: ISO}.
+var IPST={f:'all',site:'',q:'',rem:null};
+function ipstRows(D){ return (D||[]).map(function(r){ const p=r.p, age=p?ipAge(p):null, lastIso=p?(p.reqConfirmedAt||p.reqUpdatedAt||p.confirmedAt||p.updatedAt||''):'';
+    const miss=p?ipMissing(p):['everything']; let nq=0; try{ nq=p?ipcNewFor(p).length:0; }catch(e){}
+    return {s:r.s,p:p,age:age,last:lastIso,over:age===null?null:age-IP_STALE_DAYS,ov:age!==null&&age>=IP_STALE_DAYS,miss:miss,nq:nq,st:p&&IP_STATUS[p.status]}; }); }
+function ipstD(iso,plus){ if(!iso) return ''; const d=new Date(iso); if(plus) d.setDate(d.getDate()+plus); return (d.getMonth()+1)+'/'+d.getDate()+'/'+d.getFullYear(); }
+function ipstTab(D){
+  if(IPST.rem===null){ IPST.rem={}; window.storage.get('app_ip_reminders').then(function(r){ try{ IPST.rem=r&&r.value?JSON.parse(r.value):{}; }catch(e){ IPST.rem={}; } if(IF_TAB==='pstat') renderIntakeFinder(); }); }
+  const all=ipstRows(D), sites={}; all.forEach(function(x){ const t=String(x.s['Team']||'').trim(); if(t) sites[t]=1; });
+  let L=all.filter(function(x){ return !IPST.site||x.s['Team']===IPST.site; });
+  const cnt={all:L.length,over:L.filter(function(x){ return x.ov; }).length,never:L.filter(function(x){ return x.age===null; }).length,ok:L.filter(function(x){ return x.age!==null&&!x.ov; }).length,miss:L.filter(function(x){ return x.p&&x.miss.length; }).length};
+  const ages=L.filter(function(x){ return x.age!==null; }).map(function(x){ return x.age; }), avg=ages.length?Math.round(ages.reduce(function(a,b){ return a+b; },0)/ages.length):null;
+  const q=IPST.q.trim().toLowerCase();
+  L=L.filter(function(x){ return (IPST.f==='all'||(IPST.f==='over'&&x.ov)||(IPST.f==='never'&&x.age===null)||(IPST.f==='ok'&&x.age!==null&&!x.ov)||(IPST.f==='miss'&&x.p&&x.miss.length))&&(!q||String(x.s['Clinician']||'').toLowerCase().indexOf(q)>=0); });
+  L.sort(function(a,b){ const k=function(x){ return x.age===null?1e6:x.age; }; return k(b)-k(a)||String(a.s['Clinician']||'').localeCompare(String(b.s['Clinician']||'')); });
+  const mx=Math.max(30,...L.map(function(x){ return x.age||0; }));
+  const tl=function(x){ if(x.age===null) return '<div class="ipst-tl"><div class="ipst-bar"><i style="left:0;width:100%;background:repeating-linear-gradient(45deg,#fde2e2 0 6px,#fff 6px 12px)"></i></div><small><b style="color:#b42318">Never set up</b></small></div>';
+    const due=IP_STALE_DAYS/mx*100, now=Math.min(100,x.age/mx*100);
+    return '<div class="ipst-tl" title="Last updated '+ipstD(x.last)+' · due '+ipstD(x.last,IP_STALE_DAYS)+'"><div class="ipst-bar"><i style="left:0;width:'+Math.min(now,due)+'%;background:#86d19a"></i>'+(now>due?'<i style="left:'+due+'%;width:'+(now-due)+'%;background:'+(x.over>14?'#d92d20':'#f59e0b')+'"></i>':'')+'<b style="left:'+due+'%" title="due"></b></div>'
+      +'<small>'+ipstD(x.last)+' → due '+ipstD(x.last,IP_STALE_DAYS)+'</small></div>'; };
+  const stat=function(x){ return x.age===null?'<span class="ipst-pill bad">⛔ Not set up</span>':x.ov?'<span class="ipst-pill '+(x.over>14?'bad':'warn')+'">'+(x.over>14?'⛔':'⚠')+' '+(x.over===0?'Due today':x.over+' day'+(x.over===1?'':'s')+' overdue')+'</span>':'<span class="ipst-pill ok">✓ Up to date</span>'; };
+  const chip=function(k,l,n){ return '<button class="ifb-chip'+(IPST.f===k?' on':'')+'" onclick="IPST.f=\''+k+'\';renderIntakeFinder()">'+l+' <b>'+n+'</b></button>'; };
+  let h='<style>.ipst-tiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin:0 0 12px}@media(max-width:900px){.ipst-tiles{grid-template-columns:repeat(3,1fr)}}.ipst-t{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:10px 12px}.ipst-t .l{font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#6b7280}.ipst-t b{display:block;font-size:24px;color:#122B67}.ipst-t small{color:#6b7280;font-size:12px}.ipst-t.bad b{color:#b42318}.ipst-t.warn b{color:#b45309}.ipst-t.ok b{color:#15803d}'
+    +'.ipst-tl{min-width:190px}.ipst-bar{position:relative;height:10px;border-radius:5px;background:#eef1f6;overflow:visible}.ipst-bar i{position:absolute;top:0;height:10px;border-radius:5px}.ipst-bar b{position:absolute;top:-3px;width:2px;height:16px;background:#122B67}.ipst-tl small{display:block;font-size:11.5px;color:#6b7280;margin-top:3px}'
+    +'.ipst-pill{display:inline-block;font-size:12px;font-weight:800;border-radius:6px;padding:2px 8px;white-space:nowrap}.ipst-pill.bad{background:#fee4e2;color:#b42318}.ipst-pill.warn{background:#fef0c7;color:#93370d}.ipst-pill.ok{background:#dcfce7;color:#15803d}.ipst-m{font-size:12px;color:#b45309}</style>'
+    +'<div class="ipst-tiles"><div class="ipst-t"><div class="l">Therapists</div><b>'+cnt.all+'</b><small>'+(IPST.site?hesc(teamLabel(IPST.site)||IPST.site):'all sites')+'</small></div>'
+    +'<div class="ipst-t ok"><div class="l">✓ Up to date</div><b>'+cnt.ok+'</b><small>updated in the last '+IP_STALE_DAYS+' days</small></div>'
+    +'<div class="ipst-t '+(cnt.over?'bad':'')+'"><div class="l">⚠ Overdue</div><b>'+cnt.over+'</b><small>'+IP_STALE_DAYS+'+ days since an update</small></div>'
+    +'<div class="ipst-t '+(cnt.never?'bad':'')+'"><div class="l">⛔ Never set up</div><b>'+cnt.never+'</b><small>no New Client Request</small></div>'
+    +'<div class="ipst-t '+(cnt.miss?'warn':'')+'"><div class="l">Missing info</div><b>'+cnt.miss+'</b><small>age groups or modalities</small></div>'
+    +'<div class="ipst-t"><div class="l">Average</div><b>'+(avg===null?'—':avg)+'</b><small>days since last update</small></div></div>'
+    +'<div class="ifb-bar"><div class="ifb-chips"><span class="ifb-lab">Show</span>'+chip('all','Everyone',cnt.all)+chip('over','Overdue',cnt.over)+chip('never','Never set up',cnt.never)+chip('miss','Missing info',cnt.miss)+chip('ok','Up to date',cnt.ok)+'</div>'
+    +'<div class="ifb-chips"><select class="ifb-chip" aria-label="Site" onchange="IPST.site=this.value;renderIntakeFinder()"><option value="">All sites</option>'+Object.keys(sites).sort().map(function(t){ return '<option value="'+hesc(t)+'"'+(IPST.site===t?' selected':'')+'>'+hesc(teamLabel(t)||t)+'</option>'; }).join('')+'</select>'
+    +'<input type="search" class="ifb-chip" style="min-width:160px" placeholder="Find a therapist" value="'+hesc(IPST.q)+'" onchange="IPST.q=this.value;renderIntakeFinder()"><button class="ifb-chip" onclick="ipstCsv()">⬇ CSV</button>'
+    +(L.some(function(x){ return x.age===null||x.ov; })?'<button class="ifb-chip" style="background:#122B67;color:#fff;border-color:#122B67" onclick="ipstRemindAll()">🔔 Remind everyone overdue</button>':'')+'</div></div>';
+  if(!L.length) return h+'<div class="ifb-empty">Nobody matches.</div>';
+  h+='<div class="ifb-team" style="padding:4px 10px;overflow-x:auto"><table class="ifb-t"><thead><tr><th class="l">Therapist</th><th class="l">Status</th><th class="l">Timeline (last update → due)</th><th class="l">Request</th><th class="l">Still needed</th><th class="l">Last reminded</th><th></th></tr></thead><tbody>'
+    +L.map(function(x){ const rem=(IPST.rem||{})[x.s._id];
+      return '<tr><td class="l">'+ifName(x.s)+'<div class="ifb-sm">'+hesc(teamLabel(x.s['Team'])||'')+'</div></td><td class="l">'+stat(x)+'<div class="ifb-sm" style="margin-top:3px">'+(x.age===null?'':x.age===0?'Updated today':x.age+' day'+(x.age===1?'':'s')+' since an update')+'</div></td>'
+        +'<td class="l">'+tl(x)+'</td>'
+        +'<td class="l">'+(x.st?'<span class="ip-pill" style="background:'+x.st.bg+';color:'+x.st.c+'">'+x.st.l+'</span>':'<span class="ifb-sm">—</span>')+'</td>'
+        +'<td class="l">'+(x.p&&x.miss.length?'<div class="ipst-m">Missing '+hesc(x.miss.join(' & '))+'</div>':'')+(x.nq?'<div class="ipst-m">'+x.nq+' new question'+(x.nq===1?'':'s')+'</div>':'')+(!x.p||(!x.miss.length&&!x.nq)?'<span class="ifb-sm">—</span>':'')+'</td>'
+        +'<td class="l"><span class="ifb-sm">'+(rem?ipstD(rem)+' ('+ipDaysAgo(rem)+'d ago)':'never')+'</span></td>'
+        +'<td style="white-space:nowrap"><button class="ip-linkbtn" onclick="ipOpenFor(\''+x.s._id+'\')">Open profile →</button>'+((x.age===null||x.ov)?' <button class="ip-linkbtn" onclick="ipstRemind([\''+x.s._id+'\'])">🔔 Remind</button>':'')+'</td></tr>'; }).join('')+'</tbody></table></div>';
+  return h; }
+async function ipstRemind(ids,quiet){ try{ IPST.rem=IPST.rem||{}; if(!window.alertStore){ showToast('Reminders send on the live site'); return; }
+    if(!quiet&&!confirm('Send '+(ids.length===1?'a reminder':ids.length+' reminders')+' to update the Clinical Profile for Intake? It shows in their Notifications and on My Homebase.')) return;
+    const all=ipstRows(IF_DATA), now=new Date().toISOString(); let ok=0;
+    for(const id of ids){ const x=all.find(function(r){ return r.s._id===id; }); if(!x) continue;
+      const msg=x.age===null?'You haven’t set up your New Client Request yet. Intake uses it to match new clients to you.':'Your New Client Request was last updated '+x.age+' days ago ('+ipstD(x.last)+'). Please review it — even if nothing changed, confirm it — so Intake has your current openings.';
+      const a=await alertStore.add({sid:id,cat:'general',realm:'intake',kind:'ipremind',title:'🧭 Please update your Clinical Profile for Intake',msg:msg+' Open Clinical Corner → Clinical Profile for Intake.',level:'important',due:'',
+        issuedBy:(typeof libWhoAmI==='function'?libWhoAmI():'')||'',issuedBySid:(typeof saMySid==='function'?saMySid():''),issuedAt:now,status:'open'});
+      if(a){ ok++; IPST.rem[id]=now; } }
+    try{ await window.storage.set('app_ip_reminders',JSON.stringify(IPST.rem)); }catch(e){}
+    showToast(ok?'🔔 '+ok+' reminder'+(ok===1?'':'s')+' sent':'⚠ Could not send — check your access'); renderIntakeFinder();
+  }catch(e){ console.error('ipstRemind',e); showToast('⚠ Could not send the reminder'); } }
+function ipstRemindAll(){ const ids=ipstRows(IF_DATA).filter(function(x){ return (!IPST.site||x.s['Team']===IPST.site)&&(x.age===null||x.ov); }).map(function(x){ return x.s._id; });
+  if(!ids.length) return; if(!confirm('Send a reminder to all '+ids.length+' therapist'+(ids.length===1?'':'s')+' who are overdue or not set up'+(IPST.site?' at '+(teamLabel(IPST.site)||IPST.site):'')+'?')) return; ipstRemind(ids,true); }
+function ipstCsv(){ try{ const rows=[['Therapist','Site','Status','Request','Last updated','Due','Days since update','Days overdue','Missing info','New questions','Last reminded']]
+    .concat(ipstRows(IF_DATA).map(function(x){ return [x.s['Clinician']||'',teamLabel(x.s['Team'])||'',x.age===null?'Not set up':x.ov?'Overdue':'Up to date',x.st?x.st.l:'',ipstD(x.last),x.last?ipstD(x.last,IP_STALE_DAYS):'',x.age===null?'':x.age,x.ov?x.over:'',x.p?x.miss.join(' & '):'',x.nq||'',(IPST.rem||{})[x.s._id]?ipstD(IPST.rem[x.s._id]):'']; }));
+    rcCsv('therapist_profile_status_'+capISO(new Date())+'.csv',rows); showToast('⬇ Downloaded'); }catch(e){ console.error(e); showToast('⚠ Could not build the CSV'); } }
 function ifStaleTab(stale){
   if(!stale.length) return '<div class="ifb-empty">Everyone’s New Client Request is up to date.</div>';
   stale.sort(function(a,b){ return (b.age===null?9999:b.age)-(a.age===null?9999:a.age); });
@@ -20157,6 +20226,7 @@ const PV2_CAT=[
  ['👥 People & HR',[
   ['team','My Team — site tab (reports to)',['See the site tab on My Team: capacity, KPIs, note status, licenses and flags for the people whose “Reports to” names them. Whose data “Their supervisees” here = their direct reports; “Their site” adds everyone at their site.','Same as View today — My Team is a read-only report.'],['none','view','manage'],1],
   ['supv','My Team — My supervisees tab (clinical)',['See the My supervisees tab on My Team: the same report for the people whose “Clinical supervisor” names them. “Their site” adds everyone at their site who has a clinical supervisor.','Same as View today — a read-only report.'],['none','view','manage'],1],
+  ['teamprac','My Team — Entire practice tab',['See the Entire practice tab on My Team: the same capacity, KPIs, note status, licenses, flags and overdue tasks for everyone at every site (with a site picker).','Same as View — a read-only report.'],['none','view','manage'],0],
   ['roster','Roster & Employee Files (profile)',['See the roster and profiles: contact, job and capacity details.','Edit records, add or archive people, change photos, and use Admin actions (license update, hire date, capacity changes).'],['none','view','manage'],1],
   ['privdet','Private personal details',['See date of birth, home address and emergency contact.','Change date of birth, home address and emergency contact.'],['none','view','manage'],1],
   ['selfdemo','Update own demographics',['See their own record (no editing).','Use “Update my information” on their own Employee File: legal/preferred name, pronouns, date of birth, home address, alternate phone and email, emergency contact — nothing else (not start date, title, team, capacity or pay).'],['none','view','manage'],0],

@@ -230,7 +230,9 @@ service cloud.firestore {
         || (pvLv('hbm') >= 2 && resource.data.get('kind', '') == 'docsign');   // c197: "please sign" reminders from the Employee File
       // Notifications are also sent by license updates (Credentialing / Roster Manage) and payroll (anniversaries)
       allow create: if (isAdmin() || pvFor('snot', 2, request.resource.data.sid) || pvLv('cred') >= 2 || pvLv('roster') >= 2 || pvLv('ppu') >= 2
-          || (pvLv('hbm') >= 2 && request.resource.data.get('kind', '') == 'docsign'))
+          || (pvLv('hbm') >= 2 && request.resource.data.get('kind', '') == 'docsign')
+          // c227: Intake Traffic Control → Therapist Profile Status reminders
+          || ((pvLv('vpp') >= 1 || pvLv('ip') >= 2) && request.resource.data.get('kind', '') == 'ipremind'))
         && request.resource.data.sid is string && request.resource.data.size() < 20;
       allow delete: if isAdmin() || pvFor('snot', 2, resource.data.sid)
         || (pvLv('hbm') >= 2 && resource.data.get('kind', '') == 'docsign');
@@ -388,7 +390,7 @@ service cloud.firestore {
     // sign as yourself, and can't change a signature afterwards.
     match /libSignatures/{id} {
       // c168: My Team / My Supervisees holders read signatures too (who signed which manual round — no content)
-      allow read: if isAdmin() || pvLv('hbm') >= 2 || pvLv('team') >= 1 || pvLv('supv') >= 1 || isOldSupervisor() || (isDomain() && resource.data.sid == myStaffId());
+      allow read: if isAdmin() || pvLv('hbm') >= 2 || pvLv('team') >= 1 || pvLv('supv') >= 1 || pvLv('teamprac') >= 1 || isOldSupervisor() || (isDomain() && resource.data.sid == myStaffId());
       allow create: if isDomain()
         && request.resource.data.sid == myStaffId()
         && id == request.resource.data.rid + '_' + myStaffId()
@@ -454,7 +456,7 @@ service cloud.firestore {
       allow read: if isSuperAdmin() || pvLv('vpp') >= 1
         || (isDomain() && (id == '_stats' || id == '_st_' + myStaffId()))
         // c168: per-person matching numbers (counts only) for My Team / My Supervisees
-        || (id == '_team' && (isAdmin() || isOldSupervisor() || pvLv('team') >= 1 || pvLv('supv') >= 1))
+        || (id == '_team' && (isAdmin() || isOldSupervisor() || pvLv('team') >= 1 || pvLv('supv') >= 1 || pvLv('teamprac') >= 1))
         || (isDomain() && resource.data.hb.sid == myStaffId()
             && resource.data.hb.stage in ['sent', 'accepted', 'contacted', 'confirmed', 'booked', 'returned']);
       allow update: if isDomain() && resource.data.hb.sid == myStaffId()
@@ -598,7 +600,7 @@ service cloud.firestore {
         || (key == 'app_recruit' && pvLv('rec') >= 1)
         || (key == 'app_comp_checklist' && pvAll('npd', 1))
         // app_team_stats = per-person note status / no-show counts for My Team: Supervisor level and up (new: My Team View)
-        || (key == 'app_team_stats' && isDomain() && (isAdmin() || isOldSupervisor() || pvLv('team') >= 1 || pvLv('supv') >= 1 || pvLv('ppu') >= 1 || pvLv('supr') >= 1))   // c168: + My Supervisees · c198: + Supervisor Report
+        || (key == 'app_team_stats' && isDomain() && (isAdmin() || isOldSupervisor() || pvLv('team') >= 1 || pvLv('supv') >= 1 || pvLv('ppu') >= 1 || pvLv('supr') >= 1 || pvLv('teamprac') >= 1))   // c168: + My Supervisees · c198: + Supervisor Report · c226: + My Team Entire practice
         // c215: app_pay_analysis = Payroll Analysis (practice-wide non-clinical pay $) — Super Admin, Payroll Analysis View, Payroll Processing View
         || (key == 'app_pay_analysis' && (isSuperAdmin() || pvLv('pya') >= 1 || pvLv('ppu') >= 1))
         || (!(key in ['app_payroll_detail', 'app_recruit', 'app_comp_data', 'app_comp_checklist', 'app_team_stats', 'app_pay_analysis']) && !key.matches('app_payroll_detail_[0-9]{4}') && isDomain());
@@ -618,6 +620,8 @@ service cloud.firestore {
         // Report Center can save its office history / KPI rebuilds
         || (key.matches('app_office_hist_.*') && pvLv('rc') >= 2)
         || (key == 'app_practice_stats' && pvLv('rc') >= 2)
+        // c227: when each therapist was last reminded to update their Clinical Profile (dates only)
+        || (key == 'app_ip_reminders' && (pvLv('vpp') >= 1 || pvLv('ip') >= 2))
         // Clinical profile questions (Control Panel): Manage on Clinical Profile for Intake (kvArea, above) or on
         // Intake Client — whose data = all for the same reason, it is one practice-wide doc.
         || (key == 'app_ip_config' && pvAll('birds', 2));
