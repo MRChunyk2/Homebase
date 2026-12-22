@@ -2294,8 +2294,9 @@ var CL={team:null, sort:'attain', mode:'team', tview:null};
 function clTView(){ return 'site'; }   // c180: replaced by the My Team tabs (CL.mode 'team' | 'supv')
 // c180: one My Team page, broken out by what each person may see (Roles & permissions): 'team' = My Team (site / reports to) tab,
 // 'supv' = My supervisees tab (clinical supervisors see only their own supervisees; CTMs / CPMs by their scope).
-function clTabs(){ const o=[]; ['team','supv','prac'].forEach(function(m){ try{ if(clScope(m)) o.push(m); }catch(e){} }); return o; }
-function clSetTab(m){ CL.mode=m==='supv'||m==='prac'?m:'team'; CL.team=null; CLX.who='__team'; CLX.sel=null; try{ localStorage.setItem('hb_myteam_tab',CL.mode); }catch(e){} renderClinLeadership(); }
+// c235: Entire practice tab removed from My Team (Michael) — practice-wide reporting moves to Insights & Reports. clPracScope kept, unused.
+function clTabs(){ const o=[]; ['team','supv'].forEach(function(m){ try{ if(clScope(m)) o.push(m); }catch(e){} }); return o; }
+function clSetTab(m){ CL.mode=m==='supv'?m:'team'; CL.team=null; CLX.who='__team'; CLX.sel=null; try{ localStorage.setItem('hb_myteam_tab',CL.mode); }catch(e){} renderClinLeadership(); }
 function clSetTView(v){ CL.tview=v==='mine'?'mine':'site'; try{ localStorage.setItem('hb_myteam_scope',CL.tview); }catch(e){} CLX.who='__team'; CLX.sel=null; renderClinLeadership(); }
 function clSetTeam(v){ CL.team=v; try{ localStorage.setItem('hb_myteam_view',v); }catch(e){} renderClinLeadership(); }
 function clMe(){ return currentViewer() || (STAFF||[]).find(function(x){ return x._id===window.AUTH_STAFF_ID; }) || null; }
@@ -2620,12 +2621,15 @@ function clxHoursPaint(){
       ends.forEach(function(e){ svg+='<text x="'+e.x+'" y="'+(e.y+4)+'" font-size="12" font-weight="800" fill="'+(e.c==='#9ca3af'?'#6b7280':e.c)+'" paint-order="stroke" stroke="#fff" stroke-width="4">'+e.t+'</text>'; });
     }
     else if(M==='att'){ mx=Math.max(130,...idx.map(function(i){ return S.goal[i]>0?S.hrs[i]/S.goal[i]*100*1.1:0; })); }
-    else if(M==='types'){ mx=Math.max(1,...Object.keys(S.cats).map(function(k){ const o=S.cats[k]; return (o.ind+o.cpl+o.grp+o.oth)*1.12; })); }
+    else if(M==='types'){ mx=Math.max(1,...Object.keys(S.cats).map(function(k){ const o=S.cats[k]; return (o.ind+o.cpl+o.grp+o.oth)*1.12; }),...idx.map(function(i){ return S.hrs[i]*1.12; })); }
     else mx=Math.max(1,...idx.map(function(i){ return Math.max(S.hrs[i],S.goal[i])*1.15; }));
     if(M!=='ytd') y=function(v){ return top+(H-top-bot)*(1-v/mx); };
     for(let i=0;i<N&&i<S.n&&M!=='ytd';i++){ if(S.data.periodQuarter[i]<0) continue; const x=L+i*bw, cx=x+bw/2; if(i%2===0) svg+=capPPAxisLab(cx,H-bot+16,i,11);
       if(!S.has[i]) continue; const sel=i===CLX.sel, clk=' style="cursor:pointer" onclick="CLX.sel='+i+';clxHoursPaint()"', prov=S.prov[i];
-      if(M==='types'){ const o=S.cats[i]; if(!o) continue; let acc=0; svg+='<g'+clk+'><title>PP'+(i+1)+': '+CC.map(function(c){ return c[2]+' '+Math.round(o[c[0]]); }).join(' · ')+' hrs</title>';
+      if(M==='types'){ const o=S.cats[i];
+        // c235: pay periods paid before Homebase Payroll Processing have hours but no session-type split — show the total in grey
+        if(!o){ const v=S.hrs[i]||0; if(v>0) svg+='<g'+clk+'><title>PP'+(i+1)+': '+Math.round(v)+' hrs · session types not recorded (paid before Payroll Processing in Homebase)</title><rect x="'+(x+bw*.15)+'" y="'+y(v)+'" width="'+(bw*.7)+'" height="'+(y(0)-y(v))+'" fill="#d1d5db" stroke="#9ca3af" stroke-dasharray="3 2"'+(sel?' stroke-width="3"':'')+'/></g>'; continue; }
+        let acc=0; svg+='<g'+clk+'><title>PP'+(i+1)+': '+CC.map(function(c){ return c[2]+' '+Math.round(o[c[0]]); }).join(' · ')+' hrs</title>';
         CC.forEach(function(c){ const v=o[c[0]]||0; if(v<=0) return; svg+='<rect x="'+(x+bw*.15)+'" y="'+y(acc+v)+'" width="'+(bw*.7)+'" height="'+(y(acc)-y(acc+v))+'" fill="'+c[1]+'"/>'; acc+=v; });
         if(sel) svg+='<rect x="'+(x+bw*.15)+'" y="'+y(acc)+'" width="'+(bw*.7)+'" height="'+(y(0)-y(acc))+'" fill="none" stroke="#F2A54B" stroke-width="3"/>'; svg+='</g>'; continue; }
       const v=M==='att'?(S.goal[i]>0?S.hrs[i]/S.goal[i]*100:0):S.hrs[i], ok=S.hrs[i]>=S.goal[i]-0.05, col=ok?'#16a34a':'#122B67';
@@ -2639,7 +2643,7 @@ function clxHoursPaint(){
     const lastI=idx.length?idx[idx.length-1]:null, si=CLX.sel!=null?CLX.sel:lastI;
     const ytdHead=M==='ytd'&&si!=null?(function(){ const T=CU.team, p=T.e[si]>0.5?Math.round(T.a[si]/T.e[si]*100):null, pp=CU.prac&&CU.prac.e[si]>0.5?Math.round(CU.prac.a[si]/CU.prac.e[si]*100):null, col=capStatusColor(p);
         return '<div class="clx-sum"><div><b style="color:'+col+'">'+(p==null?'—':p+'%')+'</b><span>attainment through PP'+(si+1)+(pp!=null?' · practice '+pp+'%':'')+'</span></div><div><b>'+Math.round(T.a[si])+'</b><span>of '+Math.round(T.e[si])+' hrs expected by then</span></div><div><b>'+Math.round(T.yr)+'</b><span>hrs yearly goal ('+(CLX.who==='__team'?'team':'this person')+') · '+(T.a[si]>=T.yr?'already met':Math.round(T.yr-T.a[si])+' to go')+'</span></div></div>'; })():'';
-    const leg=M==='ytd'?ytdHead+'<div class="clx-leg"><span><i style="background:#122B67;height:3px;vertical-align:3px"></i>'+(CLX.who==='__team'?'your team':'this person')+' — hours so far ÷ hours expected so far</span><span><i style="background:#9ca3af;height:3px;vertical-align:3px"></i>entire practice</span><span><i style="background:#F2A54B;height:3px;vertical-align:3px"></i>100% = on pace for the yearly goal</span><span>dot: <b style="color:#16a34a">●</b> on pace <b style="color:#F2A54B">●</b> 90–99% <b style="color:#dc2626">●</b> under 90%</span></div>':M==='types'?'<div class="clx-leg">'+CC.map(function(c){ return '<span><i style="background:'+c[1]+'"></i>'+c[2]+'</span>'; }).join('')+'<span>· hours from closed pay periods</span></div>'
+    const leg=M==='ytd'?ytdHead+'<div class="clx-leg"><span><i style="background:#122B67;height:3px;vertical-align:3px"></i>'+(CLX.who==='__team'?'your team':'this person')+' — hours so far ÷ hours expected so far</span><span><i style="background:#9ca3af;height:3px;vertical-align:3px"></i>entire practice</span><span><i style="background:#F2A54B;height:3px;vertical-align:3px"></i>100% = on pace for the yearly goal</span><span>dot: <b style="color:#16a34a">●</b> on pace <b style="color:#F2A54B">●</b> 90–99% <b style="color:#dc2626">●</b> under 90%</span></div>':M==='types'?'<div class="clx-leg">'+CC.map(function(c){ return '<span><i style="background:'+c[1]+'"></i>'+c[2]+'</span>'; }).join('')+(idx.some(function(i){ return !S.cats[i]; })?'<span><i style="background:#d1d5db;border:1px dashed #9ca3af"></i>Types not recorded — paid before Payroll Processing in Homebase (total hours only)</span>':'')+'<span>· hours from closed pay periods</span></div>'
       :'<div class="clx-leg"><span><i style="background:#16a34a"></i>met the goal</span><span><i style="background:#122B67"></i>under</span>'+(M==='hours'?'<span><i style="background:#F2A54B;height:3px;vertical-align:3px"></i>goal for that pay period</span>':'')+'<span>faded bar = uploaded, not closed yet</span></div>';
     const noTypes=M==='types'&&!Object.keys(S.cats).length;
     h+=leg+(noTypes?'<div class="clx-muted">'+(pvS('ppu','manage')?'Adding session types from the pay periods closed so far…':'Session types for the pay periods closed so far aren’t in yet — they’re added automatically the next time someone with Payroll Processing access opens My Team (signed in as themselves, not “See it as”).')+'</div>'
@@ -9966,7 +9970,7 @@ var MTG_EDIT=null;        // entry being edited on the employee page
 var MTG_KEEP=null;        // values kept after "Submit & add another"
 function mtgTypesFor(v){
   const myRoles=(function(){ try{ return v?staffRolesOf(v):[]; }catch(e){ return []; } })();
-  return (CONFIG.meetingTypes||[]).filter(function(t){ return !t.role||myRoles.indexOf(t.role)>=0; });
+  return (CONFIG.meetingTypes||[]).filter(function(t){ return t.rate!=='interim'&&(!t.role||myRoles.indexOf(t.role)>=0); });   // c234: interim supervision comes from Valant — not logged
 }
 function mtgNoMoney(){ try{ return payHideMoney(mtgWho()); }catch(e){ return false; } }
 function mtgRateTxt(t){ const nm=mtgNoMoney(); return t.isGroup?(nm?'By headcount':'$'+mtgGroupSettings().rate+'/participant')+' · needs approval':t.rate===25?(nm?'Admin hourly':'$25/hr'):t.rate==='FFS'?'Your FFS rate · needs approval':t.rate==='interim'?'1.25× your FFS rate':''; }
@@ -10171,7 +10175,7 @@ async function grpDelete(id){ try{ if(!confirm('Delete this group? Past entries 
 async function hbmRenderMtgSet(el){
   try{ el.innerHTML='<div class="hs-none">Loading…</div>'; await recmLoad(true); if(!document.getElementById('hbm-sec')) return;
     const all=(RECM.items||[]).slice().sort(function(a,b){ return (a.status==='inactive'?1:0)-(b.status==='inactive'?1:0)||String(a.name).localeCompare(String(b.name)); });
-    const types=(CONFIG.meetingTypes||[]).filter(function(t){ return !t.isGroup; });
+    const types=(CONFIG.meetingTypes||[]).filter(function(t){ return !t.isGroup&&t.rate!=='interim'; });
     el.innerHTML=grpCss()+'<div class="hbm-head"><div><b>Meeting &amp; admin time settings</b><div class="hbm-sub">Recurring meetings people log time for. Each one belongs to a kind of time (so the pay rate is automatic) and shows as a pick-list in <b>Meeting &amp; Admin Time → Meetings &amp; admin time</b> for the teams you choose. Picking one fills in its usual start time and length.</div></div>'
       +(grpCanEdit()?'<button class="btn btn-primary" onclick="recmEdit(null)">+ Add recurring meeting</button>':'')+'</div>'
       +(all.length?'<div style="background:#fff;border:1px solid #e5e7eb;border-radius:12px;overflow-x:auto;margin-top:10px"><table class="gp-tbl"><thead><tr><th>Meeting</th><th>Kind of time (pay)</th><th>Usually</th><th>Who sees it</th><th>Status</th></tr></thead><tbody>'
@@ -10183,7 +10187,7 @@ async function hbmRenderMtgSet(el){
 }
 function recmEdit(id){
   try{ if(!grpCanEdit()) return; const m=id?Object.assign({},(RECM.items||[]).find(function(x){ return x.id===id; })||{}):{status:'active',teams:[]};
-    const types=(CONFIG.meetingTypes||[]).filter(function(t){ return !t.isGroup; }), teams=locOpenCodes();
+    const types=(CONFIG.meetingTypes||[]).filter(function(t){ return !t.isGroup&&t.rate!=='interim'; }), teams=locOpenCodes();
     const times=[['','—']]; for(let x=7*60;x<=21*60;x+=15){ const v=String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0'); times.push([v,mtgClock(v)]); }
     const lens=[['','—']]; [15,30,45,60,90,120,180,240].forEach(function(n){ lens.push([String(n),mtgLenTxt(n)]); });
     const sel=function(idA,opts,cur){ return '<select id="'+idA+'" style="'+HBM_F+'">'+opts.map(function(o){ return '<option value="'+hesc(o[0])+'"'+(String(o[0])===String(cur==null?'':cur)?' selected':'')+'>'+hesc(o[1])+'</option>'; }).join('')+'</select>'; };
@@ -20228,7 +20232,6 @@ const PV2_CAT=[
  ['👥 People & HR',[
   ['team','My Team — site tab (reports to)',['See the site tab on My Team: capacity, KPIs, note status, licenses and flags for the people whose “Reports to” names them. Whose data “Their supervisees” here = their direct reports; “Their site” adds everyone at their site.','Same as View today — My Team is a read-only report.'],['none','view','manage'],1],
   ['supv','My Team — My supervisees tab (clinical)',['See the My supervisees tab on My Team: the same report for the people whose “Clinical supervisor” names them. “Their site” adds everyone at their site who has a clinical supervisor.','Same as View today — a read-only report.'],['none','view','manage'],1],
-  ['teamprac','My Team — Entire practice tab',['See the Entire practice tab on My Team: the same capacity, KPIs, note status, licenses, flags and overdue tasks for everyone at every site (with a site picker).','Same as View — a read-only report.'],['none','view','manage'],0],
   ['roster','Roster & Employee Files (profile)',['See the roster and profiles: contact, job and capacity details.','Edit records, add or archive people, change photos, and use Admin actions (license update, hire date, capacity changes).'],['none','view','manage'],1],
   ['privdet','Private personal details',['See date of birth, home address and emergency contact.','Change date of birth, home address and emergency contact.'],['none','view','manage'],1],
   ['selfdemo','Update own demographics',['See their own record (no editing).','Use “Update my information” on their own Employee File: legal/preferred name, pronouns, date of birth, home address, alternate phone and email, emergency contact — nothing else (not start date, title, team, capacity or pay).'],['none','view','manage'],0],
@@ -25315,7 +25318,7 @@ function ppuCompute(rows, rules, corr, links, mtgs, pp, groups){
     const key='r'+r.i, c=(corr&&corr[key])||{}, E=empOf(r.pid||'(no ProviderID)',r.prov);
     const tx=c.code||r.tx;
     const L={key:key,i:r.i,pid:r.pid,prov:r.prov,date:r.date,st:r.st,cc:r.cc,tx:tx,origTx:r.tx,addons:r.addons||[],signed:r.signed,docStatus:r.docStatus,
-      head:'',clin:0,ffs:0,diff:0,addC:0,dElig:false,timing:false,status:'counted',why:'',corrected:!!(c.code||c.notDup||c.exclude),reason:c.reason||''};
+      head:'',clin:0,ffs:0,diff:0,addC:0,dElig:false,timing:false,status:'counted',why:'',corrected:!!(c.code||c.notDup||c.exclude||c.supOk),reason:c.reason||''};
     lines.push(L); E.rows++;
     if(!r.pid){ L.status='bad'; L.why='No ProviderID'; block('Missing ProviderID',r.prov||'—','row '+r.i,key); return; }
     if(!r.date||r.st==null){ L.status='bad'; L.why='Missing date or start time'; block('Missing date/time',r.prov,'row '+r.i+' · '+(tx||''),key); E.flags++; return; }
@@ -25339,8 +25342,10 @@ function ppuCompute(rows, rules, corr, links, mtgs, pp, groups){
       if(!rec){ L.status='suplink'; L.why='Supervision — pick the therapist who received it'; block('Supervision row not linked',r.prov,usDate(r.date)+' '+PR.hhmm(r.st)+' · '+tx+(r.cc?' · client code '+r.cc:'')+' — pick who received the supervision in step ②',key); E.flags++; return; }
       // c198: Psych II supervision is paid, Psych I is not — flag a code that doesn't match their level
       try{ const rs=(STAFF||[]).find(function(x){ return x._id===rec; }), lv=rs?supLicLevel(rs):'';
-        if(lv==='p2'&&!paid) warn('Psych II supervision coded SUP UNPAID',r.prov,usDate(r.date)+' '+PR.hhmm(r.st)+' · '+(rs['Clinician']||'')+' is a Psychotherapist II — their supervision is paid. Recode as SUP PAID in Valant before closing.',key);
-        else if(lv==='p1'&&paid) warn('Psych I supervision coded SUP PAID',r.prov,usDate(r.date)+' '+PR.hhmm(r.st)+' · '+(rs['Clinician']||'')+' is a Psychotherapist I — their supervision is unpaid. Recode as SUP UNPAID in Valant before closing.',key); }catch(e){}
+        // c230: these are errors to fix (they stop closing) — recode here (or in Valant and re-upload), or keep as coded with a reason
+        if(!c.supOk){
+          if(lv==='p2'&&!paid){ block('Psych II supervision coded SUP UNPAID',r.prov,usDate(r.date)+' '+PR.hhmm(r.st)+' · '+(rs['Clinician']||'')+' is a Psychotherapist II — their supervision is paid. Recode it as SUP PAID (here or in Valant), or keep it as coded with a reason.',key); E.flags++; }
+          else if(lv==='p1'&&paid){ block('Psych I supervision coded SUP PAID',r.prov,usDate(r.date)+' '+PR.hhmm(r.st)+' · '+(rs['Clinician']||'')+' is a Psychotherapist I — their supervision is unpaid. Recode it as SUP UNPAID (here or in Valant), or keep it as coded with a reason.',key); E.flags++; } } }catch(e){}
       supRecs.push({sid:rec,ffs:ppuH(rule.ffs),paid:paid,mins:mins}); return; }
     const d=PR.dow(r.date); L.timing=!!rule.diffAny||(S.weekends!==false&&(d===0||d===6))||(r.st!=null&&r.st>=eve);
     if(L.dElig&&L.timing){ L.diff=1; E.diff++; }                     // one differential per appointment
@@ -25349,6 +25354,13 @@ function ppuCompute(rows, rules, corr, links, mtgs, pp, groups){
       if(!ar){ block('Unknown add-on code',r.prov,usDate(r.date)+' '+PR.hhmm(r.st)+' · add-on '+a,key); E.flags++; L.why=(L.why?L.why+'; ':'')+'add-on '+a+' unknown'; return; }
       if(ar.clin==null||ar.ffs==null){ block('Incomplete rule',r.prov,'add-on '+a,key); E.flags++; return; }
       addRule(E,ar,L,true); });                                       // add-ons never add a differential
+    // c231: manual row edits (Payroll Processing drill-down → Edit…): clinical hrs, FFS hrs, differential, add'l comp
+    if(c.clinOv!=null||c.ffsOv!=null||c.diffOv||c.addOv!=null){ const ed=[];
+      if(c.clinOv!=null){ const v=ppuH(+c.clinOv||0), d=v-L.clin; E.clin+=d; L.clin=v; ed.push('clinical hrs'); }
+      if(c.ffsOv!=null){ const v=ppuH(+c.ffsOv||0), d=v-L.ffs, h=L.head; if(h===PPU_NOSHOW_PAID) E.pns+=d; else if(PPU_HEADS.indexOf(h)>=0) E.cats[h]=(E.cats[h]||0)+d; else E.other[h||'(no heading)']=(E.other[h||'(no heading)']||0)+d; L.ffs=v; ed.push('FFS hrs'); }
+      if(c.diffOv==='y'&&!L.diff){ L.diff=1; E.diff++; ed.push('differential on'); } else if(c.diffOv==='n'&&L.diff){ L.diff=0; E.diff--; ed.push('differential off'); }
+      if(c.addOv!=null){ const v=Math.round(+c.addOv||0); if(v&&!L.addC) E.addN++; else if(!v&&L.addC) E.addN=Math.max(0,E.addN-1); E.addC+=v-L.addC; L.addC=v; ed.push('add’l comp'); }
+      L.corrected=true; L.edited=ed; }
   });
   // provider → staff: saved link, else a suggestion by name (confirmed on close)
   Object.keys(emps).forEach(function(k){ const E=emps[k]; if(E.sid){ E.how='saved link'; return; } if(k.indexOf('staff:')===0) return;
@@ -25359,7 +25371,7 @@ function ppuCompute(rows, rules, corr, links, mtgs, pp, groups){
   supRecs.forEach(function(x){ let E=bySid[x.sid]; if(!E){ const st=(STAFF||[]).find(function(z){ return z._id===x.sid; })||{}; E=empOf('staff:'+x.sid,st['Clinician']||''); E.sid=x.sid; bySid[x.sid]=E; }
     if(x.paid) E.sup+=x.ffs; else E.supU++; const sr=E.supRecv=E.supRecv||{n:0,paid:0,unpaid:0,mins:0,paidMins:0,unpaidMins:0}; sr.n++; sr[x.paid?'paid':'unpaid']++; sr.mins+=x.mins; sr[x.paid?'paidMins':'unpaidMins']+=x.mins; });
   // supervision provided → paid as interim supervision only for Interim Hourly Supervisors who aren't salaried
-  Object.keys(emps).forEach(function(k){ const E=emps[k]; if(E.supProv&&E.sid&&ppuSupIsInterim(E.sid)) E.supProv.intMins=E.supProv.mins; });
+  Object.keys(emps).forEach(function(k){ const E=emps[k]; if(E.supProv&&E.sid&&ppuSupIsInterim(E.sid)) E.supProv.intMins=(E.supProv.n||0)*60; });   // c234: each SUP PAID / SUP UNPAID row they performed = 1 hour of interim supervision
   (mtgs||[]).forEach(function(m){
     try{
       if(!m||!m.sid||!m.date) return; const d=String(m.date).slice(0,10);
@@ -25368,11 +25380,11 @@ function ppuCompute(rows, rules, corr, links, mtgs, pp, groups){
       let E=bySid[m.sid]; if(!E){ E=empOf('staff:'+m.sid,m.name||''); E.sid=m.sid; bySid[m.sid]=E; }
       const rate=prMtgRate(m), mins=+m.mins||0;
       const mt=mtgTypeOf(m.type||'')||{}, pending=m.approved===false&&m.enteredBy!=='payroll';
-      const it={id:m.__id,date:d,start:m.start||'',end:m.end||'',type:m.type||'',mins:mins,notes:m.notes||'',group:m.group||'',early:d<pp.startISO,kind:pending?'pending':rate===25?'flat':rate==='FFS'?'ffs':rate==='interim'?'interim':'none',src:m.enteredBy==='payroll'?'payroll':'staff'};
+      const it={id:m.__id,date:d,start:m.start||'',end:m.end||'',type:m.type||'',mins:mins,notes:m.notes||'',group:m.group||'',early:d<pp.startISO,kind:rate==='interim'?'interimv':pending?'pending':rate===25?'flat':rate==='FFS'?'ffs':'none',src:m.enteredBy==='payroll'?'payroll':'staff'};   // c234: interim supervision comes from Valant, not logged time
       E.mtg.items.push(it);
       if(it.kind==='flat'){ E.mtg.flatMins+=mins; E.mtg.flatC+=Math.round(mins*2500/60); }
       else if(it.kind==='ffs') E.mtg.ffsMins+=mins;
-      else if(it.kind==='interim') E.mtg.interimMins=(E.mtg.interimMins||0)+mins;
+      else if(it.kind==='interimv'){ E.mtg.interimLoggedMins=(E.mtg.interimLoggedMins||0)+mins; warn('Interim supervision logged by hand',E.prov||m.name||'',usDate(d)+' · '+ppuF(Math.round(mins*100/60))+' hrs — not paid: interim supervision is paid from the SUP rows in Valant. Remove the entry, or add a payroll adjustment if Valant is missing a session.'); }
       else if(it.kind==='pending'){ E.mtg.otherMins+=mins; mtgPend++; }
       else { E.mtg.otherMins+=mins; warn('Meeting without a rate',E.prov||m.name||'',d+' · '+(m.type||'')+' — not paid until it has a rate'); }
     }catch(e){}
@@ -25452,6 +25464,9 @@ function ppuCompute(rows, rules, corr, links, mtgs, pp, groups){
     E.anniv=null; try{ if(E.sid&&pp) E.anniv=ppuAnnivFor((STAFF||[]).find(function(x){ return x._id===E.sid; }),pp.id,S); }catch(e){}
     const catSum=Object.keys(E.cats).reduce(function(a,h){ return a+E.cats[h]; },0), othSum=Object.keys(E.other).reduce(function(a,h){ return a+E.other[h]; },0);
     E.mtgFfsH=Math.round(E.mtg.ffsMins*100/60);
+    // c233: interim supervision is paid ONCE — the hours logged on Meeting & Admin Time and the supervision rows in Valant
+    // (Interim Hourly Supervisors) describe the same sessions, so pay the larger of the two, never the sum.
+    E.interimLogMins=E.mtg.interimMins||0; E.interimValantMins=(E.supProv&&E.supProv.intMins)||0; E.interimPaidMins=E.interimValantMins+E.interimLogMins;   // c234: Valant SUP rows + payroll adjustments; hand-logged entries are not paid
     E.ffsSessions=catSum+othSum; E.ffsTot=catSum+othSum+E.pns+E.sup+E.mtgFfsH+(E.adjFfs||0)+(E.adjGrpFfs||0);
     E.name=E.sid?((STAFF.find(function(s){ return s._id===E.sid; })||{})['Clinician']||E.prov):E.prov;
     return E; }).sort(function(a,b){ return String(a.name||'').localeCompare(String(b.name||'')); });
@@ -25590,6 +25605,8 @@ function ppuProblemsHtml(B,R){
       acts.push(b('Open it →','ppuGoLine('+q(L.key)+')',true));
       if(/Unknown service code|Unknown add-on|Incomplete rule/.test(x.type)){ acts.push(b('Change code…','ppuCorrect('+q(L.key)+',\'code\')')); acts.push(b('Fix in Payroll Settings →','ppuGoRule('+q(L.tx)+')')); }
       if(/Possible duplicate/.test(x.type)) acts.push(b('Not a duplicate','ppuCorrect('+q(L.key)+',\'notdup\')'));
+      if(/supervision coded SUP UNPAID/.test(x.type)){ acts.push(b('Recode as SUP PAID','ppuCorrect('+q(L.key)+',\'sup1\')',true)); acts.push(b('Keep as coded…','ppuCorrect('+q(L.key)+',\'supok\')')); }
+      if(/supervision coded SUP PAID/.test(x.type)){ acts.push(b('Recode as SUP UNPAID','ppuCorrect('+q(L.key)+',\'sup0\')',true)); acts.push(b('Keep as coded…','ppuCorrect('+q(L.key)+',\'supok\')')); }
       if(L.status!=='excluded') acts.push(b('Exclude…','ppuCorrect('+q(L.key)+',\'exclude\')'));
     } else if(/group code|Group/.test(x.type)) acts.push(b('Open group sessions →','PPU.view=\'groups\';PPU.sel=null;renderPPU().then(ppuScrollTabs)',true));
     else if(/Meeting/.test(x.type)) acts.push(b('Open meetings →','PPU.view=\'mtg\';PPU.sel=null;renderPPU().then(ppuScrollTabs)',true));
@@ -25757,7 +25774,7 @@ function ppuPaychexRows(R){
     const groups=+E.grpFfs||0, sess=Math.max(0,all-groups), grpC=+E.grpHeadC||0;
     const mtg=E.mtg||{};
     const adminFlatH=Math.round((mtg.flatMins||0)*100/60), adminFfsH=Math.round((mtg.ffsMins||0)*100/60), adminC=mtg.flatC||0;
-    const interimH=Math.round(((mtg.interimMins||0)+((E.supProv&&E.supProv.intMins)||0))*100/60);
+    const interimH=Math.round((E.interimPaidMins!=null?E.interimPaidMins:Math.max(mtg.interimMins||0,(E.supProv&&E.supProv.intMins)||0))*100/60);   // c233: larger of logged vs Valant, not the sum
     const parts={diff:+E.diffC||0,over:+E.bonusC||0,anniv:E.anniv?(+E.anniv.c||0):0,adj:+E.adjBonusC||0};
     const bonus=parts.diff+parts.over+parts.anniv+parts.adj, addC=(+E.addC||0)+(+E.adjAdminC||0);
     const r={name:E.name||E.prov||'',sid:E.sid,ffs:sess+(+E.adjFfs||0),adjProf:+E.adjProfC||0,adjExp:+E.adjExpC||0,bonus:bonus,parts:parts,adminH:adminFlatH+adminFfsH,adminFlatH:adminFlatH,adminFfsH:adminFfsH,adminC:adminC+addC,adminFlatC:adminC,addC:addC,
@@ -25778,7 +25795,7 @@ function ppuPaychexReport(){
   try{
     const R=PPU.R; if(!R){ showToast('Nothing in this pay period yet'); return; }
     { const p0=PPU.periods[PPU.ppId]; if(!(p0&&p0.status==='closed')){ showToast('The Paychex report is ready once the pay period is closed'); return; } }
-    const pp=ppuPP(PPU.ppId), p=PPU.periods[PPU.ppId], closed=!!(p&&p.status==='closed'), rows=ppuPaychexRows(R);
+    const pp=ppuPP(PPU.ppId), p=PPU.periods[PPU.ppId], closed=!!(p&&p.status==='closed'), allRows=ppuPaychexRows(R), rows=allRows.filter(ppuPaychexFfsOnly).filter(function(r){ return r.ffs||r.bonus||r.adminFlatH||r.groups||r.pns||r.supValant||r.adminFfsH||r.interimH; }), leftOut=allRows.filter(function(r){ return !ppuPaychexFfsOnly(r); });
     const T=rows.reduce(function(t,r){ ['ffs','bonus','adminH','adminC','groups','grpC','pns','sup','prof','expR'].forEach(function(k){ t[k]+=(+r[k]||0); }); return t; },{ffs:0,bonus:0,adminH:0,adminC:0,groups:0,grpC:0,pns:0,sup:0,prof:0,expR:0});
     const thr=(R.settings&&R.settings.threshold)||50;
     const bTitle=function(r){ const x=r.parts, b=[]; if(x.diff) b.push('Differentials '+ppuUsd(x.diff)); if(x.over) b.push('Over-'+thr+' bonus '+ppuUsd(x.over)); if(x.anniv) b.push('Anniversary '+ppuUsd(x.anniv)); return b.join(' + '); };
@@ -25790,26 +25807,36 @@ function ppuPaychexReport(){
     m.innerHTML='<div class="cmodal px-sheet" style="max-width:1180px" onclick="event.stopPropagation()">'
       +'<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap"><div><h2 style="margin:0">Paychex entry report</h2><div style="font-size:12.5px;color:#6b7280">'+ppuEsc(pp.label)+' · '+usDate(pp.startISO)+' – '+usDate(pp.endISO)+' · '+(closed?'closed v'+(p.version||1):'<b style="color:#b45309">preview — not closed yet</b>')+'</div></div>'
       +'<div class="px-act" style="display:flex;gap:8px"><button class="btn btn-secondary" onclick="ppuPaychexCsv()">Download CSV</button><button class="btn btn-secondary" onclick="ppuPaychexPrint()">Print</button><button class="btn btn-secondary" onclick="document.getElementById(\'px-modal\').classList.remove(\'open\')">Close</button></div></div>'
-      +'<div style="overflow-x:auto;margin-top:12px"><table class="px-t"><thead><tr><th class="l">Employee</th><th>FFS<small>hours · sessions</small></th><th>Bonus<small>$</small></th><th>Admin<small>hours · $</small></th><th>Groups<small>hours · $</small></th><th>Paid no shows<small>hours</small></th><th>Paid supervision<small>hours</small></th><th>Professional reimb.<small>$</small></th><th>Expense reimb.<small>$</small></th></tr></thead><tbody>'
-      +(rows.length?rows.map(function(r){ return '<tr><td class="l">'+ppuEsc(r.name)+(r.linked?'':' <span class="px-flag">not linked</span>')+(r.annivOnly?' <span class="px-flag">anniversary only</span>':'')+(r.reimbOnly?' <span class="px-flag">reimbursement only</span>':'')+'</td>'
-        +'<td>'+h(r.ffs)+'</td><td title="'+ppuEsc(bTitle(r))+'">'+(r.bonus?ppuUsd(r.bonus):'—')+'</td><td title="'+ppuEsc(aTitle(r))+'">'+(r.adminH||r.adminC?(r.adminH?ppuF(r.adminH):'0.00')+(r.adminC?' · '+ppuUsd(r.adminC):''):'—')+'</td>'
-        +'<td title="'+ppuEsc((r.groups?ppuF(r.groups)+' FFS hrs from group codes':'')+(r.grpC?(r.groups?' + ':'')+r.grpHeadN+' participants × $'+((R.settings&&R.settings.groupRate)||17)+' = '+ppuUsd(r.grpC):''))+'">'+(r.groups||r.grpC?(r.groups?ppuF(r.groups):'0.00')+(r.grpC?' · '+ppuUsd(r.grpC):''):'—')+'</td><td>'+h(r.pns)+'</td><td title="'+ppuEsc(sTitle(r))+'">'+h(r.sup)+'</td><td>'+(r.prof?ppuUsd(r.prof):'—')+'</td><td>'+(r.expR?ppuUsd(r.expR):'—')+'</td></tr>'; }).join('')
+      +'<div style="overflow-x:auto;margin-top:12px"><table class="px-t"><thead><tr><th class="l">Employee</th><th>FFS Hours<small>sessions</small></th><th>Bonus $</th><th>Admin Hours</th><th>Groups Hours</th><th>Paid No Shows<small>hours</small></th><th>Paid Supervision<small>hours</small></th><th>Admin: Meetings at FFS<small>hours</small></th><th>Supervision: Interim Provided<small>hours (1.25× FFS)</small></th></tr></thead><tbody>'
+      +(rows.length?rows.map(function(r){ return '<tr><td class="l">'+ppuEsc(r.name)+(r.linked?'':' <span class="px-flag">not linked</span>')+(r.annivOnly?' <span class="px-flag">anniversary only</span>':'')+'</td>'
+        +'<td>'+h(r.ffs)+'</td><td title="'+ppuEsc(bTitle(r))+'">'+(r.bonus?ppuUsd(r.bonus):'—')+'</td><td>'+h(r.adminFlatH)+'</td><td>'+h(r.groups)+'</td><td>'+h(r.pns)+'</td><td>'+h(r.supValant)+'</td><td>'+h(r.adminFfsH)+'</td><td>'+h(r.interimH)+'</td></tr>'; }).join('')
         :'<tr><td colspan="9" class="l" style="color:#6b7280">No pay to enter for this period.</td></tr>')
-      +'</tbody><tfoot><tr><td class="l">Total ('+rows.length+')</td><td>'+ppuF(T.ffs)+'</td><td>'+ppuUsd(T.bonus)+'</td><td>'+ppuF(T.adminH)+' · '+ppuUsd(T.adminC)+'</td><td>'+ppuF(T.groups)+' · '+ppuUsd(T.grpC)+'</td><td>'+ppuF(T.pns)+'</td><td>'+ppuF(T.sup)+'</td><td>'+ppuUsd(T.prof)+'</td><td>'+ppuUsd(T.expR)+'</td></tr></tfoot></table></div>'
-      +'<div style="font-size:11.5px;color:#6b7280;margin-top:10px;line-height:1.55"><b>FFS</b> = FFS hours for sessions (not groups, no-shows, supervision or meetings). <b>Bonus</b> = evening/weekend differentials + over-'+thr+' bonus + anniversary. <b>Admin</b> = Meeting paid at FFS (hours) + Consultation Group / Team Meetings + Group Admin Time ($25/hr) + CANS/additional comp ($). <b>Groups</b> = FFS hours from group codes (G / GV) + per-participant group pay ($'+((R.settings&&R.settings.groupRate)||17)+' × headcount) for groups logged in Homebase. <b>Paid supervision</b> = paid supervision + interim supervision provided (paid at 1.25× FFS rate). <b>Professional reimbursement</b> = training &amp; licensure on the Reimbursements tab. <b>Expense reimbursement</b> = the other reimbursement categories (parking, mileage, supplies…). Hover a cell for its breakdown.</div></div>';
+      +'</tbody><tfoot><tr><td class="l">Total ('+rows.length+')</td>'+['ffs','bonus','adminFlatH','groups','pns','supValant','adminFfsH','interimH'].map(function(k){ const v=rows.reduce(function(a,r){ return a+(+r[k]||0); },0); return '<td>'+(k==='bonus'?ppuUsd(v):ppuF(v))+'</td>'; }).join('')+'</tr></tfoot></table></div>'
+      +(leftOut.length?'<div style="font-size:12px;color:#6b7280;margin-top:8px">Not on this list (salaried or leadership — paid outside the FFS entry): '+leftOut.map(function(r){ return ppuEsc(r.name); }).join(', ')+'</div>':'')
+      +'<div style="font-size:11.5px;color:#6b7280;margin-top:10px;line-height:1.55">FFS therapists only — salaried staff and leadership are paid outside this entry. <b>FFS Hours</b> = FFS hours for sessions (not groups, no-shows, supervision or meetings). <b>Bonus $</b> = evening/weekend differentials + over-'+thr+' bonus + anniversary + bonus adjustments. <b>Admin Hours</b> = $25/hr time (Consultation Group / Team Meetings, Group Admin Time, admin adjustments). <b>Groups Hours</b> = FFS hours from group codes. <b>Paid No Shows</b> = 11111 hours. <b>Paid Supervision</b> = SUP PAID hours received. <b>Admin: Meetings at FFS</b> = pre-approved meetings paid at the FFS rate. <b>Supervision: Interim Provided</b> = interim supervision given (paid at 1.25× FFS). Hover a bonus for its breakdown.</div>';
     m.classList.add('open');
   }catch(e){ console.error(e); showToast('⚠ Could not build the report'); }
 }
+// c232: Paychex CSV = exactly what Nath enters in Paychex, FFS therapists only (salaried staff and leadership are left out).
+function ppuPaychexFfsOnly(r){ try{ if(!r.sid) return true; const st=(STAFF||[]).find(function(x){ return x._id===r.sid; }); if(!st) return true;
+    if(typeof isClinicianRec==='function'&&!isClinicianRec(st)) return false;
+    if(/\bSAL/i.test(String(st['Employee Category']||''))||String(st['Capacity Tier']||'').trim().toUpperCase()==='SAL') return false;
+    const roles=staffRolesOf(st); if(roles.some(function(x){ return ['Senior Leadership','Program Manager','Clinical Program Manager','Clinical Team Manager (CTM)','Clinical Team Manager'].indexOf(x)>=0; })) return false;
+    if(/director|chief|\bceo\b|\bcoo\b|program manager|team manager/i.test(staffTitleOf(st)||'')) return false;
+    return true; }catch(e){ return true; } }
 function ppuPaychexCsv(){
-  try{ const R=PPU.R; if(!R) return; { const p0=PPU.periods[PPU.ppId]; if(!(p0&&p0.status==='closed')){ showToast('The Paychex CSV is ready once the pay period is closed'); return; } } const pp=ppuPP(PPU.ppId), rows=ppuPaychexRows(R);
-    const q=function(v){ v=v==null?'':String(v); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; }, d=function(c){ return (c/100).toFixed(2); };
-    const out=[['Employee','FFS Hours (sessions)','Bonus $','Admin Hours','Admin $ ($25/hr + CANS/additional)','Groups Hours','Groups $ (per participant)','Paid No Shows Hours','Paid Supervision Hours','Professional Reimbursement $','Expense Reimbursement $',
-      'Bonus: Differentials $','Bonus: Over-threshold $','Bonus: Anniversary $','Admin: $25/hr Hours','Admin: $25/hr $','Admin: Meetings at FFS Hours','Admin: CANS/Additional $','Supervision: Valant Hours','Supervision: Interim Provided Hours (1.25× FFS)']]
-      .concat(rows.map(function(r){ return [r.name,ppuF(r.ffs),d(r.bonus),ppuF(r.adminH),d(r.adminC),ppuF(r.groups),d(r.grpC||0),ppuF(r.pns),ppuF(r.sup),d(r.prof||0),d(r.expR||0),
-        d(r.parts.diff),d(r.parts.over),d(r.parts.anniv),ppuF(r.adminFlatH),d(r.adminFlatC),ppuF(r.adminFfsH),d(r.addC),ppuF(r.supValant),ppuF(r.interimH)]; }));
-    const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([out.map(function(r){ return r.map(q).join(','); }).join('\n')],{type:'text/csv'})); a.download='paychex_entry_'+pp.id+'.csv'; document.body.appendChild(a); a.click(); a.remove();
-  }catch(e){ console.error(e); }
+  try{ const R=PPU.R; if(!R) return; { const p0=PPU.periods[PPU.ppId]; if(!(p0&&p0.status==='closed')){ showToast('The Paychex CSV is ready once the pay period is closed'); return; } } const pp=ppuPP(PPU.ppId);
+    const all=ppuPaychexRows(R), rows=all.filter(ppuPaychexFfsOnly), left=all.length-rows.length;
+    const q=function(v){ v=v==null?'':String(v); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; };
+    const n=function(h){ return String(Math.round((+h||0))/100); }, usd=function(c){ return '$'+((+c||0)/100).toFixed(2); }, g2=function(h){ return ((+h||0)/100).toFixed(2); };
+    const out=[['Employee','FFS Hours (sessions)','Bonus $','Admin Hours','Groups Hours','Paid No Shows Hours','Paid Supervision Hours','Admin: Meetings at FFS Hours','Supervision: Interim Provided Hours (1.25× FFS)']]
+      .concat(rows.filter(function(r){ return r.ffs||r.bonus||r.adminFlatH||r.groups||r.pns||r.supValant||r.adminFfsH||r.interimH; })
+        .map(function(r){ return [r.name,n(r.ffs),usd(r.bonus),n(r.adminFlatH),g2(r.groups),n(r.pns),n(r.supValant),n(r.adminFfsH),n(r.interimH)]; }));
+    const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['\ufeff'+out.map(function(r){ return r.map(q).join(','); }).join('\n')],{type:'text/csv'})); a.download='paychex_entry_'+pp.id+'.csv'; document.body.appendChild(a); a.click(); a.remove();
+    showToast('⬇ Paychex CSV · '+(out.length-1)+' FFS therapist'+(out.length===2?'':'s')+(left?' · '+left+' salaried / leadership left out':''));
+  }catch(e){ console.error(e); showToast('⚠ Could not build the CSV'); }
 }
+
 function ppuPaychexPrint(){ try{ const m=document.getElementById('px-modal'); if(!m) return; document.body.classList.add('px-printing'); setTimeout(function(){ window.print(); setTimeout(function(){ document.body.classList.remove('px-printing'); },300); },50); }catch(e){} }
 
 // ── Plain-English service code guide (for the Pay Period Snapshot) ──
@@ -25897,7 +25924,7 @@ function padjHtml(closed){
           +'<label class="sp" id="padj-gother-w" style="display:none">Group name<input id="padj-gother" maxlength="80" oninput="padjSync()"></label>'
           +'<label>Date<input type="date" id="padj-date" onchange="padjSync()"></label><label>Clients who attended<input type="number" id="padj-hc" min="0" step="any" inputmode="decimal" value="0" oninput="padjSync()"></label><label>Group length (hours)<input type="number" id="padj-ghrs" min="0.5" max="8" step="0.1" value="1.0" oninput="padjSync()"></label>'
           +'<label class="sp">In person or virtual<span class="padj-seg"><button type="button" id="padj-g-p" class="on" onclick="padjCode(\'G 90853\')">In person · 90853</button><button type="button" id="padj-g-v" onclick="padjCode(\'GV 90853\')">Virtual · 90853</button></span><input type="hidden" id="padj-code" value="G 90853"><span class="hint">Pay = attendees × $'+(+S.groupRate||0)+' · capacity = attendees × '+(S.groupClinPer!=null&&S.groupClinPer!==''?S.groupClinPer:0.33)+' (Payroll Settings)</span></label>'; }
-      else if(K==='mtg'){ const types=(CONFIG.meetingTypes||[]).filter(function(t){ return !t.isGroup; });
+      else if(K==='mtg'){ const types=(CONFIG.meetingTypes||[]).filter(function(t){ return !t.isGroup&&t.rate!=='interim'; });
         f='<label class="sp">Kind of time<select id="padj-type" onchange="padjSync()">'+types.map(function(t){ const r=t.rate===25||t.rate==='25'?'$25/hr':t.rate==='FFS'?'FFS rate':t.rate==='interim'?'interim rate':'no rate'; return '<option value="'+ppuEsc(t.label)+'">'+ppuEsc(t.label)+' — '+r+'</option>'; }).join('')+'</select></label>'
           +'<label>Date<input type="date" id="padj-date" onchange="padjSync()"></label><label>Start time <span class="hint">(optional)</span><input type="time" id="padj-start" oninput="padjSync()"></label>'
           +'<label class="sp">How long<select id="padj-mins" onchange="padjSync()">'+[15,30,45,60,75,90,120,150,180,240,300,360,420,480].map(function(m){ return '<option value="'+m+'"'+(m===60?' selected':'')+'>'+(m<60?m+' min':(m/60)+' hr'+(m===60?'':'s'))+'</option>'; }).join('')+'</select></label>'; }
@@ -25971,9 +25998,9 @@ async function padjAdd(again){
   }catch(e){ console.error(e); showToast('⚠ Could not add'); }
 }
 async function padjDel(id){
-  try{ const p=PPU.periods[PPU.ppId]; if(!p||p.status==='closed') return; if(!confirm('Remove this adjustment?')) return;
+  try{ const p=PPU.periods[PPU.ppId]; if(!p||p.status==='closed'){ showToast('This pay period is closed — reopen it to change adjustments'); return; } if(!confirm('Remove this manual payroll entry?')) return;
     p.adj=(p.adj||[]).filter(function(x){ return x.id!==id; }); ppuAudit(p,{act:'adj.remove',row:id,reason:''});
-    if(!(await payStore.setPeriod('ppu_'+PPU.ppId,p))){ showToast('⚠ Could not save'); return; } await capAdjRebuild(); renderPPU(); }catch(e){ console.error(e); }
+    if(!(await payStore.setPeriod('ppu_'+PPU.ppId,p))){ showToast('⚠ Could not save'); return; } await capAdjRebuild(); showToast('🗑 Removed'); renderPPU(); }catch(e){ console.error(e); showToast('⚠ Could not remove'); }
 }
 // Capacity credit from adjustments that belong to a DIFFERENT pay period than the one that paid them → kv app_clinical_adj(_YYYY)
 // {byId:{sid:[26 hrs]}, grp:{sid:[26 hrs]}} — rebuilt from scratch from every period's adjustments, so it's always idempotent.
@@ -26132,7 +26159,7 @@ function ppuMtgFormHtml(closed){
   const pp=ppuPP(PPU.ppId), ED=PPU.mEdit||null, L=ED||PPU.mLast||{};
   const ppl=(STAFF||[]).filter(function(s){ return normStatus(s['Employee Status'])!=='Terminated'; }).sort(function(a,b){ return String(a['Clinician']||'').localeCompare(String(b['Clinician']||'')); });
   const f='font:inherit;font-size:13px;padding:7px 9px;border:1px solid #d1d5db;border-radius:6px;background:#fff';
-  const types=(CONFIG.meetingTypes||[]);
+  const types=(CONFIG.meetingTypes||[]).filter(function(t){ return t.rate!=='interim'||L.type===t.label; });
   return '<div class="ppu-card"'+(ED?' style="border:2px solid #F2A54B"':'')+'><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start"><div><b style="font-size:14.5px">'+(ED?'Adjust meeting &amp; admin time':'Add meeting &amp; admin time')+'</b>'
     +(ED?'<div style="font-size:12.5px;color:#b45309;font-weight:700;margin-top:2px">Editing '+ppuEsc(ED.name||'')+'’s entry from '+usDate(ED.date)+'</div>':'')
     +(ED?'':'<div class="muted" style="font-size:12.5px;max-width:760px;margin-top:2px">'+(mtgSelfOpen()?'Everything staff log on Meeting and Admin Time lands in the list below for you to review — approve, edit or remove it, and add anything missing here.'
@@ -26586,7 +26613,8 @@ async function ppuReimbApprove(id){
     if(!(await payStore.setPeriod('ppu_'+PPU.ppId,p))){ showToast('⚠ Could not save'); return; } showToast('✓ Approved'); renderPPU(); }catch(e){ console.error(e); }
 }
 async function ppuMtgDel(id){
-  try{ if(!confirm('Remove this meeting & admin time entry?')) return; if(!(await window.mtgStore.remove(id))){ showToast('⚠ Could not remove'); return; }
+  try{ const P0=PPU.periods&&PPU.periods[PPU.ppId]; if(P0&&(P0.adj||[]).some(function(a){ return a.id===id; })){ return padjDel(id); }   // c229: a manual payroll adjustment
+    if(!confirm('Remove this meeting & admin time entry?')) return; if(!(await window.mtgStore.remove(id))){ showToast('⚠ Could not remove'); return; }
     try{ PPU.meetings=(await window.mtgStore.all())||PPU.meetings; MTG_ALL=null; MTG_MINE=null; MTG_BYSID={}; }catch(e){} renderPPU(); }catch(e){ console.error(e); }
 }
 
@@ -26634,23 +26662,27 @@ function ppuMtgRows(R){
 }
 function ppuMtgMasterHtml(R,pp,closed){
   const rows=ppuMtgRows(R);
-  const tot={flat:0,flatC:0,ffs:0,none:0,interim:0,pending:0}; rows.forEach(function(m){ if(m.kind==='flat'){ tot.flat+=m.mins; tot.flatC+=Math.round(m.mins*2500/60); } else if(m.kind==='ffs') tot.ffs+=m.mins; else if(m.kind==='interim') tot.interim+=m.mins; else if(m.kind==='pending') tot.pending+=m.mins; else tot.none+=m.mins; });
+  const tot={flat:0,flatC:0,ffs:0,none:0,interim:0,interimv:0,pending:0}; rows.forEach(function(m){ if(m.kind==='interimv') tot.interimv+=m.mins; else if(m.kind==='flat'){ tot.flat+=m.mins; tot.flatC+=Math.round(m.mins*2500/60); } else if(m.kind==='ffs') tot.ffs+=m.mins; else if(m.kind==='interim') tot.interim+=m.mins; else if(m.kind==='pending') tot.pending+=m.mins; else tot.none+=m.mins; });
   const h2=function(m){ return ppuF(Math.round(m*100/60)); };
   let h='<div class="ppu-card" style="display:flex;gap:22px;flex-wrap:wrap;align-items:center">'
     +'<div class="ppu-kv"><b>'+rows.length+'</b><span>entries</span></div><div class="ppu-kv"><b>'+h2(tot.flat)+' h · '+ppuUsd(tot.flatC)+'</b><span>at $25/hr</span></div>'
     +'<div class="ppu-kv"><b>'+h2(tot.ffs)+' h</b><span>at FFS rate (in Paychex FFS totals)</span></div>'
     +(tot.interim?'<div class="ppu-kv"><b>'+h2(tot.interim)+' h</b><span>interim supervision (Paid supervision)</span></div>':'')
+    +(tot.interimv?'<div class="ppu-kv"><b style="color:#b45309">'+h2(tot.interimv)+' h</b><span>interim supervision logged by hand — not paid (paid from Valant)</span></div>':'')
     +(tot.pending?'<div class="ppu-kv"><b style="color:#b45309">'+h2(tot.pending)+' h</b><span>awaiting approval — not paid yet</span></div>':'')
     +(tot.none?'<div class="ppu-kv"><b style="color:#b45309">'+h2(tot.none)+' h</b><span>needs a rate — not paid</span></div>':'')
     +'<div class="muted" style="font-size:12px;flex:1;min-width:240px">From what staff log on <b>Meeting and Admin Time</b>: unpaid entries dated through '+usDate(pp.endISO)+' (earlier unpaid ones roll in and are flagged)'+(closed?', marked PAID when this period closed.':'. They’re marked PAID when this period closes.')+'</div>'
     +(tot.pending&&!closed?'<button class="btn btn-primary" onclick="ppuMtgApproveAll()">✓ Approve all</button>':'')+'<button class="btn btn-secondary" onclick="ppuMtgCsv()">Download (CSV)</button></div>';
   if(!rows.length) return h+'<div class="ppu-card muted">No Meeting and Admin Time entries for this pay period.</div>';
   h+='<div class="ppu-tw"><table><thead><tr><th class="l stk">Employee</th><th class="l">Date</th><th class="l">Time</th><th class="l">Meeting / admin work</th><th>Hours</th><th class="l">Paid as</th><th>$</th><th class="l">Status</th><th class="l">Entered by</th>'+(closed?'':'<th></th>')+'</tr></thead><tbody>'
-    +rows.map(function(m){ return '<tr'+(m.kind==='none'?' class="flag"':'')+'><td class="l stk"><b>'+ppuEsc(m.emp)+'</b></td><td class="l">'+usDate(m.date)+(m.early?' <span class="pill info">earlier period</span>':'')+'</td><td class="l">'+ppuEsc(m.start)+(m.end?'–'+ppuEsc(m.end):'')+'</td>'
+    +rows.map(function(m){ return '<tr'+(m.kind==='none'||m.kind==='interimv'?' class="flag"':'')+'><td class="l stk"><b>'+ppuEsc(m.emp)+'</b></td><td class="l">'+usDate(m.date)+(m.early?' <span class="pill info">earlier period</span>':'')+'</td><td class="l">'+ppuEsc(m.start)+(m.end?'–'+ppuEsc(m.end):'')+'</td>'
       +'<td class="l" style="white-space:normal;min-width:240px">'+ppuEsc(m.type)+(m.group?' <span class="pill grey">'+ppuEsc(m.group)+'</span>':'')+(m.notes?'<div class="muted" style="font-size:11.5px">'+ppuEsc(m.notes)+'</div>':'')+(m.id?ppuAdjHtml(ppuRecOf(m.id)):'')+'</td><td>'+h2(m.mins)+'</td>'
-      +'<td class="l">'+(m.kind==='flat'?'$25/hr':m.kind==='ffs'?'FFS rate (hours)':m.kind==='interim'?'1.25× FFS rate (hours)':m.kind==='pending'?'<span class="pill warn">awaiting approval</span>'+(closed||!m.id?'':' <button class="btn" style="font-size:11px;padding:3px 8px" onclick="ppuMtgApprove(\''+ppuEsc(m.id)+'\')">Approve</button>'):'<span class="pill warn">needs a rate</span>')+'</td><td>'+(m.kind==='flat'?ppuUsd(Math.round(m.mins*2500/60)):'')+'</td>'
-      +'<td class="l">'+(closed?(m.kind==='none'?'<span class="pill warn">not paid</span>':'<span class="pill good">Paid · '+pp.short+'</span>'):(m.kind==='none'?'<span class="pill warn">won’t be paid</span>':'<span class="pill grey">paid on close</span>'))+'</td>'
-      +'<td class="l">'+(m.src==='payroll'?'<span class="pill info">Payroll</span>':'<span class="pill grey">Staff</span>')+'</td>'+(closed?'':'<td style="white-space:nowrap">'+(m.id?'<button class="btn btn-secondary" style="font-size:11px;padding:3px 8px" onclick="ppuMtgEdit(\''+ppuEsc(m.id)+'\')">Adjust</button> <button class="btn btn-secondary" style="font-size:11px;padding:3px 8px" onclick="ppuMtgDel(\''+ppuEsc(m.id)+'\')">Remove</button>':'')+'</td>')+'</tr>'; }).join('')
+      +'<td class="l">'+(m.kind==='flat'?'$25/hr':m.kind==='ffs'?'FFS rate (hours)':m.kind==='interim'?'1.25× FFS rate (hours)':m.kind==='interimv'?'<span class="pill warn">not paid — interim supervision comes from Valant</span>':m.kind==='pending'?'<span class="pill warn">awaiting approval</span>'+(closed||!m.id?'':' <button class="btn" style="font-size:11px;padding:3px 8px" onclick="ppuMtgApprove(\''+ppuEsc(m.id)+'\')">Approve</button>'):'<span class="pill warn">needs a rate</span>')+'</td><td>'+(m.kind==='flat'?ppuUsd(Math.round(m.mins*2500/60)):'')+'</td>'
+      +'<td class="l">'+(closed?(m.kind==='none'||m.kind==='interimv'?'<span class="pill warn">not paid</span>':'<span class="pill good">Paid · '+pp.short+'</span>'):(m.kind==='none'||m.kind==='interimv'?'<span class="pill warn">won’t be paid</span>':'<span class="pill grey">paid on close</span>'))+'</td>'
+      +'<td class="l">'+(m.src==='adjustment'?'<span class="pill info">Payroll adjustment</span>':m.src==='payroll'?'<span class="pill info">Payroll</span>':'<span class="pill grey">Staff</span>')+'</td>'
+      // c229: manual payroll adjustments live on the pay period (p.adj), not in Meeting and Admin Time — remove them with padjDel
+      +(closed?'':'<td style="white-space:nowrap">'+(m.id&&m.src==='adjustment'?'<button class="btn btn-secondary" style="font-size:11px;padding:3px 8px" onclick="padjDel(\''+ppuEsc(m.id)+'\')" title="Remove this manual payroll entry (to change it, remove it and add it again on the Adjustments tab)">Remove</button>'
+        :m.id?'<button class="btn btn-secondary" style="font-size:11px;padding:3px 8px" onclick="ppuMtgEdit(\''+ppuEsc(m.id)+'\')">Adjust</button> <button class="btn btn-secondary" style="font-size:11px;padding:3px 8px" onclick="ppuMtgDel(\''+ppuEsc(m.id)+'\')">Remove</button>':'')+'</td>')+'</tr>'; }).join('')
     +'</tbody></table></div><div class="muted" style="font-size:12px;margin-top:6px">Adjust fixes a wrong date, type or hours and asks for a reason, which is kept with the entry; Remove deletes it. The employee sees the change and the reason on their page. Meetings paid at FFS stay unpaid until you Approve them.</div>';
   return h;
 }
@@ -26682,6 +26714,8 @@ function ppuDrill(){
     +tile('Additional clinical comp',E.addN+' hrs',E.addN?(function(){ const g={}; lines.forEach(function(L){ if(L.addC){ const k=L.head+' · '+ppuUsd(L.addC); g[k]=(g[k]||0)+1; } }); return Object.keys(g).map(function(k){ return g[k]+' × '+ppuEsc(k); }).join('<br>')+'<br>= <b>'+ppuUsd(E.addC)+'</b>'; })():'none this period')
     +(E.anniv?tile('Anniversary bonus',ppuUsd(E.anniv.c),E.anniv.years+' year'+(E.anniv.years===1?'':'s')+' × $'+(+S.annivRate).toFixed(2)+' · anniversary '+usDate(E.anniv.date)):'')
     +tile('Meeting & admin time',ppuF(Math.round((E.mtg.flatMins+E.mtg.ffsMins)*100/60))+' hrs','$25/hr: '+ppuF(Math.round(E.mtg.flatMins*100/60))+' h = <b>'+ppuUsd(E.mtg.flatC)+'</b>'+(E.mtg.ffsMins?'<br>at FFS rate: '+ppuF(E.mtgFfsH)+' h (in Paychex total)':'')+(E.mtg.otherMins?'<br><span style="color:#b45309">needs a rate: '+ppuF(Math.round(E.mtg.otherMins*100/60))+' h</span>':''))
+    // c234: interim supervision provided — from the SUP rows they performed in Valant (1 hour each)
+    +((E.interimPaidMins||E.mtg.interimLoggedMins)?tile('Interim supervision provided',ppuF(Math.round((E.interimPaidMins||0)*100/60))+' hrs','1.25× FFS · '+((E.supProv&&E.supProv.n)||0)+' SUP row'+(((E.supProv&&E.supProv.n)||0)===1?'':'s')+' in Valant (1 hr each)'+(E.interimLogMins?'<br>+ '+ppuF(Math.round(E.interimLogMins*100/60))+' h payroll adjustment':'')+(E.mtg.interimLoggedMins?'<br><span style="color:#b45309">⚠️ '+ppuF(Math.round(E.mtg.interimLoggedMins*100/60))+' h logged by hand — not paid</span>':'')):'')
     +'</div>';
   h+='<div class="ppu-tabs"><button class="ppu-tab'+(PPU.tab==='appts'?' on':'')+'" onclick="PPU.tab=\'appts\';ppuDrill()">Appointments (audit)</button><button class="ppu-tab'+(PPU.tab==='codes'?' on':'')+'" onclick="PPU.tab=\'codes\';ppuDrill()">Code rules used</button><button class="ppu-tab'+(PPU.tab==='mtg'?' on':'')+'" onclick="PPU.tab=\'mtg\';ppuDrill()">Meeting &amp; admin time</button></div>';
   if(PPU.tab==='appts'){
@@ -26691,9 +26725,10 @@ function ppuDrill(){
         const cls=L.status==='excluded'?'off':(L.status!=='counted'?'badrow':(L.corrected?'flag':''));
         const lt=L.signed&&L.date?PR.dayDiff(L.date,L.signed):null;
         const act=closed?'':'<td class="l act">'+(L.status==='excluded'?'<button onclick="ppuCorrect(\''+L.key+'\',\'include\')">Include</button>':'<button onclick="ppuCorrect(\''+L.key+'\',\'exclude\')">Exclude…</button>')
-          +'<button onclick="ppuCorrect(\''+L.key+'\',\'code\')">Code…</button>'+(L.status==='dup'?'<button onclick="ppuCorrect(\''+L.key+'\',\'notdup\')">Not a duplicate</button>':'')+'</td>';
+          +(L.supMins||L.status==='excluded'?'':'<button onclick="ppuRowEdit(\''+L.key+'\')" title="Change the code, hours paid, differential or add’l comp for this appointment">✏️ Edit…</button>')
+          +'<button onclick="ppuCorrect(\''+L.key+'\',\'code\')">Code…</button>'+(L.supMins&&L.status!=='excluded'?(L.supPaid?'<button onclick="ppuCorrect(\''+L.key+'\',\'sup0\')" title="Change this supervision row to SUP UNPAID">→ SUP UNPAID</button>':'<button onclick="ppuCorrect(\''+L.key+'\',\'sup1\')" title="Change this supervision row to SUP PAID">→ SUP PAID</button>'):'')+(L.status==='dup'?'<button onclick="ppuCorrect(\''+L.key+'\',\'notdup\')">Not a duplicate</button>':'')+'</td>';
         return '<tr id="ppu-L-'+ppuEsc(L.key)+'" class="'+cls+'" title="'+ppuEsc(L.why||L.reason||'')+'"><td class="l">'+(L.date?PR_DOW[PR.dow(L.date)]+' '+usDate(L.date):'—')+'</td><td class="l">'+(L.st!=null?PR.hhmm(L.st):'—')+'</td><td class="l cc">'+ppuEsc(L.cc||'—')+'</td>'
-          +'<td class="l"><b>'+ppuEsc(L.tx)+'</b>'+(L.tx!==L.origTx?' <span class="muted">(was '+ppuEsc(L.origTx)+')</span>':'')+'</td><td class="l muted">'+ppuEsc((L.addons||[]).join(', '))+'</td><td class="l">'+ppuEsc(L.head||'—')+'</td>'
+          +'<td class="l"><b>'+ppuEsc(L.tx)+'</b>'+(L.tx!==L.origTx?' <span class="muted">(was '+ppuEsc(L.origTx)+')</span>':'')+(L.edited&&L.edited.length?' <span class="pill info" title="Edited by payroll: '+ppuEsc(L.edited.join(', '))+(L.reason?' — '+ppuEsc(L.reason):'')+'">edited</span>':'')+'</td><td class="l muted">'+ppuEsc((L.addons||[]).join(', '))+'</td><td class="l">'+ppuEsc(L.head||'—')+'</td>'
           +'<td>'+ppuF(L.clin)+'</td><td>'+ppuF(L.ffs)+'</td><td class="l">'+(L.status==='counted'?(L.dElig?'Yes':'No'):'—')+'</td><td class="l">'+(L.timing?(PR.dow(L.date)%6===0?'Weekend':'After 5 PM'):'—')+'</td><td>'+(L.diff?'1.00':'')+'</td><td>'+(L.addC?ppuUsd(L.addC):'')+'</td>'
           +'<td class="l muted">'+(L.signed?usDate(L.signed)+(lt>3?' <span class="pill warn">+'+lt+'d</span>':''):'—')+'</td><td class="l">'+st+'</td>'+act+'</tr>';
       }).join('')+'</tbody></table></div><div class="muted" style="font-size:12px;margin-top:6px">Signing dates are shown for later reporting; they don’t affect payroll. Corrections need a reason and are kept with the closed period.</div>';
@@ -26706,11 +26741,49 @@ function ppuDrill(){
   } else {
     const it=E.mtg.items.slice().sort(function(a,b){ return (a.date+a.start).localeCompare(b.date+b.start); });
     h+=it.length?'<div class="ppu-tw"><table><thead><tr><th class="l">Date</th><th class="l">Time</th><th class="l">Meeting / admin work</th><th>Hours</th><th class="l">Paid as</th><th>$</th></tr></thead><tbody>'+it.map(function(m){
-      return '<tr><td class="l">'+usDate(m.date)+(m.early?' <span class="pill info">earlier, unpaid</span>':'')+'</td><td class="l">'+ppuEsc(m.start)+(m.end?'–'+ppuEsc(m.end):'')+'</td><td class="l" style="white-space:normal">'+ppuEsc(m.type)+(m.notes?'<div class="muted">'+ppuEsc(m.notes)+'</div>':'')+'</td><td>'+ppuF(Math.round(m.mins*100/60))+'</td><td class="l">'+(m.kind==='flat'?'$25/hr':m.kind==='ffs'?'FFS rate (hours)':'<span class="pill warn">needs a rate</span>')+'</td><td>'+(m.kind==='flat'?ppuUsd(Math.round(m.mins*2500/60)):'')+'</td></tr>'; }).join('')+'</tbody></table></div>'
+      return '<tr><td class="l">'+usDate(m.date)+(m.early?' <span class="pill info">earlier, unpaid</span>':'')+'</td><td class="l">'+ppuEsc(m.start)+(m.end?'–'+ppuEsc(m.end):'')+'</td><td class="l" style="white-space:normal">'+ppuEsc(m.type)+(m.notes?'<div class="muted">'+ppuEsc(m.notes)+'</div>':'')+'</td><td>'+ppuF(Math.round(m.mins*100/60))+'</td><td class="l">'+(m.kind==='flat'?'$25/hr':m.kind==='ffs'?'FFS rate (hours)':m.kind==='interim'?'1.25× FFS (interim supervision)':m.kind==='interimv'?'<span class="pill warn">not paid — comes from Valant</span>':m.kind==='pending'?'<span class="pill warn">awaiting approval</span>':'<span class="pill warn">needs a rate</span>')+'</td><td>'+(m.kind==='flat'?ppuUsd(Math.round(m.mins*2500/60)):'')+'</td></tr>'; }).join('')+'</tbody></table></div>'
       :'<div class="muted">No Meeting and Admin Time entries for this period.</div>';
+    if(E.interimLogMins||E.interimValantMins||E.mtg.interimLoggedMins) h+='<div class="ppu-card" style="margin-top:10px;font-size:13px"><b>Interim supervision paid: '+ppuF(Math.round(E.interimPaidMins*100/60))+' hrs</b> (1.25× FFS) — '+((E.supProv&&E.supProv.n)||0)+' SUP row'+(((E.supProv&&E.supProv.n)||0)===1?'':'s')+' they performed in Valant (1 hour each)'+(E.interimLogMins?' + '+ppuF(Math.round(E.interimLogMins*100/60))+' hrs payroll adjustment':'')+'.'+(E.mtg.interimLoggedMins?' <span class="pill warn">⚠️ '+ppuF(Math.round(E.mtg.interimLoggedMins*100/60))+' hrs logged by hand — not paid</span>':'')+'</div>';
   }
   el.innerHTML=h+'</div>';
 }
+// c231: Edit one appointment (or every row with the same code for this person) — code, clinical hrs, FFS hrs, differential, add'l comp
+function ppuRowEdit(key){ try{
+    const R=PPU.R, L=R&&R.lines.find(function(x){ return x.key===key; }); if(!L) return; const p=PPU.periods[PPU.ppId]; if(!p||p.status==='closed'){ showToast('This pay period is closed — reopen it to edit'); return; }
+    const c=(p.corrections||{})[key]||{}, M=ppuRuleMap(PPU.rules), same=R.lines.filter(function(x){ return x.pid===L.pid&&x.origTx===L.origTx&&!x.supMins&&x.status!=='excluded'; }).length;
+    const F='font:inherit;font-size:13.5px;padding:7px 9px;border:1px solid #d1d5db;border-radius:7px;width:100%;box-sizing:border-box', lab=function(t,h,w){ return '<label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:#4b5563'+(w?';grid-column:1/-1':'')+'">'+t+h+'</label>'; };
+    const ids=Object.keys(M).map(function(k){ return M[k].id||k; }).sort();
+    hbmModal('Edit appointment · '+ppuEsc(L.cc||'')+' · '+usDate(L.date)+' '+(L.st!=null?PR.hhmm(L.st):''),
+      '<div style="font-size:12.5px;color:#64748b;margin:-4px 0 10px">Now: <b>'+ppuEsc(L.tx)+'</b> · '+ppuEsc(L.head||'—')+' · '+ppuF(L.clin)+' clinical hrs · '+ppuF(L.ffs)+' FFS hrs · differential '+(L.diff?'yes':'no')+(L.addC?' · add’l comp '+ppuUsd(L.addC):'')+'. Leave a box blank to use the Service Code Workbook.</div>'
+      +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">'
+      +lab('Valant code (CPT / service ID)','<input id="pre-code" list="pre-codes" style="'+F+'" value="'+ppuEsc(c.code||'')+'" placeholder="'+ppuEsc(L.origTx)+' (as uploaded)"><datalist id="pre-codes">'+ids.map(function(i){ return '<option value="'+ppuEsc(i)+'">'+ppuEsc((M[ppuNormId(i)]||{}).head||'')+'</option>'; }).join('')+'</datalist>')
+      +lab('Differential','<select id="pre-diff" style="'+F+'"><option value="">Automatic (by code &amp; time)</option><option value="y"'+(c.diffOv==='y'?' selected':'')+'>Yes — pay it</option><option value="n"'+(c.diffOv==='n'?' selected':'')+'>No</option></select>')
+      +lab('Clinical hours (credit)','<input id="pre-clin" inputmode="decimal" style="'+F+'" value="'+(c.clinOv!=null?ppuEsc(c.clinOv):'')+'" placeholder="'+ppuF(L.clin)+'">')
+      +lab('FFS hours paid','<input id="pre-ffs" inputmode="decimal" style="'+F+'" value="'+(c.ffsOv!=null?ppuEsc(c.ffsOv):'')+'" placeholder="'+ppuF(L.ffs)+'">')
+      +lab('Add’l clinical comp ($)','<input id="pre-add" inputmode="decimal" style="'+F+'" value="'+(c.addOv!=null?(c.addOv/100).toFixed(2):'')+'" placeholder="'+(L.addC/100).toFixed(2)+'">')
+      +lab('Reason (required)','<input id="pre-why" style="'+F+'" value="'+ppuEsc(c.reason||'')+'" placeholder="e.g. coded wrong in Valant">')
+      +(same>1?'<label class="hbm-ck" style="grid-column:1/-1"><input type="checkbox" id="pre-all"> Apply to all <b>'+same+'</b> of this person’s rows coded <b>'+ppuEsc(L.origTx)+'</b> this pay period</label>':'')
+      +'</div>'+(c.code||c.clinOv!=null||c.ffsOv!=null||c.diffOv||c.addOv!=null?'<div style="margin-top:10px"><button type="button" class="btn btn-secondary" style="font-size:12.5px" onclick="ppuRowEditSave(\''+ppuEsc(key)+'\',true)">↺ Undo my edits on this row</button></div>':''),
+      "ppuRowEditSave('"+ppuEsc(key)+"')",'Save');
+    const m=document.getElementById('hbm-modal'); if(m) m.classList.add('open');
+  }catch(e){ console.error('ppuRowEdit',e); } }
+async function ppuRowEditSave(key,undo){ try{
+    const p=PPU.periods[PPU.ppId]; if(!p||p.status==='closed') return; const corr=p.corrections=p.corrections||{}, R=PPU.R, L0=R.lines.find(function(x){ return x.key===key; }); if(!L0) return;
+    const g=function(id){ const x=document.getElementById(id); return x?String(x.value||'').trim():''; }, num=function(v){ if(v==='') return null; const n=parseFloat(v.replace(/[^\d.\-]/g,'')); return isNaN(n)?NaN:n; };
+    let keys=[key]; if(!undo&&document.getElementById('pre-all')&&document.getElementById('pre-all').checked) keys=R.lines.filter(function(x){ return x.pid===L0.pid&&x.origTx===L0.origTx&&!x.supMins&&x.status!=='excluded'; }).map(function(x){ return x.key; });
+    if(undo){ const c=Object.assign({},corr[key]||{}); delete c.code; delete c.clinOv; delete c.ffsOv; delete c.diffOv; delete c.addOv; if(!c.exclude&&!c.notDup&&!c.supOk) delete corr[key]; else corr[key]=c; ppuAudit(p,{act:'row.edit.undo',row:key,reason:''}); }
+    else {
+      const code=g('pre-code'), clin=num(g('pre-clin')), ffs=num(g('pre-ffs')), add=num(g('pre-add')), dif=g('pre-diff'), why=g('pre-why');
+      if([clin,ffs,add].some(function(v){ return v!==null&&(isNaN(v)||v<0||v>24*100); })){ showToast('⚠ Check the numbers'); return; }
+      if(code&&!ppuRuleMap(PPU.rules)[ppuNormId(code)]){ showToast('⚠ '+code+' isn’t in the Service Code Workbook (Payroll Settings)'); return; }
+      if(!why){ showToast('⚠ Add a reason'); const w=document.getElementById('pre-why'); if(w) w.focus(); return; }
+      keys.forEach(function(k){ const c=Object.assign({},corr[k]||{}); if(code) c.code=code; else delete c.code;
+        if(clin!==null) c.clinOv=clin; else delete c.clinOv; if(ffs!==null) c.ffsOv=ffs; else delete c.ffsOv; if(add!==null) c.addOv=Math.round(add*100); else delete c.addOv; if(dif) c.diffOv=dif; else delete c.diffOv; c.reason=why;
+        if(!c.exclude&&!c.notDup&&!c.code&&!c.supOk&&c.clinOv==null&&c.ffsOv==null&&!c.diffOv&&c.addOv==null) delete corr[k]; else corr[k]=c; });
+      ppuAudit(p,{act:'row.edit',row:keys.join(','),reason:why}); }
+    if(!(await payStore.setPeriod('ppu_'+PPU.ppId,p))){ showToast('⚠ Could not save'); return; }
+    hbmClose(); showToast(undo?'↺ Edits removed':'✏️ Saved'+(keys.length>1?' on '+keys.length+' rows':'')); renderPPU();
+  }catch(e){ console.error('ppuRowEditSave',e); showToast('⚠ Could not save the edit'); } }
 async function ppuCorrect(key,kind){
   try{
     const p=PPU.periods[PPU.ppId]; if(!p||p.status==='closed') return;
@@ -26718,12 +26791,20 @@ async function ppuCorrect(key,kind){
     if(kind==='include'){ delete c.exclude; c.reason=prompt('Reason for including this row again:')||''; if(!c.reason) return; }
     else if(kind==='exclude'){ const r=prompt('Reason for excluding this row (required):'); if(!r) return; c.exclude=true; c.reason=r; }
     else if(kind==='notdup'){ const r=prompt('Why is this not a duplicate? (required)'); if(!r) return; c.notDup=true; c.reason=r; }
+    else if(kind==='sup1'||kind==='sup0'){
+      // c230: one-click recode of a supervision row to the SUP PAID / SUP UNPAID code from the Service Code Workbook
+      const want=kind==='sup1'?PPU_SUP_PAID:PPU_SUP_UNPAID, M=ppuRuleMap(PPU.rules), id=Object.keys(M).find(function(k){ return M[k]&&M[k].head===want; });
+      if(!id){ showToast('⚠ No '+want+' code in the Service Code Workbook (Payroll Settings)'); return; }
+      const r=prompt('Recode this row as '+want+' ('+(M[id].id||id)+'). Reason (required):',kind==='sup1'?'Psych II — supervision is paid':'Psych I — supervision is unpaid'); if(!r) return;
+      c.code=M[id].id||id; c.reason=r; delete c.supOk;
+    }
+    else if(kind==='supok'){ const r=prompt('Keep this supervision row as coded. Reason (required):'); if(!r) return; c.supOk=true; c.reason=r; }
     else if(kind==='code'){
       const v=prompt('Use which Valant service ID for this row? (must exist in the Service Code Workbook (Payroll Settings); blank = back to the original)',c.code||''); if(v===null) return;
       if(v.trim() && !ppuRuleMap(PPU.rules)[ppuNormId(v)]){ showToast('⚠ '+v+' isn’t in the Service Code Workbook (Payroll Settings)'); return; }
       const r=prompt('Reason (required):'); if(!r) return; if(v.trim()) c.code=v.trim(); else delete c.code; c.reason=r;
     }
-    if(!c.exclude&&!c.notDup&&!c.code) delete corr[key]; else corr[key]=c;
+    if(!c.exclude&&!c.notDup&&!c.code&&!c.supOk&&c.clinOv==null&&c.ffsOv==null&&!c.diffOv&&c.addOv==null) delete corr[key]; else corr[key]=c;
     ppuAudit(p,{act:'row.'+kind,row:key,reason:c.reason||''});
     await payStore.setPeriod('ppu_'+PPU.ppId,p); renderPPU();
   }catch(e){ console.error(e); showToast('⚠ Could not save the correction'); }
@@ -26898,7 +26979,7 @@ function ppuStatement(E,R,pp,v,at){
   const lines=R.lines.filter(function(L){ return L.pid===E.pid && L.status!=='excluded'; }).map(function(L){ return {cc:L.cc||'',date:L.date,st:L.st,tx:L.tx,head:L.head,clin:L.clin,ffs:L.ffs,diff:L.diff,status:L.status,signed:L.signed||'',doc:L.docStatus||''}; });
   return {kind:'ppu',sid:E.sid,pid:E.pid,name:E.name||E.prov,periodId:'ppu_'+pp.id,ppId:pp.id,version:v,label:pp.short,start:pp.startISO,end:pp.endISO,closedAt:at,
     summary:{elig:E.elig!==false,clin:E.clin,cats:E.cats,nsu:E.nsu,pns:E.pns,sup:E.sup,supU:E.supU,supProv:E.supProv||null,supRecv:E.supRecv||null,adjItems:E.adjItems||null,adjFfs:E.adjFfs||0,other:E.other,ffsTot:E.ffsTot,diff:E.diff,bonus:E.bonus,threshold:R.settings.threshold,addN:E.addN,anniv:E.anniv||null,diffC:E.diffC,bonusC:E.bonusC,addC:E.addC,diffRate:R.settings.diffRate,bonusRate:R.settings.bonusRate,
-      mtgFlatMins:E.mtg.flatMins,mtgInterimMins:E.mtg.interimMins||0,mtgFlatC:E.mtg.flatC,mtgFfsMins:E.mtg.ffsMins,grpN:E.grpN||0,grpHeadN:E.grpHeadN||0,grpHeadC:E.grpHeadC||0,groupRate:R.settings.groupRate},
+      mtgFlatMins:E.mtg.flatMins,mtgInterimMins:E.mtg.interimMins||0,interimPaidMins:E.interimPaidMins||0,mtgFlatC:E.mtg.flatC,mtgFfsMins:E.mtg.ffsMins,grpN:E.grpN||0,grpHeadN:E.grpHeadN||0,grpHeadC:E.grpHeadC||0,groupRate:R.settings.groupRate},
     meetings:E.mtg.items.map(function(m){ return {date:m.date,start:m.start,end:m.end,type:m.type,mins:m.mins,kind:m.kind,notes:m.notes,early:m.early}; }),
     lines:lines};
 }
@@ -27151,7 +27232,7 @@ function ppuStatementHtml(st,opt){
       +sm('Supervision hours provided',hrs(Math.round(sp.mins*100/60)),sp.n+' session'+(sp.n===1?'':'s'))
       +sm('Paid supervision (SUP PAID)',cnt(sp.paid,'session','sessions'),'Supervisee paid at their FFS rate')
       +sm('Unpaid supervision (SUP UNPAID)',cnt(sp.unpaid,'session','sessions'),'Tracked')
-      +(sp.intMins?sm('Paid to you as interim supervision',hrs(Math.round(sp.intMins*100/60)),'Interim Hourly Supervisor · 1.25× your FFS rate'):'')+'</div></div></div>'; }
+      +((S.interimPaidMins!=null?S.interimPaidMins:sp.intMins)?sm('Paid to you as interim supervision',hrs(Math.round((S.interimPaidMins!=null?S.interimPaidMins:sp.intMins)*100/60)),'Interim Hourly Supervisor · 1.25× your FFS rate'):'')+'</div></div></div>'; }
   // ── Manual payroll adjustments paid this pay period (Nov 23 2026) ──
   if(S.adjItems&&S.adjItems.length){ const KL={group:'👪 Group session',mtg:'🕒 Admin time / meeting',custom:'✏️ Adjustment'};
     h+='<div class="ps-band paid"><div class="ps-bh">✍️ Payroll adjustments <small>Added by payroll — missed entries or corrections</small></div><div class="ps-bb"><div style="background:#fff;border:1px solid #cfe6e4;border-radius:10px;padding:4px 10px">'
@@ -27173,7 +27254,7 @@ function ppuStatementHtml(st,opt){
     +(opt.noMoney?sm('Meetings & Admin — Hourly',hrs(mFlat),'Paid at the admin hourly rate'):sm('Meetings & Admin — $25/hr',hrs(mFlat),ppuUsd(n(S.mtgFlatC))+' paid'))
     +sm('Meetings & Admin — FFS Rate',hrs(mFfs),'Paid at FFS rate')
     +(opt.noMoney?sm('CANS & Additional Comp (admin pay)',cnt(n(S.addN),'unit','units'),'Paid as admin pay'):sm('CANS & Additional Comp (admin pay)',usd(M.add),n(S.addN)+' unit'+(n(S.addN)===1?'':'s')+(M.add==null?' · $ not recorded for this period':'')))
-    +(n(S.mtgInterimMins)?sm('Interim Supervision Provided',hrs(Math.round(n(S.mtgInterimMins)*100/60)),'Paid at 1.25× your FFS rate'):'')+'</div>';
+    +(n(S.mtgInterimMins)&&!(S.interimPaidMins!=null&&S.supProv&&S.supProv.n)?sm('Interim Supervision Provided',hrs(Math.round(n(S.mtgInterimMins)*100/60)),'Paid at 1.25× your FFS rate'):'')+'</div>';
   if((st.meetings||[]).length) h+='<div style="overflow-x:auto;margin-top:12px;background:#fff;border:1px solid #cfe6e4;border-radius:10px;padding:4px 6px"><div class="ps-sub" style="color:#1d7479;margin:6px 4px">Meetings &amp; admin time paid</div>'+prMtgTable({mtg:{items:st.meetings.map(function(m){ return Object.assign({},m,{kind:m.kind==='none'?'':m.kind}); })}},opt.noMoney?'none':'flat')+'</div>';
   else h+='<div style="font-size:12px;color:#6b7280;margin-top:8px">No meeting or admin time paid this pay period.</div>';
   if(n(S.ffsTot)) h+='<div style="font-size:12px;color:#4b5563;margin-top:10px">All FFS hours paid this pay period: <b>'+ppuF(n(S.ffsTot))+' hrs</b> <span style="color:#6b7280">(clinical '+ppuF(clinFfs)+' + supervision '+ppuF(n(S.sup))+' + meetings at FFS '+ppuF(mFfs)+')</span></div>';

@@ -79,7 +79,8 @@ service firebase.storage {
     // Private Docs (Employee File, Nov 2026): Super Admins only. Named accounts (firestore.get() doesn't work here),
     // deliberately NOT the wider isAdmin()/isBootstrap() list.
     function isSuperStorage() {
-      return isDomain() && (em() in ['will@advancepsychotherapy.org', 'michael@advancepsychotherapy.org'] || isSuper());
+      // c236: Nath added (Super Admin; uploads failed because her custom claims weren't reaching Storage)
+      return isDomain() && (em() in ['will@advancepsychotherapy.org', 'michael@advancepsychotherapy.org', 'nath@advancepsychotherapy.org'] || isSuper());
     }
     match /privateDocs/{staffId}/{fileId}/{fileName} {
       allow read: if isSuperStorage() || claimLv('pd') >= 1;
